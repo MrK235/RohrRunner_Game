@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#14272e">
+  <title>RohrRunner – Die Baustelle wächst</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="src/style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="hud">
+      <div class="hud-left">
+        <div class="eyebrow" id="hudPhase">BAUPHASE</div>
+        <div class="hud-title" id="hudWelle">Bauabschnitt 1</div>
+      </div>
+      <div class="hud-money" id="hudGeld">1.500 €</div>
+      <div class="hud-right">
+        <div class="strikes" id="hudStrikes" title="Reklamationen"></div>
+        <button class="icon-btn" id="btnMenu" aria-label="Menü">☰</button>
+      </div>
+    </header>
+
+    <section id="status">
+      <div class="kreis-wahl" id="kreisWahl">
+        <button data-kreis="NK" class="kreis nk aktiv">NK −10 °C</button>
+        <button data-kreis="TK" class="kreis tk hidden">TK −35 °C</button>
+      </div>
+      <div class="stat" id="statMaterial"></div>
+      <button class="stat hinweise" id="btnHinweise"></button>
+    </section>
+
+    <main id="buehne">
+      <canvas id="feld"></canvas>
+      <div id="vorschau" class="hidden"></div>
+      <div id="toast" class="hidden"></div>
+      <div id="sheet" class="hidden"><div class="sheet-inner" id="sheetInhalt"></div></div>
+    </main>
+
+    <footer id="werkzeug">
+      <div class="tools" role="toolbar" aria-label="Werkzeuge">
+        <button data-tool="verlegen" class="tool aktiv"><span>✏️</span>Verlegen</button>
+        <button data-tool="dimension" class="tool"><span>📏</span>Dimension</button>
+        <button data-tool="rueckbau" class="tool"><span>✂️</span>Rückbau</button>
+        <button data-tool="messen" class="tool"><span>🔍</span>Messen</button>
+        <button id="btnUndo" class="tool"><span>↶</span>Zurück</button>
+      </div>
+      <div class="groessen" id="groessen" role="radiogroup" aria-label="Rohrdimension"></div>
+      <button id="btnQuartal" class="primary">▶ Quartal in Betrieb nehmen</button>
+    </footer>
+  </div>
+
+  <div id="overlay" class="hidden"><div class="karte" id="overlayKarte"></div></div>
+
+  <script src="data/physik.js"></script>
+  <script src="src/physik.js"></script>
+  <script src="src/netz.js"></script>
+  <script src="src/referenz.js"></script>
+  <script src="src/welt.js"></script>
+  <script src="src/wissen.js"></script>
+  <script src="src/spiel.js"></script>
+  <script src="src/render.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>

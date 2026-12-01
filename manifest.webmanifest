@@ -1,0 +1,15 @@
+{
+  "name": "RohrRunner – Die Baustelle wächst",
+  "short_name": "RohrRunner",
+  "description": "Knobelspiel für Kältetechniker: Saugleitungen verlegen, dimensionieren und das Planungsbüro schlagen.",
+  "lang": "de",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1f25",
+  "theme_color": "#14272e",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
