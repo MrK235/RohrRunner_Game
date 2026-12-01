@@ -1,9 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="110" fill="#14272e"/>
-  <path d="M120 130 H260 V250 H390 V380" fill="none" stroke="#2aa7d0" stroke-width="58" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M120 130 H260 V250 H390 V380" fill="none" stroke="#e08a4f" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M260 250 V390 H190" fill="none" stroke="#2aa7d0" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M260 250 V390 H190" fill="none" stroke="#e08a4f" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="260" cy="250" r="22" fill="#fff"/>
-  <text x="390" y="140" font-size="110" text-anchor="middle" fill="#d8f6ff" font-family="sans-serif">❄</text>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M110 140 H250 V260 H380 V400" stroke="#2aa7d0" stroke-width="58"/>
+    <path d="M110 140 H250 V260 H380 V400" stroke="#e08a4f" stroke-width="24"/>
+    <path d="M250 260 V400 H170" stroke="#2aa7d0" stroke-width="44"/>
+    <path d="M250 260 V400 H170" stroke="#e08a4f" stroke-width="18"/>
+  </g>
+  <circle cx="250" cy="260" r="22" fill="#fff"/>
+  <g stroke="#d8f6ff" stroke-width="12" stroke-linecap="round" transform="translate(395 130)">
+    <path d="M0 -52 V52 M-45 -26 L45 26 M-45 26 L45 -26"/>
+    <path d="M-12 -40 L0 -52 L12 -40 M-12 40 L0 52 L12 40" fill="none"/>
+  </g>
 </svg>

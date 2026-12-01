@@ -1,22 +1,33 @@
-// Oberfläche, Eingabe und Spielablauf im Browser.
+// Oberfläche, Eingabe und Spielablauf im Browser bzw. in der Android-WebView.
 (function (root) {
   const G = root.RRGame;
   const N = G.netz, eur = G.spiel.eur, fmtK = G.spiel.fmtK;
-  const SPEICHER = 'rohrrunner-game.v1', REKORD = 'rohrrunner-game.rekord.v1', EINSTELLUNG = 'rohrrunner-game.einstellungen.v1';
+  const SPEICHER = 'rohrrunner-game.v1', DAILY = 'rohrrunner-game.daily.v1', PROFIL = 'rohrrunner-game.profil.v1', EINSTELLUNG = 'rohrrunner-game.einstellungen.v1';
 
   const physik = G.erstellePhysik(root.RohrPhysikDaten);
   G.physikAktiv = physik;
   const $ = id => document.getElementById(id);
   const canvas = $('feld'), renderer = G.render.erstelle(canvas);
+  const native = root.RRNative || null;
 
-  let spiel = null, tool = 'verlegen', gi = 2, kreisAktiv = 'NK', entwurf = null, sim = null, hervorheben = null, toastTimer = 0;
-  let einstellungen = { ton: true };
-  try { Object.assign(einstellungen, JSON.parse(localStorage.getItem(EINSTELLUNG) || '{}')); } catch { /* egal */ }
+  let spiel = null, modus = 'endlos', inStart = true, blockiert = false;
+  let tool = 'verlegen', gi = 2, kreisAktiv = 'NK', entwurf = null, sim = null, hervorheben = null, toastTimer = 0;
+  let einstellungen = { ton: true, haptik: true };
+
+  const laden = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
+  const sichern = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* Speicher voll */ } };
+  Object.assign(einstellungen, laden(EINSTELLUNG) || {});
+  let profil = G.profil.normalisiere(laden(PROFIL));
+  const profilSpeichern = () => sichern(PROFIL, profil);
 
   // ---------- Ton & Haptik ----------
   let audio = null;
+  function vibriere(ms) {
+    if (!einstellungen.haptik) return;
+    try { if (native && native.vibrate) native.vibrate(ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch { /* egal */ }
+  }
   function klack(stark = 1) {
-    if (navigator.vibrate) navigator.vibrate(stark > 1 ? 18 : 6);
+    vibriere(stark > 1 ? 18 : 6);
     if (!einstellungen.ton) return;
     try {
       audio ||= new (root.AudioContext || root.webkitAudioContext)();
@@ -28,19 +39,33 @@
       src.buffer = buf; src.connect(f).connect(g).connect(audio.destination); src.start(t);
     } catch { /* ohne Ton weiter */ }
   }
+  function teile(text) {
+    if (native && native.share) { native.share(text); return; }
+    if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(() => toast('Ergebnis in die Zwischenablage kopiert.')).catch(() => toast(text));
+    else toast(text);
+  }
 
   // ---------- Speichern ----------
-  function speichern() { if (spiel) try { localStorage.setItem(SPEICHER, JSON.stringify(spiel.state)); } catch { /* voll */ } }
-  function rekord() { try { return JSON.parse(localStorage.getItem(REKORD) || 'null'); } catch { return null; } }
-  function rekordPruefen() {
-    const s = spiel.state, alt = rekord(), wert = { welle: s.welle, geld: Math.round(s.geld), datum: new Date().toISOString().slice(0, 10) };
-    if (!alt || wert.welle > alt.welle || (wert.welle === alt.welle && wert.geld > alt.geld)) { localStorage.setItem(REKORD, JSON.stringify(wert)); return true; }
-    return false;
+  function speichern() { if (spiel) sichern(modus === 'daily' ? DAILY : SPEICHER, spiel.state); }
+  function syncWissen() {
+    if (!spiel) return;
+    profil.wissen = Array.from(new Set([...profil.wissen, ...spiel.state.wissen]));
+    const neu = G.profil.pruefeWissen(profil);
+    profilSpeichern();
+    if (neu.length) toast(`🏅 Erfolg: ${neu[0].titel}`);
   }
 
   // ---------- Overlay / Sheet / Toast ----------
-  function overlay(html, bind) { $('overlayKarte').innerHTML = html; $('overlay').classList.remove('hidden'); bind && bind($('overlayKarte')); }
-  function schliesseOverlay() { $('overlay').classList.add('hidden'); }
+  function overlay(html, bind, opts = {}) {
+    blockiert = !!opts.blockiert;
+    $('overlayKarte').innerHTML = html; $('overlay').classList.remove('hidden');
+    $('overlayKarte').scrollTop = 0;
+    bind && bind($('overlayKarte'));
+  }
+  const overlaySichtbar = () => !$('overlay').classList.contains('hidden');
+  function schliesseOverlay() { $('overlay').classList.add('hidden'); blockiert = false; }
+  const kannSchliessen = () => spiel && !inStart && !sim && !blockiert && spiel.state.phase === 'bau';
   function sheet(html) { $('sheetInhalt').innerHTML = html; $('sheet').classList.remove('hidden'); const x = $('sheetInhalt').querySelector('[data-zu]'); if (x) x.onclick = schliesseSheet; }
   function schliesseSheet() { $('sheet').classList.add('hidden'); hervorheben = null; }
   function toast(text, art = '', klick) {
@@ -56,6 +81,7 @@
   }
   function neueWissenMelden() {
     const neu = spiel.neueWissen();
+    syncWissen();
     if (!neu.length) return [];
     const k = G.wissen.nachId[neu[neu.length - 1]];
     toast(`📚 Neue Wissenskarte: ${k.titel} – antippen`, '', () => { $('toast').classList.add('hidden'); overlay(`<div class="eyebrow">WISSENSKARTE</div>${neu.map(id => wissensKarte(id)).join('')}<div class="aktionen"><button class="primary" data-ok>Verstanden</button></div>`, el => { el.querySelector('[data-ok]').onclick = schliesseOverlay; }); });
@@ -63,12 +89,15 @@
   }
 
   // ---------- HUD ----------
+  const datumKurz = iso => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
   function hud() {
-    const s = spiel.state, a = spiel.analyse();
+    if (!spiel) return;
+    const s = spiel.state, a = spiel.analyse(), daily = modus === 'daily';
     const geld = $('hudGeld');
-    geld.textContent = eur(s.geld); geld.classList.toggle('minus', s.geld < 0);
-    $('hudWelle').textContent = `Bauabschnitt ${s.welle}`;
-    $('hudPhase').textContent = sim ? 'BETRIEB' : 'BAUPHASE';
+    geld.textContent = daily ? `Budget ${eur(s.geld)}` : eur(s.geld); geld.classList.toggle('minus', s.geld < 0);
+    $('hudWelle').textContent = daily ? `Markt ${datumKurz(s.datum)}` : `Bauabschnitt ${s.welle}`;
+    $('hudPhase').textContent = sim ? 'BETRIEB' : daily ? 'TAGESAUFGABE' : 'BAUPHASE';
+    $('hudStrikes').style.display = daily ? 'none' : '';
     $('hudStrikes').innerHTML = Array.from({ length: G.spiel.OEKONOMIE.maxReklamationen }, (_, i) => `<i class="${i < s.reklamationen ? 'an' : ''}"></i>`).join('');
     const tk = document.querySelector('.kreis.tk');
     tk.classList.toggle('hidden', !s.verbunde.TK);
@@ -79,9 +108,10 @@
     const harte = a.probleme.filter(p => p.art !== 'geraeusch').length, weich = a.probleme.length - harte;
     const btn = $('btnHinweise');
     btn.textContent = a.probleme.length ? `⚠ ${a.probleme.length} Hinweis${a.probleme.length > 1 ? 'e' : ''}` : '✓ Alles im grünen Bereich';
-    btn.className = `stat hinweise ${harte ? 'warn' : weich ? 'warn' : 'ok'}`;
+    btn.className = `stat hinweise ${harte || weich ? 'warn' : 'ok'}`;
     $('btnUndo').disabled = !spiel.kannRueckgaengig() || !!sim;
     $('btnQuartal').disabled = !!sim;
+    $('btnQuartal').textContent = daily ? '✔ Abgeben & prüfen' : '▶ Quartal in Betrieb nehmen';
   }
 
   function groessenLeiste() {
@@ -89,24 +119,41 @@
     $('groessen').querySelectorAll('.groesse').forEach(b => b.onclick = () => { gi = Number(b.dataset.gi); groessenLeiste(); klack(); });
   }
 
-  // ---------- Ablauf ----------
+  // ---------- Hauptmenü & Unterseiten ----------
   function startbildschirm() {
-    const r = rekord();
+    inStart = true; schliesseSheet();
+    const saved = laden(SPEICHER), hatSpiel = saved && saved.version === 1 && saved.phase !== 'ende' && saved.welle > 0;
+    const r = G.profil.rang(profil.punkte), heute = G.profil.heute(), tag = profil.daily.ergebnisse[heute];
     overlay(`
-      <div class="eyebrow">ROHRRUNNER · ENDLOS-MODUS</div>
+      <div class="eyebrow">ROHRRUNNER · KÄLTETECHNIK-KNOBELEI</div>
       <div class="gross-titel">Die Baustelle wächst</div>
-      <p>Du bist Kälteanlagenbauer. Ein Supermarkt wächst Quartal für Quartal, und du verlegst die <b>Saugleitungen</b> vom Verbund zu jeder Kühlstelle.</p>
-      <p>Zu dünn heißt Druckverlust, und die Ware wird warm. Zu dick heißt teuer, und in der Steigleitung bleibt das Öl liegen. Finde das perfekte Netz und schlag das Planungsbüro.</p>
-      ${r ? `<div class="meldung"><b>🏆 Rekord: Bauabschnitt ${r.welle}</b><span>${eur(r.geld)} Kontostand · ${r.datum}</span></div>` : ''}
+      <p>Du bist Kälteanlagenbauer. Ein Supermarkt wächst Quartal für Quartal, und du verlegst die <b>Saugleitungen</b> vom Verbund zu jeder Kühlstelle. Zu dünn: Die Ware wird warm. Zu dick: teuer, und in der Steigleitung bleibt das Öl liegen.</p>
+      <div class="meldung rang"><b>${r.icon} ${r.name}</b><span>${profil.punkte} Punkte${r.naechster ? ` · nächster Rang ab ${r.naechster.ab}` : ' · höchster Rang'} · Rekord: Bauabschnitt ${profil.besteWelle || '–'}</span><div class="balken"><i style="width:${Math.round(r.anteil * 100)}%"></i></div></div>
       <div class="aktionen">
-        <button class="primary" data-neu>Neues Spiel</button>
-        <button class="secondary" data-anleitung>So funktioniert's</button>
-        <button class="secondary" data-wissen>📚 Wissenskarten</button>
+        ${hatSpiel ? `<button class="primary" data-weiter>▶ Weiterspielen · Bauabschnitt ${saved.welle}</button>` : ''}
+        <button class="${hatSpiel ? 'secondary' : 'primary'}" data-neu>Neues Endlos-Spiel</button>
+        <button class="secondary" data-daily>📅 Tagesaufgabe${tag ? ` · heute Note ${tag.note}` : ''}${profil.daily.serie > 0 ? ` · 🔥 ${profil.daily.serie}` : ''}</button>
+        <div class="raster">
+          <button class="secondary" data-profil>🏆 Profil</button>
+          <button class="secondary" data-wissen>📚 Wissen</button>
+          <button class="secondary" data-anleitung>❓ Anleitung</button>
+          <button class="secondary" data-einstellungen>⚙ Einstellungen</button>
+        </div>
       </div>`, el => {
-      el.querySelector('[data-neu]').onclick = neuesSpiel;
-      el.querySelector('[data-anleitung]').onclick = () => anleitung(startbildschirm);
+      const w = el.querySelector('[data-weiter]'); if (w) w.onclick = () => weiterspielen(saved);
+      el.querySelector('[data-neu]').onclick = () => hatSpiel ? bestaetige('Neues Endlos-Spiel?', 'Der gespeicherte Markt geht verloren.', neuesEndlos, startbildschirm) : neuesEndlos();
+      el.querySelector('[data-daily]').onclick = () => dailyStarten(false);
+      el.querySelector('[data-profil]').onclick = profilSeite;
       el.querySelector('[data-wissen]').onclick = () => wissenSammlung(startbildschirm);
-    });
+      el.querySelector('[data-anleitung]').onclick = () => anleitung(startbildschirm);
+      el.querySelector('[data-einstellungen]').onclick = () => einstellungsSeite(startbildschirm);
+    }, { blockiert: true });
+  }
+
+  function bestaetige(titel, text, ja, nein) {
+    overlay(`<h1>${titel}</h1><p>${text}</p><div class="aktionen"><button class="primary" data-ja>Ja</button><button class="secondary" data-nein>Abbrechen</button></div>`, el => {
+      el.querySelector('[data-ja]').onclick = ja; el.querySelector('[data-nein]').onclick = nein;
+    }, { blockiert: true });
   }
 
   function anleitung(zurueck) {
@@ -116,46 +163,99 @@
       <div class="meldung"><b>📏 Dimension</b><span>Größe unten wählen und eine Rohrstrecke antippen. Tippst du den Verbund oder eine UG-Kühlstelle an, änderst du die <b>Steigleitung</b>.</span></div>
       <div class="meldung"><b>✂️ Rückbau</b><span>Tippe eine Strecke an, um sie zu entfernen. Für das Altkupfer gibt es 30 % zurück.</span></div>
       <div class="meldung"><b>🔍 Messen</b><span>Zeigt die echten Werte: Druckverlust in K, Gasgeschwindigkeit bei Tag und Nacht, Verdampfungstemperatur.</span></div>
+      <div class="meldung"><b>🤏 Zoom</b><span>Mit zwei Fingern zoomen und verschieben, oder mit ＋ − ⤢ am linken Rand. Im Zoom schiebt ein Zug auf leerer Fläche das Bild.</span></div>
       <div class="meldung"><b>Die drei Regeln</b><span>① Je Kühlstelle höchstens ${fmtK(G.GRENZEN.saugVerlustK)} Saugverlust. ② Steigleitungen nachts mindestens ${G.GRENZEN.vMinSteigMS} m/s (Ölrückführung). ③ Über ${G.GRENZEN.vMaxMS} m/s pfeift das Rohr.</span></div>
-      <div class="meldung"><b>Geld & Note</b><span>Jeder Bauabschnitt bringt eine Auftragssumme. Was du einsparst, ist dein Gewinn. Die Note vergleicht dein Netz mit dem Planungsbüro. Drei Reklamationen und der Vertrag ist weg.</span></div>
-      <p style="font-size:12px;color:var(--muted)">Physik: ${physik.quelle}, R448A, gerade Kupferrohre (cupromed/cuprofrio) mit Zuschlägen für Bögen, T-Stücke und Ölsäcke.</p>
-      <div class="aktionen"><button class="primary" data-ok>Alles klar</button></div>`, el => { el.querySelector('[data-ok]').onclick = zurueck || schliesseOverlay; });
+      <div class="meldung"><b>Geld, Note & Rang</b><span>Jeder Bauabschnitt bringt eine Auftragssumme, was du einsparst, ist dein Gewinn. Die Note vergleicht dein Netz mit dem Planungsbüro und bringt Rangpunkte. Drei Reklamationen oder ein Minus auf dem Konto und der Vertrag ist weg.</span></div>
+      <div class="meldung"><b>📅 Tagesaufgabe</b><span>Jeden Tag ein Markt, der für alle gleich ist. Nach der Abgabe siehst du Note und Ergebnis zum Teilen. Unbegrenzt viele Versuche, das beste Ergebnis zählt. Tage in Folge geben eine Serie.</span></div>
+      <p style="font-size:12px;color:var(--muted)">Physik: ${physik.quelle}, R448A, gerade Kupferrohre (cupromed/cuprofrio) mit Zuschlägen für Bögen, T-Stücke und Ölsäcke. Spielmodell, keine Auslegung.</p>
+      <div class="aktionen"><button class="primary" data-ok>Alles klar</button></div>`, el => {
+      el.querySelector('[data-ok]').onclick = () => { profil.anleitungGesehen = true; profilSpeichern(); (zurueck || schliesseOverlay)(); };
+    }, { blockiert: true });
   }
 
   function wissenSammlung(zurueck) {
-    const s = spiel ? spiel.state : { wissen: [] };
-    overlay(`<div class="eyebrow">KÄLTETECHNIK-WISSEN</div><h1>${s.wissen.length} / ${G.wissen.KARTEN.length} Karten</h1>
-      ${G.wissen.KARTEN.map(k => wissensKarte(k.id, !s.wissen.includes(k.id))).join('')}
-      <div class="aktionen"><button class="primary" data-ok>Zurück</button></div>`, el => { el.querySelector('[data-ok]').onclick = zurueck || schliesseOverlay; });
+    const bekannt = new Set([...profil.wissen, ...(spiel ? spiel.state.wissen : [])]);
+    overlay(`<div class="eyebrow">KÄLTETECHNIK-WISSEN</div><h1>${bekannt.size} / ${G.wissen.KARTEN.length} Karten</h1>
+      ${G.wissen.KARTEN.map(k => wissensKarte(k.id, !bekannt.has(k.id))).join('')}
+      <div class="aktionen"><button class="primary" data-ok>Zurück</button></div>`, el => { el.querySelector('[data-ok]').onclick = zurueck || schliesseOverlay; }, { blockiert: true });
+  }
+
+  function profilSeite() {
+    const r = G.profil.rang(profil.punkte), max = Math.max(1, ...Object.values(profil.noten));
+    const erfolge = G.profil.ERFOLGE, frei = erfolge.filter(e => profil.erfolge[e.id]).length;
+    overlay(`<div class="eyebrow">PROFIL</div><h1>${r.icon} ${r.name}</h1>
+      <p>${profil.punkte} Rangpunkte${r.naechster ? ` · noch ${r.naechster.ab - profil.punkte} bis ${r.naechster.icon} ${r.naechster.name}` : ' · Du bist Obermeister!'}</p>
+      <div class="balken"><i style="width:${Math.round(r.anteil * 100)}%"></i></div>
+      <div class="raster" style="margin-top:12px">
+        <div class="meldung"><b>${profil.besteWelle || '–'}</b><span>Rekord Bauabschnitt</span></div>
+        <div class="meldung"><b>${profil.quartale}</b><span>Quartale betrieben</span></div>
+        <div class="meldung"><b>${profil.spiele}</b><span>Spiele beendet</span></div>
+        <div class="meldung"><b>🔥 ${profil.daily.serie || 0}</b><span>Tagesserie</span></div>
+      </div>
+      <h2>Meine Noten</h2>
+      <div class="hist">${G.profil.NOTEN.map(n => `<div><span>${profil.noten[n] || 0}</span><i class="n${n.replace('+', '')}" style="height:${Math.max(3, Math.round((profil.noten[n] || 0) / max * 64))}px"></i><b>${n}</b></div>`).join('')}</div>
+      <h2>Erfolge ${frei} / ${erfolge.length}</h2>
+      ${erfolge.map(e => profil.erfolge[e.id] ? `<div class="meldung erfolg"><b>${e.icon} ${e.titel}</b><span>${e.text}</span></div>` : `<div class="meldung gesperrt"><b>🔒 ${e.titel}</b><span>${e.text}</span></div>`).join('')}
+      <div class="aktionen"><button class="primary" data-ok>Zurück</button></div>`, el => { el.querySelector('[data-ok]').onclick = inStart ? startbildschirm : menue; }, { blockiert: true });
+  }
+
+  function einstellungsSeite(zurueck) {
+    overlay(`<div class="eyebrow">EINSTELLUNGEN</div><h1>Einstellungen</h1>
+      <div class="aktionen">
+        <button class="secondary" data-ton>${einstellungen.ton ? '🔊 Ton an' : '🔇 Ton aus'}</button>
+        <button class="secondary" data-haptik>${einstellungen.haptik ? '📳 Vibration an' : '📴 Vibration aus'}</button>
+        <button class="secondary" data-reset>🗑 Profil und Spielstände löschen</button>
+        <button class="primary" data-ok>Zurück</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.2.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
+      const neu = () => { sichern(EINSTELLUNG, einstellungen); einstellungsSeite(zurueck); };
+      el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; neu(); };
+      el.querySelector('[data-haptik]').onclick = () => { einstellungen.haptik = !einstellungen.haptik; neu(); };
+      el.querySelector('[data-reset]').onclick = () => bestaetige('Alles löschen?', 'Rang, Erfolge, Wissenskarten, Tagesserie und Spielstände werden unwiderruflich gelöscht.', () => {
+        [SPEICHER, DAILY, PROFIL].forEach(k => localStorage.removeItem(k)); profil = G.profil.leeresProfil(); spiel = null; startbildschirm();
+      }, () => einstellungsSeite(zurueck));
+      el.querySelector('[data-ok]').onclick = zurueck;
+    }, { blockiert: true });
   }
 
   function menue() {
     overlay(`<div class="eyebrow">MENÜ</div><h1>Pause</h1>
       <div class="aktionen">
         <button class="primary" data-weiter>Weiterspielen</button>
-        <button class="secondary" data-anleitung>So funktioniert's</button>
-        <button class="secondary" data-wissen>📚 Wissenskarten (${spiel.state.wissen.length}/${G.wissen.KARTEN.length})</button>
-        <button class="secondary" data-ton>${einstellungen.ton ? '🔊 Ton an' : '🔇 Ton aus'}</button>
-        <button class="secondary" data-neu>Neues Spiel beginnen</button>
+        <button class="secondary" data-anleitung>❓ Anleitung</button>
+        <button class="secondary" data-wissen>📚 Wissenskarten</button>
+        <button class="secondary" data-profil>🏆 Profil</button>
+        <button class="secondary" data-einstellungen>⚙ Einstellungen</button>
+        <button class="secondary" data-haupt>🏠 Hauptmenü</button>
       </div>`, el => {
       el.querySelector('[data-weiter]').onclick = schliesseOverlay;
       el.querySelector('[data-anleitung]').onclick = () => anleitung(menue);
       el.querySelector('[data-wissen]').onclick = () => wissenSammlung(menue);
-      el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; localStorage.setItem(EINSTELLUNG, JSON.stringify(einstellungen)); menue(); };
-      el.querySelector('[data-neu]').onclick = () => overlay(`<h1>Neues Spiel?</h1><p>Der aktuelle Markt geht verloren.</p><div class="aktionen"><button class="primary" data-ja>Ja, neu anfangen</button><button class="secondary" data-nein>Abbrechen</button></div>`, e2 => {
-        e2.querySelector('[data-ja]').onclick = neuesSpiel; e2.querySelector('[data-nein]').onclick = menue;
-      });
+      el.querySelector('[data-profil]').onclick = profilSeite;
+      el.querySelector('[data-einstellungen]').onclick = () => einstellungsSeite(menue);
+      el.querySelector('[data-haupt]').onclick = () => { speichern(); startbildschirm(); };
     });
   }
 
-  function neuesSpiel() {
+  // ---------- Endlos-Modus ----------
+  function neuesEndlos() {
+    modus = 'endlos'; inStart = false;
     spiel = G.spiel.erstelle(physik);
-    kreisAktiv = 'NK'; tool = 'verlegen'; werkzeugLeiste();
-    naechsterAbschnitt();
+    spiel.state.wissen = profil.wissen.slice();
+    kreisAktiv = 'NK'; tool = 'verlegen'; werkzeugLeiste(); renderer.zurueckSetzen();
+    if (!profil.anleitungGesehen) anleitung(naechsterAbschnitt); else naechsterAbschnitt();
+  }
+
+  function weiterspielen(saved) {
+    modus = 'endlos'; inStart = false;
+    spiel = G.spiel.erstelle(physik, saved);
+    kreisAktiv = 'NK'; tool = 'verlegen'; werkzeugLeiste(); renderer.zurueckSetzen();
+    schliesseOverlay();
+    if (saved.phase === 'bericht') naechsterAbschnitt(); else hud();
   }
 
   function naechsterAbschnitt() {
-    overlay('<div class="eyebrow">BITTE WARTEN</div><h1>📐 Das Planungsbüro rechnet …</h1><p>Der Bauherr lässt eine Vergleichsplanung erstellen. Danach richtet sich die Auftragssumme und später deine Note.</p>');
+    overlay('<div class="eyebrow">BITTE WARTEN</div><h1>📐 Das Planungsbüro rechnet …</h1><p>Der Bauherr lässt eine Vergleichsplanung erstellen. Danach richten sich die Auftragssumme und später deine Note.</p>', null, { blockiert: true });
     setTimeout(abschnittBriefing, 40);
   }
 
@@ -164,6 +264,7 @@
     speichern();
     if (spiel.state.verbunde.TK && b.meld.some(m => /Tiefkühlung/.test(m.titel))) kreisAktiv = 'TK';
     const neu = spiel.neueWissen();
+    syncWissen();
     overlay(`
       <div class="eyebrow">BAUABSCHNITT ${b.welle}</div>
       <h1>${b.welle === 1 ? 'Neuer Auftrag!' : 'Neue Bauphase'}</h1>
@@ -173,19 +274,80 @@
       ${neu.map(id => wissensKarte(id)).join('')}
       <div class="aktionen"><button class="primary" data-los>An die Arbeit 🔧</button></div>`, el => {
       el.querySelector('[data-los]').onclick = () => { schliesseOverlay(); if (b.welle === 1) toast('Ziehe vom NK-Verbund oben links eine Leitung zu den Kühlstellen.'); };
-    });
+    }, { blockiert: true });
     hud();
   }
 
+  // ---------- Tagesaufgabe ----------
+  function dailyStarten(neu) {
+    modus = 'daily'; inStart = false;
+    const heute = G.profil.heute(), saved = !neu && laden(DAILY);
+    kreisAktiv = 'NK'; tool = 'verlegen'; werkzeugLeiste(); renderer.zurueckSetzen();
+    if (saved && saved.modus === 'daily' && saved.datum === heute && saved.phase === 'bau') {
+      spiel = G.spiel.erstelle(physik, saved);
+      schliesseOverlay(); hud(); toast('Dein Versuch von vorhin geht weiter.');
+      return;
+    }
+    spiel = G.spiel.erstelle(physik);
+    overlay('<div class="eyebrow">TAGESAUFGABE</div><h1>📐 Der Auftrag wird vorbereitet …</h1><p>Der Markt von heute und die Vergleichsplanung werden berechnet.</p>', null, { blockiert: true });
+    setTimeout(() => {
+      const info = spiel.starteDaily(heute);
+      spiel.state.wissen = profil.wissen.slice();
+      speichern();
+      if (spiel.state.verbunde.TK) kreisAktiv = 'NK';
+      const best = profil.daily.ergebnisse[heute];
+      overlay(`<div class="eyebrow">TAGESAUFGABE · ${heute.split('-').reverse().join('.')}</div><h1>Heutiger Markt</h1>
+        <div class="meldung"><b>${info.anzahl} Kühlstellen${info.tk ? ' · NK und TK' : ' · NK'}</b><span>Für alle Spieler gleich. Verlege das ganze Netz und gib es ab.</span></div>
+        <div class="meldung"><b>Budget ${eur(info.budget)}</b><span>Das Planungsbüro kommt mit ${eur(info.referenz)} aus. Die Note vergleicht deine Materialkosten mit diesem Wert.</span></div>
+        ${best ? `<div class="meldung"><b>Bestes Ergebnis heute: Note ${best.note}</b><span>${Math.round(best.ratio * 100)} % der Planungsbüro-Kosten</span></div>` : ''}
+        <p>Ziel: <b>Note 1+</b> ohne Störung. Unbegrenzte Versuche, das beste Ergebnis zählt.</p>
+        <div class="aktionen"><button class="primary" data-los>Los geht's 🔧</button><button class="secondary" data-haupt>Zurück</button></div>`, el => {
+        el.querySelector('[data-los]').onclick = () => { schliesseOverlay(); toast('Verbinde alle Kühlstellen mit dem Verbund.'); };
+        el.querySelector('[data-haupt]').onclick = startbildschirm;
+      }, { blockiert: true });
+      hud();
+    }, 40);
+  }
+
+  function tagesAbschluss() {
+    const b = spiel.tagesErgebnis(), s = spiel.state;
+    const vorher = profil.daily.ergebnisse[s.datum];
+    const pv = G.profil.verbuche(profil, b, s, s.wissen);
+    profilSpeichern();
+    const sym = { ok: '❄️', warm: '🥵', offen: '🔌' };
+    const zeilen = []; for (let i = 0; i < b.ks.length; i += 6) zeilen.push(b.ks.slice(i, i + 6).map(k => sym[k]).join(''));
+    const text = `RohrRunner Tagesaufgabe ${s.datum.split('-').reverse().join('.')}\nNote ${b.note.note} · Netz ${Math.round(b.ratio * 100)} % vom Planungsbüro\n${zeilen.join('\n')}${b.oel ? '\n🛢️ Öl bleibt liegen' : ''}\n🔥 Serie: ${profil.daily.serie || 0}`;
+    const nk = b.note.note.replace('+', ''), anteil = b.materialwert > 0 ? Math.min(1, b.referenz / b.materialwert) : 0;
+    const fehler = b.probleme.filter(p => p.art !== 'geraeusch');
+    overlay(`
+      <div class="eyebrow">TAGESAUFGABE · ERGEBNIS</div><h1>${b.stoerungsfrei ? '❄️ Läuft wie geschmiert' : 'Abgabe geprüft'}</h1>
+      <div class="note"><div class="zahl n${nk}">${b.note.note}</div><div><b>Planungsnote</b><p>${b.note.text}</p>
+        <div style="font-size:12px;color:var(--muted)">Dein Netz ${eur(b.materialwert)} · Planungsbüro ${eur(b.referenz)}</div>
+        <div class="balken"><i style="width:${(anteil * 100).toFixed(0)}%"></i></div></div></div>
+      <div class="emoji-raster">${zeilen.join('<br>')}</div>
+      ${fehler.length ? fehler.slice(0, 5).map(p => `<div class="meldung"><b>${p.art === 'oel' ? '🛢️ Öl' : p.art === 'offen' ? '🔌 Offen' : p.art === 'warm' ? '🌡️ Zu warm' : '⚠ Hinweis'}</b><span>${p.text}</span></div>`).join('') : ''}
+      <div class="meldung"><b>${pv.punkte > 0 ? `+${pv.punkte} ⭐ Rangpunkte` : vorher ? 'Kein besseres Ergebnis als vorher' : 'Keine Rangpunkte'}</b><span>🔥 Tagesserie: ${profil.daily.serie || 0} · Bestes heute: Note ${profil.daily.ergebnisse[s.datum].note}</span></div>
+      ${pv.aufgestiegen ? `<div class="meldung erfolg"><b>🎉 Aufstieg: ${pv.rangNeu.icon} ${pv.rangNeu.name}</b><span>Glückwunsch!</span></div>` : ''}
+      ${pv.neueErfolge.map(e => `<div class="meldung erfolg"><b>🏅 ${e.titel}</b><span>${e.text}</span></div>`).join('')}
+      <div class="aktionen"><button class="primary" data-teilen>📤 Ergebnis teilen</button><button class="secondary" data-nochmal>Nochmal versuchen</button><button class="secondary" data-haupt>Hauptmenü</button></div>`, el => {
+      el.querySelector('[data-teilen]').onclick = () => teile(text);
+      el.querySelector('[data-nochmal]').onclick = () => dailyStarten(true);
+      el.querySelector('[data-haupt]').onclick = () => { localStorage.removeItem(DAILY); startbildschirm(); };
+    }, { blockiert: true });
+    localStorage.removeItem(DAILY);
+    hud();
+  }
+
+  // ---------- Quartal ----------
   function quartalStarten() {
     if (sim || !spiel) return;
     const a = spiel.analyse();
     const harte = a.probleme.filter(p => ['warm', 'offen', 'oel'].includes(p.art));
     const los = () => { schliesseOverlay(); schliesseSheet(); sim = { start: performance.now(), dauer: 6500 }; klack(2); hud(); };
     if (harte.length) {
-      overlay(`<div class="eyebrow">ACHTUNG</div><h1>Wirklich in Betrieb nehmen?</h1>
+      overlay(`<div class="eyebrow">ACHTUNG</div><h1>${modus === 'daily' ? 'Wirklich abgeben?' : 'Wirklich in Betrieb nehmen?'}</h1>
         ${harte.slice(0, 6).map(p => `<div class="meldung"><b>${p.art === 'oel' ? '🛢️ Ölrückführung' : p.art === 'offen' ? '🔌 Nicht angeschlossen' : '🌡️ Zu warm'}</b><span>${p.text}</span></div>`).join('')}
-        <p>Das gibt Reklamationen und Vertragsstrafen.</p>
+        <p>${modus === 'daily' ? 'Das gibt die Note 6.' : 'Das gibt Reklamationen und Vertragsstrafen.'}</p>
         <div class="aktionen"><button class="primary" data-weiter>Weiter bauen</button><button class="secondary" data-trotzdem>Trotzdem starten</button></div>`, el => {
         el.querySelector('[data-weiter]').onclick = schliesseOverlay;
         el.querySelector('[data-trotzdem]').onclick = los;
@@ -195,12 +357,15 @@
 
   function simEnde() {
     sim = null;
+    if (modus === 'daily') { tagesAbschluss(); return; }
     const b = spiel.quartal();
+    const pv = G.profil.verbuche(profil, b, spiel.state, spiel.state.wissen);
+    if (b.ende) G.profil.spielEnde(profil, spiel.state);
+    profilSpeichern();
     speichern();
     const neu = spiel.neueWissen();
     const nk = b.note.note.replace('+', '');
-    const anteil = Math.min(1, b.referenz / Math.max(1, b.materialwert));
-    const neuerRekord = b.ende ? rekordPruefen() : false;
+    const anteil = b.materialwert > 0 ? Math.min(1, b.referenz / b.materialwert) : 0;
     overlay(`
       <div class="eyebrow">QUARTALSBERICHT · BAUABSCHNITT ${spiel.state.welle}</div>
       <h1>${b.ende ? '💥 Aus!' : b.stoerungsfrei ? '❄️ Läuft wie geschmiert' : 'Quartal abgeschlossen'}</h1>
@@ -209,14 +374,19 @@
         <div class="balken"><i style="width:${(anteil * 100).toFixed(0)}%"></i></div></div></div>
       <table class="posten">${b.posten.map(p => `<tr><td>${p.text}</td><td class="${p.betrag >= 0 ? 'plus' : 'minus'}">${p.betrag >= 0 ? '+' : ''}${eur(p.betrag)}</td></tr>`).join('')}
         <tr class="summe"><td>Kontostand</td><td>${eur(spiel.state.geld)}</td></tr></table>
+      <div class="meldung"><b>${pv.punkte > 0 ? `+${pv.punkte} ⭐ Rangpunkte` : 'Keine Rangpunkte'}</b><span>${pv.rangNeu.icon} ${pv.rangNeu.name} · ${profil.punkte} Punkte</span></div>
+      ${pv.aufgestiegen ? `<div class="meldung erfolg"><b>🎉 Aufstieg: ${pv.rangNeu.icon} ${pv.rangNeu.name}</b><span>Glückwunsch zum neuen Rang!</span></div>` : ''}
+      ${pv.neueErfolge.map(e => `<div class="meldung erfolg"><b>🏅 ${e.titel}</b><span>${e.text}</span></div>`).join('')}
       ${b.reklamationNeu > 0 ? `<div class="meldung"><b>⚠ Reklamation!</b><span>${spiel.state.reklamationen} von ${G.spiel.OEKONOMIE.maxReklamationen}. Ein störungsfreies Quartal baut eine ab.</span></div>` : b.reklamationNeu < 0 ? '<div class="meldung"><b>🤝 Vertrauen zurückgewonnen</b><span>Eine Reklamation ist gestrichen.</span></div>' : ''}
       ${neu.map(id => wissensKarte(id)).join('')}
-      ${b.ende ? `<div class="meldung"><b>${b.ende}</b><span>Du hast ${spiel.state.welle} Bauabschnitte geschafft.${neuerRekord ? ' 🏆 Neuer Rekord!' : ''}</span></div>` : ''}
-      <div class="aktionen">${b.ende ? '<button class="primary" data-neu>Neues Spiel</button>' : '<button class="primary" data-weiter>Nächster Bauabschnitt ▶</button>'}</div>`, el => {
+      ${b.ende ? `<div class="meldung"><b>${b.ende}</b><span>Du hast ${spiel.state.welle} Bauabschnitte geschafft.${spiel.state.welle >= profil.besteWelle ? ' 🏆 Rekord!' : ''}</span></div>` : ''}
+      <div class="aktionen">${b.ende ? '<button class="primary" data-neu>Neues Spiel</button><button class="secondary" data-haupt>Hauptmenü</button>' : '<button class="primary" data-weiter>Nächster Bauabschnitt ▶</button>'}</div>`, el => {
       const w = el.querySelector('[data-weiter]'); if (w) w.onclick = naechsterAbschnitt;
-      const n = el.querySelector('[data-neu]'); if (n) n.onclick = neuesSpiel;
-    });
+      const n = el.querySelector('[data-neu]'); if (n) n.onclick = neuesEndlos;
+      const h = el.querySelector('[data-haupt]'); if (h) h.onclick = startbildschirm;
+    }, { blockiert: true });
     if (b.ende) localStorage.removeItem(SPEICHER);
+    syncWissen();
     hud();
   }
 
@@ -242,7 +412,8 @@
   }
 
   function messeVerbund(kreis) {
-    const e = spiel.analyse().kreise[kreis], v = spiel.state.verbunde[kreis], GR = G.GRENZEN, O = G.spiel.OEKONOMIE;
+    const e = spiel.analyse().kreise[kreis], GR = G.GRENZEN, O = G.spiel.OEKONOMIE;
+    const v = spiel.state.verbunde[kreis];
     const st = e.steig.find(s => s.ref === v);
     const energie = e.verbundenKW * O.auslastung * O.stundenQuartal / O.cop[kreis] * O.stromPreis;
     sheet(`<div class="sheet-kopf"><h3>⚙ ${kreis}-Verbund (${physik.kreisInfo(kreis).name})</h3><button class="icon-btn" data-zu>✕</button></div>
@@ -339,11 +510,22 @@
     }
   }
 
+  // Mehrfinger-Gesten (Zoom/Verschieben)
+  const zeiger = new Map();
+  let geste = null, panZug = null;
+  const geometrie = () => { const [a, b] = [...zeiger.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; };
+  function lokal(ev) { const r = canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }
+
   function pointerDown(ev) {
-    if (!spiel || sim || spiel.state.phase !== 'bau') return;
+    if (!spiel || inStart) return;
+    zeiger.set(ev.pointerId, lokal(ev));
+    if (zeiger.size === 2) { entwurf = null; panZug = null; $('vorschau').classList.add('hidden'); geste = geometrie(); return; }
+    if (zeiger.size > 2) return;
+    if (sim || spiel.state.phase !== 'bau') return;
     canvas.setPointerCapture(ev.pointerId);
     const z = zelleVon(ev), c = N.xy(z.x, z.y), st = spiel.state;
     const belegt = N.belegteZellen(st).get(c);
+    const startePan = () => { if (renderer.zoom > 1.001) panZug = { x: ev.clientX, y: ev.clientY }; };
     if (tool === 'verlegen') {
       let kreis = null;
       if (belegt) kreis = belegt.kreis;
@@ -353,7 +535,10 @@
         if (inAktiv) kreis = kreisAktiv;
         else if (st.verbunde[anderer] && N.adjazenz(st.rohre[anderer]).has(c)) kreis = anderer;
       }
-      if (!kreis || !st.verbunde[kreis]) { toast('Starte am Verbund, an einer Kühlstelle oder an einem vorhandenen Rohr.', 'warn'); return; }
+      if (!kreis || !st.verbunde[kreis]) {
+        if (renderer.zoom > 1.001) startePan(); else toast('Starte am Verbund, an einer Kühlstelle oder an einem vorhandenen Rohr.', 'warn');
+        return;
+      }
       kreisAktiv = kreis;
       entwurf = { kreis, zellen: [c], gi, fehler: null, fertig: false };
       hud();
@@ -363,11 +548,11 @@
       if (tool === 'messen') { if (belegt.art === 'verbund') messeVerbund(belegt.kreis); else messeKuehlstelle(belegt.ref); return; }
       if (tool === 'dimension') {
         const hatSteig = spiel.analyse().kreise[belegt.kreis]?.steig.some(s => s.ref === belegt.ref);
-        if (hatSteig) { const r = spiel.setzeSteig(belegt.ref, gi); r.ok ? (klack(2), toast(`Steigleitung jetzt ${physik.groessen[gi].label}${r.kosten.netto ? ` · −${eur(r.kosten.netto)}` : ''}`)) : r.grund && toast(r.grund, 'warn'); nachAktion(); return; }
+        if (hatSteig) { const r = spiel.setzeSteig(belegt.ref, gi); r.ok ? (klack(2), toast(`Steigleitung jetzt ${physik.groessen[gi].label}${r.kosten.netto ? ` · ${r.kosten.netto > 0 ? '−' : '+'}${eur(Math.abs(r.kosten.netto))}` : ''}`)) : r.grund && toast(r.grund, 'warn'); nachAktion(); return; }
       }
     }
     const k = renderer.kanteBei(st, z.px, z.py, kreisAktiv);
-    if (!k) { if (tool === 'messen') schliesseSheet(); return; }
+    if (!k) { if (tool === 'messen') schliesseSheet(); startePan(); return; }
     if (tool === 'messen') { messeStrecke(k.kreis, k.kante); return; }
     if (tool === 'dimension') { const r = spiel.dimensioniereStrecke(k.kreis, k.kante, gi); if (r.ok) { klack(2); toast(`${physik.groessen[gi].label}: ${r.kosten.netto >= 0 ? '−' : '+'}${eur(Math.abs(r.kosten.netto))}`); } else if (r.grund) toast(r.grund, 'warn'); }
     if (tool === 'rueckbau') { const r = spiel.entferneStrecke(k.kreis, k.kante); if (r.ok) { klack(2); toast(`Zurückgebaut · Altkupfer +${eur(r.kosten.schrott)}`); } else if (r.grund) toast(r.grund, 'warn'); }
@@ -375,13 +560,24 @@
   }
 
   function pointerMove(ev) {
+    if (zeiger.has(ev.pointerId)) zeiger.set(ev.pointerId, lokal(ev));
+    if (geste && zeiger.size >= 2) {
+      const g = geometrie();
+      renderer.zoomUm(g.d / geste.d, g.cx, g.cy);
+      renderer.verschiebe(g.cx - geste.cx, g.cy - geste.cy);
+      geste = g; return;
+    }
+    if (panZug) { renderer.verschiebe(ev.clientX - panZug.x, ev.clientY - panZug.y); panZug = { x: ev.clientX, y: ev.clientY }; return; }
     if (!entwurf) return;
     const z = zelleVon(ev);
     erweitere(z);
     vorschau(z.px, z.py);
   }
 
-  function pointerUp() {
+  function pointerUp(ev) {
+    zeiger.delete(ev.pointerId);
+    if (zeiger.size < 2) geste = null;
+    panZug = null;
     if (!entwurf) return;
     const e = entwurf; entwurf = null;
     $('vorschau').classList.add('hidden');
@@ -394,9 +590,18 @@
 
   function nachAktion() { speichern(); hud(); neueWissenMelden(); }
 
+  // Android-Zurück-Taste und Pause (von der nativen Hülle aufgerufen)
+  root.RRBack = function () {
+    if (overlaySichtbar()) { if (kannSchliessen()) { schliesseOverlay(); return true; } return !inStart; }
+    if (!$('sheet').classList.contains('hidden')) { schliesseSheet(); return true; }
+    if (spiel && !inStart && !sim) { menue(); return true; }
+    return false;
+  };
+  root.RRPause = function () { speichern(); profilSpeichern(); };
+
   // ---------- Schleife ----------
   function frame(t) {
-    if (spiel) {
+    if (spiel && !inStart) {
       let nachtAnteil = 0, simText = '';
       if (sim) {
         const p = (t - sim.start) / sim.dauer;
@@ -404,7 +609,7 @@
         else {
           const phase = (p * 3) % 1; // drei Tag-Nacht-Wechsel
           nachtAnteil = Math.max(0, Math.min(1, (Math.sin(phase * Math.PI * 2 - Math.PI / 2) + 0.2) * 1.4));
-          simText = `Woche ${Math.min(13, 1 + Math.floor(p * 13))} von 13`;
+          simText = modus === 'daily' ? 'Abnahme-Probelauf' : `Woche ${Math.min(13, 1 + Math.floor(p * 13))} von 13`;
         }
       }
       renderer.zeichne({ state: spiel.state, analyse: spiel.analyse(), entwurf, sim: !!sim, zeit: t, nachtAnteil, simText, kreisAktiv,
@@ -420,19 +625,21 @@
     document.querySelectorAll('.kreis').forEach(b => b.onclick = () => { kreisAktiv = b.dataset.kreis; hud(); });
     $('btnUndo').onclick = () => { if (spiel && spiel.rueckgaengig()) { klack(); toast('Rückgängig'); nachAktion(); } };
     $('btnQuartal').onclick = quartalStarten;
-    $('btnMenu').onclick = () => spiel ? menue() : startbildschirm();
-    $('btnHinweise').onclick = () => spiel && hinweisListe();
+    $('btnMenu').onclick = () => spiel && !inStart ? menue() : startbildschirm();
+    $('btnHinweise').onclick = () => spiel && !inStart && hinweisListe();
+    const mitteCanvas = () => { const r = canvas.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
+    $('zIn').onclick = () => renderer.zoomUm(1.4, ...mitteCanvas());
+    $('zOut').onclick = () => renderer.zoomUm(1 / 1.4, ...mitteCanvas());
+    $('zFit').onclick = () => renderer.zurueckSetzen();
+    canvas.addEventListener('wheel', ev => { ev.preventDefault(); const r = canvas.getBoundingClientRect(); renderer.zoomUm(ev.deltaY < 0 ? 1.15 : 1 / 1.15, ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
     canvas.addEventListener('pointerdown', pointerDown);
     canvas.addEventListener('pointermove', pointerMove);
     canvas.addEventListener('pointerup', pointerUp);
     canvas.addEventListener('pointercancel', pointerUp);
-    $('overlay').addEventListener('click', e => { if (e.target.id === 'overlay' && spiel && spiel.state.phase === 'bau' && !sim) schliesseOverlay(); });
-    let gespeichert = null;
-    try { gespeichert = JSON.parse(localStorage.getItem(SPEICHER) || 'null'); } catch { gespeichert = null; }
-    if (gespeichert && gespeichert.version === 1 && gespeichert.phase !== 'ende') {
-      spiel = G.spiel.erstelle(physik, gespeichert);
-      if (gespeichert.phase === 'bericht') naechsterAbschnitt(); else hud();
-    } else startbildschirm();
+    canvas.addEventListener('contextmenu', e => e.preventDefault());
+    $('overlay').addEventListener('click', e => { if (e.target.id === 'overlay' && kannSchliessen()) schliesseOverlay(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) root.RRPause(); });
+    startbildschirm();
     requestAnimationFrame(frame);
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   }

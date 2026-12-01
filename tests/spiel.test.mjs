@@ -5,7 +5,7 @@ import { createContext, runInContext } from 'node:vm';
 
 const root = new URL('../', import.meta.url);
 const ctx = createContext({ console, Math, JSON });
-for (const f of ['data/physik.js', 'src/physik.js', 'src/netz.js', 'src/referenz.js', 'src/welt.js', 'src/wissen.js', 'src/spiel.js'])
+for (const f of ['data/physik.js', 'src/physik.js', 'src/netz.js', 'src/referenz.js', 'src/welt.js', 'src/wissen.js', 'src/profil.js', 'src/spiel.js'])
   runInContext(readFileSync(new URL(f, root), 'utf8'), ctx, { filename: f });
 const G = ctx.RRGame;
 const physik = G.erstellePhysik(ctx.RohrPhysikDaten);
@@ -102,24 +102,102 @@ test('Planungsbüro löst die ersten Bauabschnitte ohne harte Probleme', () => {
 test('Wer wie das Planungsbüro baut, verdient Geld und bekommt eine Eins', () => {
   for (const seed of [7, 99, 2026]) {
     const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(seed));
+    let alt = 0, start = 0;
     for (let w = 1; w <= 14; w++) {
       sp.starteBauabschnitt();
-      const s = sp.state;
-      // Referenz als „Spielerlösung“ übernehmen
+      const s = sp.state, zuwachs = s.refKosten - alt;
+      alt = s.refKosten;
       s.rohre = JSON.parse(JSON.stringify({ NK: {}, TK: {}, ...s.referenz.rohre }));
       for (const [kreis, st] of Object.entries(s.referenz.steig)) {
         s.verbunde[kreis].steigGi = st.verbund;
         for (const k of s.kuehlstellen) if (k.id in st.ks) k.steigGi = st.ks[k.id];
       }
-      s.geld -= s.refKosten * 0.2; // grober Materialeinsatz
+      s.geld -= zuwachs; // das Material bezahlen
       sp.geaendert();
       const b = sp.quartal();
       assert.equal(b.ende, null, `Seed ${seed}, Abschnitt ${w}: ${b.ende}`);
       assert.match(b.note.note, /^1\+?$/, `Seed ${seed}, Abschnitt ${w}: Note ${b.note.note} (${b.probleme.map(p => p.text).join('; ')})`);
+      if (w === 1) start = s.geld;
     }
+    assert.ok(sp.state.geld > start, 'Planungsbüro-Bauweise wächst im Geld');
     assert.ok(sp.state.kuehlstellen.length >= 14, 'Markt wächst');
     assert.ok(sp.state.verbunde.TK, 'TK-Kreis kommt dazu');
   }
+});
+
+test('Wer 60 % zu viel Material verbaut, geht pleite', () => {
+  const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(7));
+  let alt = 0, ende = null;
+  for (let w = 1; w <= 24 && !ende; w++) {
+    sp.starteBauabschnitt();
+    const s = sp.state, zuwachs = s.refKosten - alt;
+    alt = s.refKosten;
+    s.rohre = JSON.parse(JSON.stringify({ NK: {}, TK: {}, ...s.referenz.rohre }));
+    for (const [kreis, st] of Object.entries(s.referenz.steig)) { s.verbunde[kreis].steigGi = st.verbund; for (const k of s.kuehlstellen) if (k.id in st.ks) k.steigGi = st.ks[k.id]; }
+    s.geld -= zuwachs * 1.6; sp.geaendert();
+    ende = sp.quartal().ende;
+  }
+  assert.match(ende || '', /Insolvenz/);
+});
+
+test('Tagesaufgabe ist je Datum reproduzierbar und lösbar', () => {
+  const a = G.spiel.erstelle(physik), b = G.spiel.erstelle(physik), c = G.spiel.erstelle(physik);
+  const ia = a.starteDaily('2026-12-01'), ib = b.starteDaily('2026-12-01'), ic = c.starteDaily('2026-12-02');
+  assert.deepEqual(a.state.kuehlstellen.map(k => [k.x, k.y, k.kW, k.typ]), b.state.kuehlstellen.map(k => [k.x, k.y, k.kW, k.typ]));
+  assert.equal(ia.referenz, ib.referenz);
+  assert.notDeepEqual(a.state.kuehlstellen.map(k => [k.x, k.y]), c.state.kuehlstellen.map(k => [k.x, k.y]));
+  assert.ok(ia.anzahl >= 8 && ia.budget > ia.referenz);
+  // Planungsbüro-Lösung übernehmen: Note 1+/1, keine Störung
+  const s = a.state;
+  s.rohre = JSON.parse(JSON.stringify({ NK: {}, TK: {}, ...s.referenz.rohre }));
+  for (const [kreis, st] of Object.entries(s.referenz.steig)) { s.verbunde[kreis].steigGi = st.verbund; for (const k of s.kuehlstellen) if (k.id in st.ks) k.steigGi = st.ks[k.id]; }
+  a.geaendert();
+  const e = a.tagesErgebnis();
+  assert.match(e.note.note, /^1\+?$/);
+  assert.equal(e.stoerungsfrei, true);
+  assert.ok(e.ks.every(x => x === 'ok'));
+  // leeres Netz: Note 6
+  assert.equal(b.tagesErgebnis().note.note, '6');
+  assert.ok(ic.anzahl >= 8);
+});
+
+test('Profil: Ränge, Punkte, Tagesserie und Erfolge', () => {
+  const P = G.profil, p = P.leeresProfil();
+  assert.equal(P.rang(0).name, 'Azubi');
+  assert.equal(P.rang(25).name, 'Geselle');
+  assert.equal(P.rang(179).name, 'Kälteanlagenbauer');
+  assert.equal(P.rang(350).name, 'Obermeister');
+  assert.equal(P.rang(10).anteil, 10 / 25);
+  const bericht = (note, ratio = 1, extra = {}) => ({ note: { note }, ratio, stoerungsfrei: true, reklamation: false, stat: { anzahlKs: 4, schlechtesterK: 1.5, knappeSteig: 0, lastFaktor: 1, hatTK: false }, ...extra });
+  const s = { modus: 'endlos', welle: 3, geld: 1000, datum: null };
+  let r = P.verbuche(p, bericht('1+', 0.9), s, []);
+  assert.equal(r.punkte, 5);
+  assert.ok(r.neueErfolge.some(e => e.id === 'erste_kaelte') && r.neueErfolge.some(e => e.id === 'besser_als_buero') && r.neueErfolge.some(e => e.id === 'meisterstueck'));
+  assert.equal(P.verbuche(p, bericht('1+', 0.9), s, []).neueErfolge.length, 0, 'Erfolge nur einmal');
+  for (let i = 0; i < 3; i++) P.verbuche(p, bericht('1'), s, []);
+  assert.ok(p.erfolge.serie5, 'fünf Einser in Folge');
+  P.verbuche(p, bericht('5'), s, []);
+  assert.equal(p.serieEins, 0);
+  assert.equal(p.noten['1+'], 2);
+  // Tagesaufgabe: Punkte nur bei Verbesserung, Serie über Tagesgrenzen
+  const d1 = { modus: 'daily', datum: '2026-12-01' }, d2 = { modus: 'daily', datum: '2026-12-02' }, d4 = { modus: 'daily', datum: '2026-12-04' };
+  const vorher = p.punkte;
+  assert.equal(P.verbuche(p, bericht('3', 1.2), d1, []).punkte, 4);
+  assert.equal(P.verbuche(p, bericht('4', 1.3), d1, []).punkte, 0, 'schlechter: keine Punkte');
+  assert.equal(P.verbuche(p, bericht('1', 1.0), d1, []).punkte, 4 * 2 - 2 * 2, 'besser: nur die Differenz');
+  assert.equal(p.daily.ergebnisse['2026-12-01'].note, '1');
+  P.verbuche(p, bericht('2', 1.1), d2, []);
+  assert.equal(p.daily.serie, 2);
+  P.verbuche(p, bericht('2', 1.1), d4, []);
+  assert.equal(p.daily.serie, 1, 'Lücke setzt die Serie zurück');
+  assert.ok(p.punkte > vorher);
+  assert.ok(p.erfolge.tagesaufgabe);
+  // Normalisierung kaputter Daten
+  assert.equal(P.normalisiere({ punkte: 'x', noten: 5, daily: null }).punkte, 0);
+  assert.equal(P.normalisiere(null).quartale, 0);
+  assert.equal(P.tagVor('2026-01-01'), '2025-12-31');
+  assert.equal(P.tagesSeed('2026-12-01'), P.tagesSeed('2026-12-01'));
+  assert.notEqual(P.tagesSeed('2026-12-01'), P.tagesSeed('2026-12-02'));
 });
 
 test('Spieleraktionen: verlegen, dimensionieren, rückgängig', () => {

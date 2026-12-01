@@ -198,7 +198,7 @@
 
   function neuesSpiel(seed) {
     return {
-      version: 1, seed, welle: 0, phase: 'bau', geld: 1000, reklamationen: 0, welt: leereWelt(),
+      version: 1, modus: 'endlos', seed, welle: 0, phase: 'bau', geld: 1000, reklamationen: 0, welt: leereWelt(),
       verbunde: { NK: null, TK: null }, kuehlstellen: [], rohre: { NK: {}, TK: {} },
       zaehler: {}, naechsteId: 1, noten: [], wissen: [], lastFaktor: 1, refKosten: 0, gewinnGesamt: 0
     };

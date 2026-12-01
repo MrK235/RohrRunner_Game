@@ -1,9 +1,23 @@
 # RohrRunner – Die Baustelle wächst
 
-Knobelspiel für Android (zunächst als PWA) auf Basis von [RohrRunner](https://github.com/MrK235/RohrRunner).
+Knobelspiel für Android (APK und PWA) auf Basis von [RohrRunner](https://github.com/MrK235/RohrRunner).
 Du bist Kälteanlagenbauer. Ein Supermarkt wächst Bauabschnitt für Bauabschnitt, und du verlegst die Saugleitungen vom Verbund zu jeder Kühlstelle. Zu dünn heißt, die Ware wird warm. Zu dick heißt teuer, und in der Steigleitung bleibt das Öl liegen. Ziel: das perfekte Netz, besser als das Planungsbüro.
 
-Das Gesamtkonzept steht in [KONZEPT.md](KONZEPT.md). Dieser Stand ist der **Phase-0/1-Prototyp des Endlos-Modus**.
+Das Gesamtkonzept steht in [KONZEPT.md](KONZEPT.md). Stand **0.2.0**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
+
+## Android-APK
+
+Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.2.0.apk`](dist/RohrRunner-0.2.0.apk) (Android 7.0+, ca. 84 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
+
+Die APK ist eine schlanke Hülle (WebView) um dieselben Dateien wie die Web-Version, mit nativer Vibration, Teilen-Dialog und Zurück-Taste. Sie ist mit dem **Debug-Schlüssel** `android/debug.keystore` signiert (Passwort `android`, öffentlich bekannt). Das reicht zum Installieren und Testen, für den Play Store braucht es einen eigenen Release-Schlüssel.
+
+```bash
+# Voraussetzungen (Ubuntu/Debian):
+apt install aapt zipalign apksigner dalvik-exchange android-sdk-platform-23 openjdk-21-jdk-headless
+tools/build-apk.sh        # → dist/RohrRunner-<Version>.apk
+```
+
+Das Skript kommt ohne Gradle und ohne vollständiges Android-SDK aus (aapt, javac, dx, zipalign, apksigner).
 
 ## Spielen
 
@@ -28,6 +42,12 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 | **TK-Kreis ab Bauabschnitt 6** | −35 °C: dünneres Gas, größere Rohre |
 | **Ereignisse**: Sortimentserweiterung, Umbau mit Totleitung, Hitzewelle | typischer Marktalltag |
 
+**Tagesaufgabe:** Jeden Tag ein Markt, der für alle gleich ist (Seed aus dem Datum). Abgeben, Note kassieren, Ergebnis als Emoji-Raster teilen (`❄️❄️🥵🔌`). Unbegrenzt Versuche, das beste Ergebnis zählt, Tage in Folge geben eine Serie.
+
+**Profil:** Rangpunkte (1+ = 5 … 4 = 1, Tagesaufgabe doppelt) führen vom 🔧 Azubi über Geselle, Kälteanlagenbauer und Meister zum 👑 Obermeister. Dazu 15 Erfolge und eine Notenstatistik. Alles liegt lokal auf dem Gerät.
+
+**Bedienung:** Zwei Finger zoomen und verschieben das Feld, bei Zoom schiebt ein Zug auf leerer Fläche. Außerdem ＋ − ⤢ am linken Rand.
+
 **Ablauf:** Bauphase (in Ruhe planen, mit Rückgängig) → **Quartal in Betrieb nehmen** (Tag/Nacht-Simulation) → Quartalsbericht mit Abrechnung und **Planungsnote 1+ bis 6**. Die Note vergleicht die Materialkosten deines Netzes mit dem Planungsbüro. Drei Reklamationen oder ein Minus auf dem Konto beenden das Spiel. Unterwegs sammelst du **18 Wissenskarten** zur Kältetechnik.
 
 ## Physik
@@ -46,7 +66,9 @@ Das ist ein Spielmodell und keine Auslegung. Für echte Anlagen gilt RohrRunner 
 | `src/referenz.js` | Planungsbüro: Steinerbaum-Heuristik + Dimensionierung |
 | `src/welt.js` | Markt, Ausbaustufen, Kühlstellentypen, Ereignisse |
 | `src/wissen.js` | Wissenskarten |
-| `src/spiel.js` | Spielablauf, Transaktionen, Quartalsabrechnung, Noten |
+| `src/spiel.js` | Spielablauf, Transaktionen, Quartalsabrechnung, Noten, Tagesaufgabe |
+| `src/profil.js` | Ränge, Punkte, Erfolge, Notenstatistik, Tagesserie |
+| `android/` | Manifest, Ressourcen und `MainActivity` (WebView-Hülle) |
 | `src/render.js` / `src/main.js` | Canvas-Darstellung, Touch-Eingabe, Oberfläche |
 
 ```bash

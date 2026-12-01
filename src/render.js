@@ -11,16 +11,30 @@
     const ctx = canvas.getContext('2d');
     let dpr = 1, cw = 0, ch = 0, cell = 20, ox = 0, oy = 0, rows = 1, cols = 1;
 
+    let zoom = 1, panX = 0, panY = 0;
+    const ZOOM_MAX = 4;
+
     function layout(state) {
       const r = canvas.getBoundingClientRect();
       dpr = Math.min(3, root.devicePixelRatio || 1);
       cw = r.width; ch = r.height;
       if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) { canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr); }
       cols = state.welt.w; rows = Math.max(1, state.welt.bebautBisY);
-      cell = Math.floor(Math.min((cw - 12) / cols, (ch - 12) / rows));
-      cell = Math.max(10, cell);
-      ox = Math.floor((cw - cols * cell) / 2); oy = 6;
+      const basis = Math.max(10, Math.floor(Math.min((cw - 12) / cols, (ch - 12) / rows)));
+      cell = basis * zoom;
+      const w = cols * cell, h = rows * cell;
+      ox = w <= cw ? (cw - w) / 2 : Math.max(cw - w - 6, Math.min(6, panX));
+      oy = h <= ch ? 6 : Math.max(ch - h - 6, Math.min(6, panY));
+      panX = ox; panY = oy;
     }
+
+    /** Zoom um einen Bildschirmpunkt (px, py); faktor > 1 vergrößert. */
+    function zoomUm(faktor, px, py) {
+      const neu = Math.max(1, Math.min(ZOOM_MAX, zoom * faktor)), echt = neu / zoom;
+      panX = px - (px - ox) * echt; panY = py - (py - oy) * echt; zoom = neu;
+    }
+    function verschiebe(dx, dy) { panX = ox + dx; panY = oy + dy; }
+    function zurueckSetzen() { zoom = 1; panX = 0; panY = 0; }
 
     const mitte = (x, y) => [ox + (x + 0.5) * cell, oy + (y + 0.5) * cell];
     function versatz(kreis, hatBeide) { if (!hatBeide) return 0; return (kreis === 'TK' ? 1 : -1) * cell * 0.11; }
@@ -265,7 +279,7 @@
       return best;
     }
 
-    return { zeichne, zelleBei, kanteBei, layout, mitteBildschirm: (x, y) => mitte(x, y), get zellPx() { return cell; } };
+    return { zeichne, zelleBei, kanteBei, layout, zoomUm, verschiebe, zurueckSetzen, mitteBildschirm: (x, y) => mitte(x, y), get zellPx() { return cell; }, get zoom() { return zoom; } };
   }
 
   G.render = { erstelle, FARBE };

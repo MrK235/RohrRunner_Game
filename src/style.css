@@ -21,7 +21,7 @@ body { touch-action: manipulation; user-select: none; -webkit-user-select: none;
 button { font: inherit; color: inherit; cursor: pointer; }
 .hidden { display: none !important; }
 
-#app { display: flex; flex-direction: column; height: 100dvh; max-width: 720px; margin: 0 auto;
+#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; max-width: 720px; margin: 0 auto;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 
 #hud { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -69,7 +69,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .secondary { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; font-weight: 700; }
 
 #overlay { position: fixed; inset: 0; background: rgba(4, 10, 13, .72); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 10; backdrop-filter: blur(2px); }
-.karte { width: 100%; max-width: 460px; max-height: 92dvh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); animation: rein .25s ease-out; }
+.karte { width: 100%; max-width: 460px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); animation: rein .25s ease-out; }
 @keyframes rein { from { transform: translateY(12px) scale(.98); opacity: 0; } }
 .karte h1 { font-size: 22px; margin: 4px 0 10px; }
 .karte h2 { font-size: 16px; margin: 14px 0 6px; }
@@ -110,3 +110,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .werte .gut { color: var(--mint); }
 .sheet-kopf { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .sheet-kopf h3 { margin: 0; font-size: 16px; }
+
+#zoom { position: absolute; left: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 6px; z-index: 4; }
+#zoom button { width: 40px; height: 40px; border-radius: 12px; background: rgba(20, 39, 46, .88); border: 1px solid var(--line); font-size: 20px; font-weight: 700; line-height: 1; }
+#zoom button:active { background: var(--panel-2); }
+.hist { display: flex; align-items: flex-end; gap: 6px; height: 104px; margin: 6px 0 4px; }
+.hist div { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px; font-size: 11px; }
+.hist i { display: block; width: 100%; border-radius: 5px 5px 0 0; background: var(--cyan); }
+.hist i.n1 { background: var(--mint); } .hist i.n4 { background: var(--amber); } .hist i.n5, .hist i.n6 { background: var(--red); }
+.hist b { color: var(--muted); font-size: 12px; }
+.meldung.erfolg { border-color: var(--mint); background: linear-gradient(160deg, #173a33, #14272e); }
+.meldung.gesperrt { opacity: .5; }
+.meldung.rang { border-color: var(--kupfer); }
+.emoji-raster { font-size: 26px; line-height: 1.35; text-align: center; margin: 6px 0 10px; letter-spacing: 2px; }
+.raster .meldung { margin: 0; text-align: center; }
+.raster .meldung b { font-size: 18px; }

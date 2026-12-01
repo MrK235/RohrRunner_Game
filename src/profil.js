@@ -1,0 +1,121 @@
+// Spielerprofil: Punkte, Ränge, Erfolge, Notenstatistik und Tagesaufgaben-Serie.
+// Reine Logik ohne Browserzugriff; gespeichert wird von main.js.
+(function (root) {
+  const G = root.RRGame = root.RRGame || {};
+
+  const RAENGE = [
+    { ab: 0, name: 'Azubi', icon: '🔧' },
+    { ab: 25, name: 'Geselle', icon: '🛠️' },
+    { ab: 80, name: 'Kälteanlagenbauer', icon: '❄️' },
+    { ab: 180, name: 'Meister', icon: '🎓' },
+    { ab: 350, name: 'Obermeister', icon: '👑' }
+  ];
+
+  const NOTEN = ['1+', '1', '2', '3', '4', '5', '6'];
+  const PUNKTE = { '1+': 5, '1': 4, '2': 3, '3': 2, '4': 1, '5': 0, '6': 0 };
+
+  const ERFOLGE = [
+    { id: 'erste_kaelte', icon: '🧊', titel: 'Erste Kälte', text: 'Ein Quartal erfolgreich betrieben.', test: (p) => p.quartale >= 1 },
+    { id: 'besser_als_buero', icon: '📐', titel: 'Besser als das Büro', text: 'Planungsnote 1+ erreicht.', test: (p, b) => b.note.note === '1+' },
+    { id: 'oelretter', icon: '🛢️', titel: 'Ölretter', text: 'Eine Steigleitung nachts knapp über 7 m/s: so klein wie möglich, so groß wie nötig.', test: (p, b) => b.stat.knappeSteig > 0 && !b.reklamation },
+    { id: 'unter_1k', icon: '🌡️', titel: 'Unter 1 Kelvin', text: 'Bei mindestens 6 Kühlstellen bleibt der schlechteste Saugverlust unter 1 K.', test: (p, b) => b.stat.anzahlKs >= 6 && b.stat.schlechtesterK < 1 && !b.reklamation },
+    { id: 'serie5', icon: '🔥', titel: 'Fünf in Folge', text: 'Fünf Quartale hintereinander Note 1 oder 1+.', test: (p) => p.serieEins >= 5 },
+    { id: 'hitzewelle', icon: '☀️', titel: 'Hitzewelle überstanden', text: 'Ein Hitze-Quartal ohne Reklamation.', test: (p, b) => b.stat.lastFaktor > 1 && !b.reklamation },
+    { id: 'tk_pionier', icon: '🧊', titel: 'TK-Pionier', text: 'Ein Quartal mit Tiefkühlkreis ohne jede Störung.', test: (p, b) => b.stat.hatTK && b.stoerungsfrei },
+    { id: 'meisterstueck', icon: '🏅', titel: 'Meisterstück', text: 'Störungsfrei und mindestens 8 % billiger als das Planungsbüro.', test: (p, b) => b.stoerungsfrei && b.ratio <= 0.92 },
+    { id: 'sauber', icon: '✨', titel: 'Sauber verlegt', text: 'Störungsfreies Quartal mit mindestens 10 Kühlstellen.', test: (p, b) => b.stoerungsfrei && b.stat.anzahlKs >= 10 },
+    { id: 'durchhalter10', icon: '🏗️', titel: 'Durchhalter', text: 'Bauabschnitt 10 erreicht.', test: (p, b, s) => s.modus !== 'daily' && s.welle >= 10 },
+    { id: 'durchhalter20', icon: '🏙️', titel: 'Marktführer', text: 'Bauabschnitt 20 erreicht.', test: (p, b, s) => s.modus !== 'daily' && s.welle >= 20 },
+    { id: 'wissen10', icon: '📚', titel: 'Wissensdurst', text: '10 Wissenskarten gesammelt.', test: (p) => p.wissen.length >= 10 },
+    { id: 'wissen_alle', icon: '🎓', titel: 'Bibliothekar', text: 'Alle Wissenskarten gesammelt.', test: (p) => G.wissen && p.wissen.length >= G.wissen.KARTEN.length },
+    { id: 'tagesaufgabe', icon: '📅', titel: 'Tagesaufgabe', text: 'Erste Tagesaufgabe gelöst.', test: (p, b, s) => s.modus === 'daily' && b.note.note !== '6' && b.note.note !== '5' },
+    { id: 'tagesserie3', icon: '🔥', titel: 'Dreitagesserie', text: 'Drei Tage in Folge die Tagesaufgabe gelöst.', test: (p) => (p.daily.serie || 0) >= 3 }
+  ];
+
+  function leeresProfil() {
+    return { version: 1, punkte: 0, quartale: 0, spiele: 0, besteWelle: 0, bestesGeld: 0, serieEins: 0,
+      noten: Object.fromEntries(NOTEN.map(n => [n, 0])), erfolge: {}, wissen: [],
+      daily: { ergebnisse: {}, serie: 0, letzterTag: null }, anleitungGesehen: false };
+  }
+
+  function normalisiere(p) {
+    const neu = leeresProfil();
+    if (!p || typeof p !== 'object') return neu;
+    for (const k of ['punkte', 'quartale', 'spiele', 'besteWelle', 'bestesGeld', 'serieEins']) if (Number.isFinite(p[k])) neu[k] = p[k];
+    if (p.noten) for (const n of NOTEN) if (Number.isFinite(p.noten[n])) neu.noten[n] = p.noten[n];
+    if (p.erfolge && typeof p.erfolge === 'object') neu.erfolge = { ...p.erfolge };
+    if (Array.isArray(p.wissen)) neu.wissen = p.wissen.slice();
+    if (p.daily && typeof p.daily === 'object') neu.daily = { ergebnisse: { ...(p.daily.ergebnisse || {}) }, serie: p.daily.serie || 0, letzterTag: p.daily.letzterTag || null };
+    neu.anleitungGesehen = !!p.anleitungGesehen;
+    return neu;
+  }
+
+  function rang(punkte) {
+    let i = 0;
+    for (let k = 0; k < RAENGE.length; k++) if (punkte >= RAENGE[k].ab) i = k;
+    const aktuell = RAENGE[i], naechster = RAENGE[i + 1] || null;
+    return { index: i, ...aktuell, naechster, anteil: naechster ? (punkte - aktuell.ab) / (naechster.ab - aktuell.ab) : 1 };
+  }
+
+  const tagVor = iso => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() - 1); return d.toISOString ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : iso; };
+
+  function notenRang(n) { const i = NOTEN.indexOf(n); return i < 0 ? 99 : i; }
+
+  /**
+   * Verbucht ein Quartal oder eine Tagesaufgabe.
+   * b = Bericht aus spiel.quartal()/tagesErgebnis(); s = Spielstand.
+   * Gibt {punkte, neueErfolge, rangAlt, rangNeu} zurück.
+   */
+  function verbuche(p, b, s, wissen) {
+    const rangAlt = rang(p.punkte);
+    const daily = s.modus === 'daily';
+    const basis = PUNKTE[b.note.note] || 0;
+    const alt = daily ? p.daily.ergebnisse[s.datum] : null;
+    const besser = daily && (!alt || notenRang(b.note.note) < notenRang(alt.note) || (alt.note === b.note.note && b.ratio < alt.ratio));
+    // Tagesaufgabe: doppelte Punkte, aber nur für das erste bzw. ein besseres Ergebnis (Differenz).
+    const punkte = daily ? (besser ? Math.max(0, basis * 2 - (alt ? (PUNKTE[alt.note] || 0) * 2 : 0)) : 0) : basis;
+    p.punkte += punkte;
+    if (!daily || !alt) p.noten[b.note.note] = (p.noten[b.note.note] || 0) + 1;
+    p.wissen = Array.from(new Set([...(p.wissen || []), ...(wissen || [])]));
+    if (!daily) {
+      p.quartale++;
+      p.serieEins = (b.note.note === '1' || b.note.note === '1+') ? p.serieEins + 1 : 0;
+      p.besteWelle = Math.max(p.besteWelle, s.welle);
+      p.bestesGeld = Math.max(p.bestesGeld, Math.round(s.geld));
+    } else {
+      if (besser) p.daily.ergebnisse[s.datum] = { note: b.note.note, ratio: +b.ratio.toFixed(4) };
+      const gueltig = notenRang(b.note.note) <= notenRang('4');
+      if (gueltig && p.daily.letzterTag !== s.datum) {
+        p.daily.serie = p.daily.letzterTag === tagVor(s.datum) ? p.daily.serie + 1 : 1;
+        p.daily.letzterTag = s.datum;
+      }
+    }
+    const neu = [];
+    for (const e of ERFOLGE) {
+      if (p.erfolge[e.id]) continue;
+      let ok = false;
+      try { ok = !!e.test(p, b, s); } catch { ok = false; }
+      if (ok) { p.erfolge[e.id] = s.datum || new Date().toISOString().slice(0, 10); neu.push(e); }
+    }
+    return { punkte, neueErfolge: neu, rangAlt, rangNeu: rang(p.punkte), aufgestiegen: rang(p.punkte).index > rangAlt.index };
+  }
+
+  /** Spielende: Spielzähler und Rekord. */
+  function spielEnde(p, s) { p.spiele++; p.besteWelle = Math.max(p.besteWelle, s.welle); p.bestesGeld = Math.max(p.bestesGeld, Math.round(s.geld)); }
+
+  /** Wissenskarten nachträglich als Erfolge prüfen (z. B. nach einer neuen Karte). */
+  function pruefeWissen(p) {
+    const neu = [];
+    for (const e of ERFOLGE) {
+      if (p.erfolge[e.id] || !/^wissen/.test(e.id)) continue;
+      if (e.test(p)) { p.erfolge[e.id] = new Date().toISOString().slice(0, 10); neu.push(e); }
+    }
+    return neu;
+  }
+
+  function tagesSeed(iso) { let h = 2166136261; for (const c of iso) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) % 1000000000; }
+
+  function heute(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+
+  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, spielEnde, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

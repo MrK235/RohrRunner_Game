@@ -7,6 +7,8 @@
     auftragsFaktor: 1.2,      // Auftragssumme = Referenzkosten × Faktor
     auftragsPauschale: 150,
     wartungJeKuehlstelle: 30,
+    fixkosten: 140,           // Löhne, Fahrzeug, Werkstatt je Quartal
+    fixkostenJeKuehlstelle: 16,
     stromPreis: 0.30,         // €/kWh
     stundenQuartal: 2190,
     auslastung: 0.7,
@@ -171,6 +173,8 @@
         if (tot.length) { posten.push({ text: `Totleitungen ${e.kreis}: Öl sammelt sich`, betrag: -O.totleitung * Math.min(3, tot.length) }); wissen('totleitung'); }
       }
       wissen('druckverlust'); wissen('energie');
+      const anzahlKs = state.kuehlstellen.length;
+      posten.push({ text: `Fixkosten (Löhne, Fahrzeug, Werkstatt)`, betrag: -(O.fixkosten + O.fixkostenJeKuehlstelle * anzahlKs) });
       const stoerungsfrei = a.probleme.length === 0;
       if (stoerungsfrei) posten.push({ text: 'Störungsfreies Quartal', betrag: O.stoerungsfrei });
       const summe = posten.reduce((s, p) => s + p.betrag, 0);
@@ -187,13 +191,62 @@
       const ende = state.reklamationen >= O.maxReklamationen ? 'Der Betreiber kündigt den Wartungsvertrag: drei Reklamationen.'
         : state.geld < 0 ? 'Insolvenz: Der Kontostand ist im Minus.' : null;
       state.phase = ende ? 'ende' : 'bericht';
-      return { posten, summe, note, ratio, materialwert: mat, referenz: state.refKosten, reklamationNeu: state.reklamationen - vorher, stoerungsfrei, ende, probleme: a.probleme };
+      return { posten, summe, note, ratio, materialwert: mat, referenz: state.refKosten, reklamationNeu: state.reklamationen - vorher, stoerungsfrei, ende, probleme: a.probleme,
+        reklamation: reklamation > 0, stat: statistik(a) };
+    }
+
+    function statistik(a) {
+      const GR = physik.GRENZEN;
+      return {
+        anzahlKs: state.kuehlstellen.length,
+        schlechtesterK: Math.max(0, ...Object.values(a.kreise).map(e => e.schlechtesterK)),
+        knappeSteig: Object.values(a.kreise).flatMap(e => e.steig).filter(st => st.oelOk && st.vNacht < GR.vMinSteigMS * 1.12).length,
+        lastFaktor: state.lastFaktor || 1,
+        hatTK: !!state.verbunde.TK && Object.values(a.kreise.TK?.kuehlstellen || {}).some(k => k.verbunden)
+      };
+    }
+
+    // ---------- Tagesaufgabe ----------
+    /** Erzeugt den Markt der Tagesaufgabe (gleich für alle Spieler) ohne Rohre. */
+    function starteDaily(datum) {
+      const seed = G.profil.tagesSeed(datum);
+      state = G.welt.neuesSpiel(seed);
+      state.modus = 'daily'; state.datum = datum;
+      const n = 5 + seed % 3;
+      for (let w = 1; w <= n; w++) G.welt.naechsterBauabschnitt(state, G.referenz.mulberry((seed ^ (w + 1) * 2654435761) >>> 0));
+      for (const [k, v] of Object.entries(state.verbunde)) if (v) v.kreis = k;
+      for (const ks of state.kuehlstellen) ks.neu = false;
+      state.lastFaktor = 1;
+      geaendert();
+      const ref = G.referenz.referenz(state, physik);
+      state.refKosten = ref.kosten;
+      state.referenz = { rohre: ref.rohre, steig: ref.steig, kosten: ref.kosten };
+      state.geld = Math.round(ref.kosten * 1.5 / 10) * 10;
+      state.phase = 'bau';
+      undo = [];
+      return { anzahl: state.kuehlstellen.length, budget: state.geld, referenz: ref.kosten, tk: !!state.verbunde.TK };
+    }
+
+    /** Wertet die Tagesaufgabe aus: Note aus Materialkosten und Störungen. */
+    function tagesErgebnis() {
+      const a = analyse(), mat = materialwert(), ratio = state.refKosten > 0 ? mat / state.refKosten : 1;
+      const reklamation = a.probleme.some(p => ['warm', 'offen', 'oel'].includes(p.art));
+      let note = NOTEN.find(n => ratio <= n.bis);
+      if (reklamation) note = { note: '6', text: 'Ungenügend – die Anlage hat versagt.' };
+      else if (a.probleme.some(p => p.art !== 'geraeusch')) note = { note: '5', text: 'Mangelhaft – Totleitungen im Netz.' };
+      const stoerungsfrei = a.probleme.length === 0;
+      const ks = state.kuehlstellen.map(k => {
+        const r = a.kreise[k.kreis]?.kuehlstellen[k.id];
+        return !r || !r.verbunden ? 'offen' : r.dK > physik.GRENZEN.saugVerlustK ? 'warm' : 'ok';
+      });
+      return { note, ratio, materialwert: mat, referenz: state.refKosten, stoerungsfrei, reklamation, probleme: a.probleme, ks,
+        oel: a.probleme.some(p => p.art === 'oel'), stat: statistik(a), posten: [], summe: 0 };
     }
 
     return {
       get state() { return state; },
       physik, analyse, geaendert, materialwert, verlege, entferneStrecke, dimensioniereStrecke, setzeSteig, rueckgaengig,
-      starteBauabschnitt, quartal, streckeVon,
+      starteBauabschnitt, quartal, streckeVon, starteDaily, tagesErgebnis,
       kannRueckgaengig: () => undo.length > 0,
       neueWissen: () => neueWissen.splice(0),
       kostenVorschau(kreis, zellen, gi) {
