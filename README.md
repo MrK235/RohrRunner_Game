@@ -3,7 +3,7 @@
 Knobelspiel für Android (APK und PWA) auf Basis von [RohrRunner](https://github.com/MrK235/RohrRunner).
 Du bist Kälteanlagenbauer. Ein Supermarkt wächst Bauabschnitt für Bauabschnitt, und du verlegst die Saugleitungen vom Verbund zu jeder Kühlstelle. Zu dünn heißt, die Ware wird warm. Zu dick heißt teuer, und in der Steigleitung bleibt das Öl liegen. Ziel: das perfekte Netz, besser als das Planungsbüro.
 
-Das Gesamtkonzept steht in [KONZEPT.md](KONZEPT.md). Stand **0.3.0**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
+Das Gesamtkonzept steht in [KONZEPT.md](KONZEPT.md), die nächste Ausbaustufe (Verbund bis CO₂-Booster, Inbetriebnahme) in [docs/KONZEPT-MASCHINENRAUM.md](docs/KONZEPT-MASCHINENRAUM.md). Stand **0.3.0**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
 
 ## Android-APK
 

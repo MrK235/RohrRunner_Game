@@ -122,3 +122,12 @@ Jedes Kapitel führt **eine** neue Mechanik ein, die direkt aus RohrRunner stamm
 3. **Technik:** Tauri 2 Android (gleicher Stack) oder Godot (mehr Effekte)?
 4. **Monetarisierung:** kostenlos ohne Werbung, Premium-Einmalkauf oder kostenlos mit Kosmetik?
 5. **Name:** „RohrRunner“, „RohrRunner: Frostline“ oder „Kältekreis“?
+
+---
+
+## 7. Umsetzungsstand und nächste Ausbaustufe
+
+**Umgesetzt (Version 0.3.0):** Endlos-Modus „Die Baustelle wächst“ mit NK/TK-Kreis, Steigleitungen inklusive Doppelsteigleitung, Tagesaufgabe, Profil mit Rängen und Erfolgen, Wissenskarten und Android-APK. Die Ideen „Kampagne“ (2A) und „Monteur-Run“ (2D) sind noch offen.
+
+**Nächste Ausbaustufe: „Maschinenraum“.** Das Spiel eskaliert kältetechnisch weiter: Verbundanlagen bis zur transkritischen CO₂-Booster-Anlage projektieren (Schaltschema-Puzzle, Verdichter, Ventile, Plattenwärmeübertrager, Gaskühler), dazu ein Inbetriebnahme- und Service-Modus zum Einregeln und für die Fehlersuche, live mit log p,h-Diagramm.
+→ Ausführlich in [docs/KONZEPT-MASCHINENRAUM.md](docs/KONZEPT-MASCHINENRAUM.md).
