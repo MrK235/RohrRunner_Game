@@ -3,11 +3,11 @@
 Knobelspiel für Android (APK und PWA) auf Basis von [RohrRunner](https://github.com/MrK235/RohrRunner).
 Du bist Kälteanlagenbauer. Ein Supermarkt wächst Bauabschnitt für Bauabschnitt, und du verlegst die Saugleitungen vom Verbund zu jeder Kühlstelle. Zu dünn heißt, die Ware wird warm. Zu dick heißt teuer, und in der Steigleitung bleibt das Öl liegen. Ziel: das perfekte Netz, besser als das Planungsbüro.
 
-Das Gesamtkonzept steht in [KONZEPT.md](KONZEPT.md). Stand **0.2.0**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
+Das Gesamtkonzept steht in [KONZEPT.md](KONZEPT.md). Stand **0.3.0**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
 
 ## Android-APK
 
-Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.2.0.apk`](dist/RohrRunner-0.2.0.apk) (Android 7.0+, ca. 84 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
+Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.3.0.apk`](dist/RohrRunner-0.3.0.apk) (Android 7.0+, ca. 84 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
 
 Die APK ist eine schlanke Hülle (WebView) um dieselben Dateien wie die Web-Version, mit nativer Vibration, Teilen-Dialog und Zurück-Taste. Sie ist mit dem **Debug-Schlüssel** `android/debug.keystore` signiert (Passwort `android`, öffentlich bekannt). Das reicht zum Installieren und Testen, für den Play Store braucht es einen eigenen Release-Schlüssel.
 
@@ -35,7 +35,8 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 | **Verlegen** im 2-m-Raster, rechtwinklig, T-Stücke, keine Kreuze, keine Ringe | Saugleitungsnetze werden als Baum verlegt, Abzweige als T-Stück |
 | **Dimension** 12–76 mm Kupfer, Preise inkl. Isolierung | cupromed/cuprofrio-Reihe aus dem RohrRunner-Katalog |
 | **Saugverlust ≤ 2 K** je Kühlstelle | Druckverlust als Sättigungstemperaturabfall |
-| **Steigleitung ≥ 7 m/s bei Nachtlast** | Ölrückführung, Nachtabdeckung senkt die Last |
+| **Steigleitung ≥ 7 m/s bei Nachtlast**: eigenes, 3–4 m langes Bauteil am Verbund (Technik im OG) und an Kellerzellen, einfach oder als **Doppelsteigleitung** | Ölrückführung, Nachtabdeckung senkt die Last; waagerecht dick, senkrecht dünn |
+| **Kosten = Differenz der Materialwerte** | Tauschen kostet nur den Unterschied, Rückbau schreibt den Wert gut |
 | **≤ 20 m/s** | Strömungsgeräusch im Verkaufsraum |
 | **Brandschutzwand der Technikzentrale**, Wände, Stützen | Abschottungen und Kernbohrungen kosten |
 | **Effizienzprämie** | ca. 3 % Verdichterenergie je Kelvin Saugverlust |

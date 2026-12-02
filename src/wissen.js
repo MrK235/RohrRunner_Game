@@ -15,6 +15,8 @@
       text: 'Der Verdichter verliert ständig etwas Öl ins Netz. Es kommt nur zurück, wenn das Sauggas schnell genug strömt. Waagerecht reicht wenig, in Steigleitungen braucht man etwa 7 m/s, und zwar auch bei kleinster Last.' },
     { id: 'steigleitung', icon: '⬆️', titel: 'Steigleitung reduzieren',
       text: 'Der Klassiker: Die waagerechte Leitung dick verlegen (wenig Druckverlust), die Steigleitung eine Nummer kleiner (genug Geschwindigkeit fürs Öl). Am Fuß jeder Steigleitung sitzt ein U-Bogen als Ölsack, damit das Öl gesammelt hochgerissen wird.' },
+    { id: 'doppelsteig', icon: '⏸️', titel: 'Doppelsteigleitung',
+      text: 'Schwankt die Last stark, reicht ein Rohr nicht: Bei Volllast wäre es zu klein (Druckverlust), bei Teillast zu groß (Öl bleibt liegen). Die Lösung sind zwei parallele Steigleitungen. Bei Teillast füllt sich der Ölsack der großen mit Öl und sperrt sie, dann strömt alles Gas schnell durch die kleine. Bei Volllast reißt der Druck den Ölpfropfen mit, und beide Rohre arbeiten.' },
     { id: 'nacht', icon: '🌙', titel: 'Nachtabdeckung',
       text: 'Nachts fahren Rollos vor die Kühlregale und die Last sinkt um rund die Hälfte. Weniger Last heißt weniger Gas und damit weniger Geschwindigkeit. Eine Steigleitung, die tagsüber funktioniert, kann nachts das Öl liegen lassen.' },
     { id: 'geraeusch', icon: '📢', titel: 'Strömungsgeräusche',

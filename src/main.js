@@ -160,11 +160,12 @@
     overlay(`
       <div class="eyebrow">ANLEITUNG</div><h1>So funktioniert's</h1>
       <div class="meldung"><b>✏️ Verlegen</b><span>Vom Verbund, einem Rohr oder einer Kühlstelle aus mit dem Finger ziehen. Rohre laufen rechtwinklig im 2-m-Raster. Abzweige entstehen automatisch als T-Stück.</span></div>
-      <div class="meldung"><b>📏 Dimension</b><span>Größe unten wählen und eine Rohrstrecke antippen. Tippst du den Verbund oder eine UG-Kühlstelle an, änderst du die <b>Steigleitung</b>.</span></div>
-      <div class="meldung"><b>✂️ Rückbau</b><span>Tippe eine Strecke an, um sie zu entfernen. Für das Altkupfer gibt es 30 % zurück.</span></div>
+      <div class="meldung"><b>📏 Dimension</b><span>Größe unten wählen und eine Rohrstrecke antippen. Du zahlst nur die Differenz zwischen neuem und altem Rohr, kleiner machen bringt Geld zurück.</span></div>
+      <div class="meldung"><b>⬆ Steigleitung</b><span>Am Verbund (Technik im OG) und an Kühlzellen im Keller steigt die Leitung senkrecht. Das ist ein eigenes, kurzes Bauteil mit eigener Größe. Tippe die Plakette „⬆ Steigl.“ an: Dort siehst du für jede Größe die Gasgeschwindigkeit bei Nacht. Auch eine Doppelsteigleitung ist möglich.</span></div>
+      <div class="meldung"><b>✂️ Rückbau</b><span>Tippe eine Strecke an, um sie zu entfernen. Der Materialwert wird dir gutgeschrieben.</span></div>
       <div class="meldung"><b>🔍 Messen</b><span>Zeigt die echten Werte: Druckverlust in K, Gasgeschwindigkeit bei Tag und Nacht, Verdampfungstemperatur.</span></div>
       <div class="meldung"><b>🤏 Zoom</b><span>Mit zwei Fingern zoomen und verschieben, oder mit ＋ − ⤢ am linken Rand. Im Zoom schiebt ein Zug auf leerer Fläche das Bild.</span></div>
-      <div class="meldung"><b>Die drei Regeln</b><span>① Je Kühlstelle höchstens ${fmtK(G.GRENZEN.saugVerlustK)} Saugverlust. ② Steigleitungen nachts mindestens ${G.GRENZEN.vMinSteigMS} m/s (Ölrückführung). ③ Über ${G.GRENZEN.vMaxMS} m/s pfeift das Rohr.</span></div>
+      <div class="meldung"><b>Die drei Regeln</b><span>① Je Kühlstelle höchstens ${fmtK(G.GRENZEN.saugVerlustK)} Saugverlust. ② Nur in den senkrechten Steigleitungen: nachts mindestens ${G.GRENZEN.vMinSteigMS} m/s, sonst bleibt das Öl liegen (Nachtabdeckung halbiert die Last). ③ Über ${G.GRENZEN.vMaxMS} m/s pfeift das Rohr.</span></div>
       <div class="meldung"><b>Geld, Note & Rang</b><span>Jeder Bauabschnitt bringt eine Auftragssumme, was du einsparst, ist dein Gewinn. Die Note vergleicht dein Netz mit dem Planungsbüro und bringt Rangpunkte. Drei Reklamationen oder ein Minus auf dem Konto und der Vertrag ist weg.</span></div>
       <div class="meldung"><b>📅 Tagesaufgabe</b><span>Jeden Tag ein Markt, der für alle gleich ist. Nach der Abgabe siehst du Note und Ergebnis zum Teilen. Unbegrenzt viele Versuche, das beste Ergebnis zählt. Tage in Folge geben eine Serie.</span></div>
       <p style="font-size:12px;color:var(--muted)">Physik: ${physik.quelle}, R448A, gerade Kupferrohre (cupromed/cuprofrio) mit Zuschlägen für Bögen, T-Stücke und Ölsäcke. Spielmodell, keine Auslegung.</p>
@@ -207,7 +208,7 @@
         <button class="secondary" data-reset>🗑 Profil und Spielstände löschen</button>
         <button class="primary" data-ok>Zurück</button>
       </div>
-      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.2.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
+      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.3.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
       const neu = () => { sichern(EINSTELLUNG, einstellungen); einstellungsSeite(zurueck); };
       el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; neu(); };
       el.querySelector('[data-haptik]').onclick = () => { einstellungen.haptik = !einstellungen.haptik; neu(); };
@@ -222,6 +223,7 @@
     overlay(`<div class="eyebrow">MENÜ</div><h1>Pause</h1>
       <div class="aktionen">
         <button class="primary" data-weiter>Weiterspielen</button>
+        ${spiel.kannNeuStarten() ? `<button class="secondary" data-neustart>↺ ${modus === 'daily' ? 'Tagesaufgabe' : `Bauabschnitt ${spiel.state.welle}`} neu starten</button>` : ''}
         <button class="secondary" data-anleitung>❓ Anleitung</button>
         <button class="secondary" data-wissen>📚 Wissenskarten</button>
         <button class="secondary" data-profil>🏆 Profil</button>
@@ -229,6 +231,10 @@
         <button class="secondary" data-haupt>🏠 Hauptmenü</button>
       </div>`, el => {
       el.querySelector('[data-weiter]').onclick = schliesseOverlay;
+      const ns = el.querySelector('[data-neustart]');
+      if (ns) ns.onclick = () => bestaetige('Neu starten?', `Alle Rohre dieses ${modus === 'daily' ? 'Versuchs' : 'Bauabschnitts'} werden entfernt und der Kontostand auf den Anfang zurückgesetzt. Rohre aus früheren Bauabschnitten bleiben.`, () => {
+        spiel.neuStarten(); schliesseSheet(); schliesseOverlay(); speichern(); hud(); toast('Neu gestartet.');
+      }, menue);
       el.querySelector('[data-anleitung]').onclick = () => anleitung(menue);
       el.querySelector('[data-wissen]').onclick = () => wissenSammlung(menue);
       el.querySelector('[data-profil]').onclick = profilSeite;
@@ -408,7 +414,8 @@
         <dt>Leitungsweg</dt><dd>${zahl(r.pfadM, 0)} m</dd>
         <dt>Höchste Gasgeschwindigkeit</dt><dd class="${klasse(r.vMax, GR.vMaxMS)}">${zahl(r.vMax)} m/s</dd>` : '<dt>Status</dt><dd class="schlecht">nicht angeschlossen</dd>'}
         ${st ? `<dt>Steigleitung ${GR.steigKellerM} m</dt><dd>${physik.groessen[st.gi].label}</dd><dt>… Gas nachts</dt><dd class="${klasse(st.vNacht, GR.vMinSteigMS, true)}">${zahl(st.vNacht)} m/s (min. ${GR.vMinSteigMS})</dd>` : ''}
-      </dl><p style="font-size:13px;color:var(--muted)">${typ.info}</p>`);
+      </dl>${ks.ug ? '<button class="secondary breit" data-steig>⬆ Steigleitung bearbeiten</button>' : ''}<p style="font-size:13px;color:var(--muted)">${typ.info}</p>`);
+    const b = $('sheetInhalt').querySelector('[data-steig]'); if (b) b.onclick = () => steigFenster(ks);
   }
 
   function messeVerbund(kreis) {
@@ -425,7 +432,9 @@
         <dt>… je 1 K Saugverlust</dt><dd>+${eur(energie * O.energieJeK)}</dd>
         ${st ? `<dt>Hauptsteigleitung ${GR.steigVerbundM} m</dt><dd>${physik.groessen[st.gi].label}</dd>
         <dt>… Gas tags / nachts</dt><dd class="${klasse(st.vNacht, GR.vMinSteigMS, true)}">${zahl(st.v)} / ${zahl(st.vNacht)} m/s</dd>` : ''}
-      </dl><p style="font-size:13px;color:var(--muted)">Der Verbund steht in der Technikzentrale im Obergeschoss. Der Hauptstrang steigt deshalb ${GR.steigVerbundM} m senkrecht auf. Dort muss das Öl auch bei Nachtlast nach oben.</p>`);
+      </dl><p style="font-size:13px;color:var(--muted)">Der Verbund steht in der Technikzentrale im Obergeschoss. Der Hauptstrang steigt deshalb ${GR.steigVerbundM} m senkrecht auf. Dort muss das Öl auch bei Nachtlast nach oben.</p>
+      <button class="secondary breit" data-steig>⬆ Steigleitung bearbeiten</button>`);
+    $('sheetInhalt').querySelector('[data-steig]').onclick = () => steigFenster(v);
   }
 
   function messeStrecke(kreis, kanteKey) {
@@ -452,11 +461,84 @@
       </dl><p style="font-size:13px;color:var(--muted)">Mit dem Werkzeug 📏 und einer anderen Größe änderst du die ganze Strecke zwischen zwei Knoten.</p>`);
   }
 
+  /** Steigleitungs-Fenster: alle Größen mit Nacht-/Taggeschwindigkeit, Druckverlust und Preis. */
+  function steigFenster(obj) {
+    const kreis = obj.kreis, GR = G.GRENZEN, gr = physik.groessen;
+    const st = spiel.analyse().kreise[kreis]?.steig.find(x => x.ref === obj);
+    const istVerbund = spiel.state.verbunde[kreis] === obj;
+    const titel = istVerbund ? `am ${kreis}-Verbund` : `zu ${obj.name}`;
+    const beschreibung = istVerbund
+      ? `Der Verbund steht in der Technikzentrale im Obergeschoss. Direkt am Verbund steigt die Saugleitung ${GR.steigVerbundM} m senkrecht hoch.`
+      : `Die Kühlzelle steht im Keller. Direkt an der Kühlzelle steigt die Saugleitung ${GR.steigKellerM} m senkrecht ins Erdgeschoss.`;
+    if (!st) {
+      sheet(`<div class="sheet-kopf"><h3>⬆ Steigleitung ${titel}</h3><button class="icon-btn" data-zu>✕</button></div>
+        <p>${beschreibung}</p><p class="hinweis-klein">Sie entsteht, sobald hier eine Leitung angeschlossen ist.</p>`);
+      return;
+    }
+    const edgeGi = spiel.state.rohre[kreis][st.kante], L = st.laengeM;
+    const werte = (g, g2) => N.steigWerte(physik, kreis, st.kW, st.kWNacht, L, g, g2);
+    const preis = (g, g2) => N.steigKosten(g, g2, edgeGi, L);
+    const jetzt = preis(st.gi, st.gi2);
+    const diff = d => Math.abs(d) < 0.5 ? '±0 €' : `${d > 0 ? '+' : '−'}${eur(Math.abs(d))}`;
+    const maxDt = (g, g2) => {
+      const alt = [obj.steigGi, obj.steigGi2];
+      obj.steigGi = g; obj.steigGi2 = g2;
+      const k = N.analysiereKreis(spiel.state, kreis, physik).schlechtesterK;
+      [obj.steigGi, obj.steigGi2] = alt;
+      return k;
+    };
+    const zeile = (g, g2) => {
+      const w = werte(g, g2), aktiv = st.gi === g && (st.gi2 ?? null) === g2, gesamt = maxDt(g, g2);
+      const nacht = `<td class="${w.vNacht >= GR.vMinSteigMS ? 'gut' : 'schlecht'}">${zahl(w.vNacht)}</td>`;
+      const tag = g2 == null ? `<td class="${w.v > GR.vMaxMS * 1.25 ? 'knapp' : ''}">${zahl(w.v)}</td>` : `<td class="${Math.min(w.v, w.vGross) >= GR.vMinSteigMS ? 'gut' : 'schlecht'}">${zahl(w.v)} / ${zahl(w.vGross)}</td>`;
+      return `<tr class="${aktiv ? 'aktiv' : ''} ${w.oelOk ? '' : 'oelfehler'}" data-g="${g}" data-g2="${g2 ?? ''}">
+        <td><b>${g2 == null ? Math.round(gr[g].da) : `${Math.round(gr[g].da)} + ${Math.round(gr[g2].da)}`}</b> mm</td>${nacht}${tag}<td>${zahl(w.dK, 2)}</td><td class="${gesamt > GR.saugVerlustK ? 'schlecht' : 'gut'}">${zahl(gesamt, 2)}</td><td>${aktiv ? 'aktuell' : diff(preis(g, g2) - jetzt)}</td></tr>`;
+    };
+    const einfach = []; for (let g = 0; g <= edgeGi; g++) einfach.push(zeile(g, null));
+    const doppelt = [];
+    for (let g = 0; g < edgeGi; g++) for (let g2 = g + 1; g2 <= edgeGi; g2++) if (werte(g, g2).oelOk) doppelt.push([g, g2]);
+    doppelt.sort((a, b) => werte(...a).dK - werte(...b).dK);
+    const kopf = '<tr><th>Größe</th><th>Nacht<br>m/s</th><th>Tag<br>m/s</th><th>Δt Steigl.<br>K</th><th>Δt max<br>K</th><th>Kosten</th></tr>';
+    const lastWechsel = st.kWNacht / Math.max(0.01, st.kW);
+    sheet(`<div class="sheet-kopf"><h3>⬆ Steigleitung ${titel}</h3><button class="icon-btn" data-zu>✕</button></div>
+      <p>${beschreibung} Nur dieses senkrechte Stück muss das Öl nach oben reißen. Die waagerechte Strecke (${gr[edgeGi].label}) darf dicker bleiben.</p>
+      <dl class="werte">
+        <dt>Gas durch die Steigleitung Tag / Nacht</dt><dd>${zahl(st.kW)} / ${zahl(st.kWNacht)} kW (nachts ${Math.round(lastWechsel * 100)} %)</dd>
+        <dt>Jetzt: ${N.steigLabel(physik, st.gi, st.gi2)}</dt><dd class="${st.oelOk ? 'gut' : 'schlecht'}">${st.oelOk ? 'Ölrückführung OK' : 'Öl bleibt liegen'}</dd>
+      </dl>
+      <p class="hinweis-klein">Regel: nachts mindestens <b>${GR.vMinSteigMS} m/s</b>, damit das Öl mitkommt. Kleiner heißt schneller, kostet aber Druckverlust. „Δt max“ ist der schlechteste Saugverlust aller Kühlstellen mit dieser Wahl (höchstens ${fmtK(GR.saugVerlustK)}). Zeile antippen zum Ändern.</p>
+      <h4>Einfache Steigleitung</h4>
+      <table class="steigtab">${kopf}${einfach.join('')}</table>
+      <h4>Doppelsteigleitung</h4>
+      <p class="hinweis-klein">Zwei Rohre parallel. Nachts sperrt Öl im Ölsack das große Rohr, und das Gas strömt schnell durch das kleine. Tagsüber arbeiten beide (Tag-Spalte: klein / groß, beide mind. ${GR.vMinSteigMS} m/s).</p>
+      ${doppelt.length ? `<table class="steigtab">${kopf}${doppelt.slice(0, 6).map(p => zeile(...p)).join('')}</table>` : '<p class="hinweis-klein">Bei dieser Last gibt es keine funktionierende Doppelsteigleitung. Die einfache reicht.</p>'}`);
+    $('sheetInhalt').querySelectorAll('tr[data-g]').forEach(tr => tr.onclick = () => {
+      if (sim || spiel.state.phase !== 'bau') return;
+      const g = Number(tr.dataset.g), g2 = tr.dataset.g2 === '' ? null : Number(tr.dataset.g2);
+      const r = spiel.setzeSteig(obj, g, g2);
+      if (r.ok) { klack(2); toast(`Steigleitung ${N.steigLabel(physik, g, g2)} · ${kostenText(r.kosten)}`); }
+      else if (r.grund) toast(r.grund, 'warn');
+      nachAktion();
+      steigFenster(obj);
+    });
+  }
+
+  /** „−180 € (neu 760 € − alt 580 €)“ bzw. Gutschrift */
+  function kostenText(k) {
+    const betrag = k.netto > 0.5 ? `−${eur(k.netto)}` : k.netto < -0.5 ? `+${eur(-k.netto)} Gutschrift` : '±0 €';
+    return k.alt > 0.5 && k.neu > 0.5 ? `${betrag} (neu ${eur(k.neu)} − alt ${eur(k.alt)})` : betrag;
+  }
+
   function hinweisListe() {
     const a = spiel.analyse();
     if (!a.probleme.length) { toast('Keine Hinweise: Netz ist betriebsbereit.'); return; }
+    const titel = { warm: '🌡️ Zu warm', offen: '🔌 Offen', oel: '🛢️ Öl · Steigleitung', geraeusch: '📢 Geräusch', totleitung: '🚫 Totleitung', lose: '🧩 Loses Rohr', ring: '⭕ Ring' };
     sheet(`<div class="sheet-kopf"><h3>⚠ Hinweise</h3><button class="icon-btn" data-zu>✕</button></div>
-      ${a.probleme.map(p => `<div class="meldung"><b>${{ warm: '🌡️ Zu warm', offen: '🔌 Offen', oel: '🛢️ Öl', geraeusch: '📢 Geräusch', totleitung: '🚫 Totleitung', lose: '🧩 Loses Rohr', ring: '⭕ Ring' }[p.art] || p.art} · ${p.kreis}</b><span>${p.text}</span></div>`).join('')}`);
+      ${a.probleme.map((p, i) => `<div class="meldung${p.art === 'oel' || p.ks ? ' klickbar' : ''}" data-i="${i}"><b>${titel[p.art] || p.art} · ${p.kreis}</b><span>${p.text}</span>${p.art === 'oel' ? '<span class="aktion">→ Steigleitung bearbeiten</span>' : p.ks ? '<span class="aktion">→ Messwerte</span>' : ''}</div>`).join('')}`);
+    $('sheetInhalt').querySelectorAll('.meldung.klickbar').forEach(el => el.onclick = () => {
+      const p = a.probleme[Number(el.dataset.i)];
+      if (p.art === 'oel') steigFenster(p.steig.ref); else if (p.ks) messeKuehlstelle(p.ks);
+    });
   }
 
   // ---------- Eingabe ----------
@@ -524,6 +606,8 @@
     if (sim || spiel.state.phase !== 'bau') return;
     canvas.setPointerCapture(ev.pointerId);
     const z = zelleVon(ev), c = N.xy(z.x, z.y), st = spiel.state;
+    const plakette = renderer.steigBei(z.px, z.py);
+    if (plakette) { steigFenster(plakette.obj); return; }
     const belegt = N.belegteZellen(st).get(c);
     const startePan = () => { if (renderer.zoom > 1.001) panZug = { x: ev.clientX, y: ev.clientY }; };
     if (tool === 'verlegen') {
@@ -546,16 +630,13 @@
     }
     if (belegt && belegt.kreis) {
       if (tool === 'messen') { if (belegt.art === 'verbund') messeVerbund(belegt.kreis); else messeKuehlstelle(belegt.ref); return; }
-      if (tool === 'dimension') {
-        const hatSteig = spiel.analyse().kreise[belegt.kreis]?.steig.some(s => s.ref === belegt.ref);
-        if (hatSteig) { const r = spiel.setzeSteig(belegt.ref, gi); r.ok ? (klack(2), toast(`Steigleitung jetzt ${physik.groessen[gi].label}${r.kosten.netto ? ` · ${r.kosten.netto > 0 ? '−' : '+'}${eur(Math.abs(r.kosten.netto))}` : ''}`)) : r.grund && toast(r.grund, 'warn'); nachAktion(); return; }
-      }
+      if (tool === 'dimension' && (belegt.art === 'verbund' || belegt.ref.ug)) { steigFenster(belegt.ref); return; }
     }
     const k = renderer.kanteBei(st, z.px, z.py, kreisAktiv);
     if (!k) { if (tool === 'messen') schliesseSheet(); startePan(); return; }
     if (tool === 'messen') { messeStrecke(k.kreis, k.kante); return; }
-    if (tool === 'dimension') { const r = spiel.dimensioniereStrecke(k.kreis, k.kante, gi); if (r.ok) { klack(2); toast(`${physik.groessen[gi].label}: ${r.kosten.netto >= 0 ? '−' : '+'}${eur(Math.abs(r.kosten.netto))}`); } else if (r.grund) toast(r.grund, 'warn'); }
-    if (tool === 'rueckbau') { const r = spiel.entferneStrecke(k.kreis, k.kante); if (r.ok) { klack(2); toast(`Zurückgebaut · Altkupfer +${eur(r.kosten.schrott)}`); } else if (r.grund) toast(r.grund, 'warn'); }
+    if (tool === 'dimension') { const r = spiel.dimensioniereStrecke(k.kreis, k.kante, gi); if (r.ok) { klack(2); toast(`Strecke jetzt ${physik.groessen[gi].label} · ${kostenText(r.kosten)}`); } else if (r.grund) toast(r.grund, 'warn'); }
+    if (tool === 'rueckbau') { const r = spiel.entferneStrecke(k.kreis, k.kante); if (r.ok) { klack(2); toast(`Zurückgebaut · ${kostenText(r.kosten)}`); } else if (r.grund) toast(r.grund, 'warn'); }
     nachAktion();
   }
 

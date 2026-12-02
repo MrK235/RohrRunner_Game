@@ -75,17 +75,93 @@ test('Analyse: Lasten, T-Stück, Totleitung und Steigleitung', () => {
   assert.ok(N.analysiereKreis(s, 'NK', physik).probleme.some(p => p.art === 'totleitung'));
 });
 
-test('Kosten: Neubau voll, Rückbau mit Schrotterlös, Brandschutz zählt', () => {
+test('Kosten: Tausch kostet nur die Differenz, Rückbau schreibt den vollen Wert gut', () => {
+  const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(5));
+  sp.starteBauabschnitt();
+  const s = sp.state, pfad = [];
+  for (let x = 1; x <= 12; x++) pfad.push(N.xy(x, 1));
+  const g0 = s.geld;
+  assert.ok(sp.verlege('NK', pfad, gi('22')).ok);
+  const wert22 = sp.materialwert();
+  assert.ok(Math.abs(g0 - s.geld - wert22) < 1e-6, 'Verlegen kostet den Materialwert');
+  assert.ok([...N.kostenPositionen(s, physik).keys()].some(k => k.includes('|bs|')), 'Durchbruch durch die Brandschutzwand');
+  // Tausch 22 → 28 mm: genau die Differenz der Netzwerte
+  let g1 = s.geld;
+  const r = sp.dimensioniereStrecke('NK', N.kante(pfad[5], pfad[6]), gi('28'));
+  assert.ok(r.ok);
+  const wert28 = sp.materialwert();
+  assert.ok(Math.abs((g1 - s.geld) - (wert28 - wert22)) < 1e-6, 'Tausch = neu − alt');
+  assert.ok(r.kosten.alt > 0 && r.kosten.neu > r.kosten.alt);
+  // Zurück auf 22 mm: Gutschrift in gleicher Höhe
+  g1 = s.geld;
+  sp.dimensioniereStrecke('NK', N.kante(pfad[5], pfad[6]), gi('22'));
+  assert.ok(Math.abs((s.geld - g1) - (wert28 - wert22)) < 1e-6, 'Verkleinern bringt die Differenz zurück');
+  // Rückbau und erneutes Verlegen sind kostenneutral (kein doppelter Brandschutz)
+  const vorRueckbau = s.geld;
+  sp.entferneStrecke('NK', N.kante(pfad[5], pfad[6]));
+  assert.ok(Math.abs(s.geld - vorRueckbau - wert22) < 1e-6, 'voller Wert zurück');
+  sp.verlege('NK', pfad, gi('22'));
+  assert.ok(Math.abs(s.geld - vorRueckbau) < 1e-6, 'gleiches Netz, gleicher Kontostand');
+  // Kontostand = Start − Netzwert, egal wie oft umgebaut wurde
+  assert.ok(Math.abs(g0 - s.geld - sp.materialwert()) < 1e-6);
+});
+
+test('Steigleitung ist ein eigenes Bauteil, auch als Doppelsteigleitung', () => {
   const s = testWelt();
-  ks(s, 'a', 6, 1, 4);
-  const vorher = N.kostenPositionen(s, physik);
-  leg(s, 'NK', gerade(1, 1, 6, 1), 2);
-  const nachher = N.kostenPositionen(s, physik);
-  const k = N.aenderungsKosten(vorher, nachher);
-  assert.ok([...nachher.keys()].some(x => x.includes('|bs|')), 'Durchbruch durch die Brandschutzwand der Technik');
-  assert.ok(k.neu > G.PREISE.brandschutz);
-  const rueck = N.aenderungsKosten(nachher, vorher);
-  assert.ok(rueck.netto < 0 && Math.abs(rueck.netto) < k.neu * 0.31);
+  ks(s, 'a', 10, 1, 9, { nachtFaktor: 0.4 });
+  leg(s, 'NK', gerade(1, 1, 10, 1), gi('28'));
+  const v = s.verbunde.NK;
+  // einfache Steigleitung in voller Größe: nachts zu langsam
+  let e = N.analysiereKreis(s, 'NK', physik), st = e.steig[0];
+  assert.equal(st.gi, gi('28'));
+  assert.equal(st.oelOk, false);
+  assert.match(e.probleme.find(p => p.art === 'oel').text, /am NK-Verbund/);
+  // Die waagerechte Strecke bleibt 28 mm, nur die Steigleitung wird kleiner
+  v.steigGi = gi('15');
+  e = N.analysiereKreis(s, 'NK', physik); st = e.steig[0];
+  assert.equal(st.oelOk, true);
+  const kante1 = e.kanten[N.kante(N.xy(1, 1), N.xy(2, 1))];
+  assert.equal(kante1.gi, gi('28'));
+  // Doppelsteigleitung: nachts nur das kleine Rohr, tagsüber beide → weniger Druckverlust
+  const einfach = N.steigWerte(physik, 'NK', 9, 3.6, 4, gi('15'), null);
+  const doppel = N.steigWerte(physik, 'NK', 9, 3.6, 4, gi('15'), gi('22'));
+  assert.equal(doppel.vNacht, einfach.vNacht);
+  assert.ok(doppel.dK < einfach.dK, 'tagsüber teilen sich beide Rohre den Strom');
+  assert.ok(doppel.vGross > 0 && doppel.v < einfach.v);
+  // Analyse und Kosten übernehmen die Doppelsteigleitung
+  v.steigGi = gi('15'); v.steigGi2 = gi('22');
+  e = N.analysiereKreis(s, 'NK', physik); st = e.steig[0];
+  assert.equal(st.doppel, true);
+  assert.equal(st.gi2, gi('22'));
+  const pos = [...N.kostenPositionen(s, physik).values()].find(p => p.text.startsWith('Doppelsteigleitung'));
+  assert.ok(pos && pos.wert > N.steigKosten(gi('22'), null, gi('28'), 4));
+  // zweites Rohr darf nicht größer als die waagerechte Strecke werden
+  v.steigGi2 = gi('42');
+  assert.equal(N.analysiereKreis(s, 'NK', physik).steig[0].gi2, gi('28'));
+});
+
+test('Bauabschnitt neu starten setzt Netz und Kontostand zurück, frühere Abschnitte bleiben', () => {
+  const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(5));
+  sp.starteBauabschnitt();
+  const s = sp.state, pfad = []; for (let x = 1; x <= 12; x++) pfad.push(N.xy(x, 1));
+  sp.verlege('NK', pfad, gi('22'));
+  sp.quartal();
+  sp.starteBauabschnitt();
+  const geldStart = s.geld, rohreStart = JSON.stringify(s.rohre);
+  assert.ok(sp.kannNeuStarten());
+  sp.dimensioniereStrecke('NK', N.kante(pfad[0], pfad[1]), gi('35'));
+  sp.setzeSteig(s.verbunde.NK, gi('15'), gi('22'));
+  sp.verlege('NK', [N.xy(8, 1), N.xy(8, 2), N.xy(8, 3)], gi('12'));
+  assert.notEqual(JSON.stringify(s.rohre), rohreStart);
+  assert.ok(sp.neuStarten());
+  assert.equal(s.geld, geldStart);
+  assert.equal(JSON.stringify(s.rohre), rohreStart);
+  assert.equal(s.verbunde.NK.steigGi2, null);
+  assert.equal(sp.kannRueckgaengig(), false);
+  // zweimal hintereinander geht auch
+  sp.verlege('NK', [N.xy(8, 1), N.xy(8, 2)], gi('12'));
+  assert.ok(sp.neuStarten());
+  assert.equal(JSON.stringify(s.rohre), rohreStart);
 });
 
 test('Planungsbüro löst die ersten Bauabschnitte ohne harte Probleme', () => {

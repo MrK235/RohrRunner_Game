@@ -22,7 +22,7 @@
     { id: 'serie5', icon: '🔥', titel: 'Fünf in Folge', text: 'Fünf Quartale hintereinander Note 1 oder 1+.', test: (p) => p.serieEins >= 5 },
     { id: 'hitzewelle', icon: '☀️', titel: 'Hitzewelle überstanden', text: 'Ein Hitze-Quartal ohne Reklamation.', test: (p, b) => b.stat.lastFaktor > 1 && !b.reklamation },
     { id: 'tk_pionier', icon: '🧊', titel: 'TK-Pionier', text: 'Ein Quartal mit Tiefkühlkreis ohne jede Störung.', test: (p, b) => b.stat.hatTK && b.stoerungsfrei },
-    { id: 'meisterstueck', icon: '🏅', titel: 'Meisterstück', text: 'Störungsfrei und mindestens 8 % billiger als das Planungsbüro.', test: (p, b) => b.stoerungsfrei && b.ratio <= 0.92 },
+    { id: 'meisterstueck', icon: '🏅', titel: 'Meisterstück', text: 'Störungsfrei und mindestens 2,5 % billiger als das Planungsbüro.', test: (p, b) => b.stoerungsfrei && b.ratio <= 0.975 },
     { id: 'sauber', icon: '✨', titel: 'Sauber verlegt', text: 'Störungsfreies Quartal mit mindestens 10 Kühlstellen.', test: (p, b) => b.stoerungsfrei && b.stat.anzahlKs >= 10 },
     { id: 'durchhalter10', icon: '🏗️', titel: 'Durchhalter', text: 'Bauabschnitt 10 erreicht.', test: (p, b, s) => s.modus !== 'daily' && s.welle >= 10 },
     { id: 'durchhalter20', icon: '🏙️', titel: 'Marktführer', text: 'Bauabschnitt 20 erreicht.', test: (p, b, s) => s.modus !== 'daily' && s.welle >= 20 },

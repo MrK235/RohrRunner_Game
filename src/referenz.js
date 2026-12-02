@@ -115,7 +115,7 @@
         st.ref.steigGi = best;
       }
     };
-    for (const o of steigObjekte) if (o) o.steigGi = null;
+    for (const o of steigObjekte) if (o) { o.steigGi = null; o.steigGi2 = null; }
     setzeSteig();
     const streckenListe = strecken(state, kreis);
     for (let iter = 0; iter < 300; iter++) {

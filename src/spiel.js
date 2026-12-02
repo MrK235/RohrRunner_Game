@@ -23,7 +23,7 @@
   };
 
   const NOTEN = [
-    { bis: 0.985, note: '1+', text: 'Besser als das Planungsbüro!' },
+    { bis: 0.995, note: '1+', text: 'Besser als das Planungsbüro!' },
     { bis: 1.03, note: '1', text: 'Sehr gut – auf Augenhöhe mit dem Planungsbüro.' },
     { bis: 1.1, note: '2', text: 'Gut – da geht noch was.' },
     { bis: 1.2, note: '3', text: 'Befriedigend – zu viel Kupfer verbaut.' },
@@ -47,16 +47,21 @@
     const wissen = id => { if (G.wissen.freischalten(state, id)) neueWissen.push(id); };
 
     function snapshot() {
+      const paar = o => [o.steigGi ?? null, o.steigGi2 ?? null];
       return { rohre: klon(state.rohre), geld: state.geld,
-        steig: { verbunde: Object.fromEntries(Object.entries(state.verbunde).map(([k, v]) => [k, v ? v.steigGi : null])),
-          ks: Object.fromEntries(state.kuehlstellen.map(k => [k.id, k.steigGi])) } };
+        steig: { verbunde: Object.fromEntries(Object.entries(state.verbunde).map(([k, v]) => [k, v ? paar(v) : null])),
+          ks: Object.fromEntries(state.kuehlstellen.map(k => [k.id, paar(k)])) } };
     }
-    function restore(s) {
+    function restore(snap) {
+      const s = klon(snap);
+      const setze = (o, w) => { const [a, b] = Array.isArray(w) ? w : [w, null]; o.steigGi = a; o.steigGi2 = b; };
       state.rohre = s.rohre; state.geld = s.geld;
-      for (const [k, g] of Object.entries(s.steig.verbunde)) if (state.verbunde[k]) state.verbunde[k].steigGi = g;
-      for (const ks of state.kuehlstellen) if (ks.id in s.steig.ks) ks.steigGi = s.steig.ks[ks.id];
+      for (const [k, g] of Object.entries(s.steig.verbunde)) if (state.verbunde[k] && g !== null) setze(state.verbunde[k], g);
+      for (const ks of state.kuehlstellen) if (ks.id in s.steig.ks) setze(ks, s.steig.ks[ks.id]);
       geaendert();
     }
+    /** Merkt sich den Zustand zu Beginn eines Bauabschnitts (für „Neu starten“). */
+    function merkeStart() { state.startSnap = snapshot(); undo = []; }
 
     /** Führt eine Änderung aus, bucht die Kosten und legt einen Undo-Punkt an. */
     function transaktion(fn) {
@@ -66,7 +71,7 @@
       geaendert();
       const k = N.aenderungsKosten(vorher, positionen());
       if (k.netto > 0 && k.netto > state.geld + 1e-9) { restore(snap); return { ok: false, grund: `Nicht genug Geld: ${eur(k.netto)} nötig.` }; }
-      if (Math.abs(k.netto) < 1e-9 && k.neu === 0 && k.schrott === 0) { restore(snap); return { ok: false, grund: null }; }
+      if (Math.abs(k.netto) < 1e-9 && k.neu === 0 && k.alt === 0) { restore(snap); return { ok: false, grund: null }; }
       state.geld -= k.netto;
       undo.push(snap);
       if (undo.length > 60) undo.shift();
@@ -107,13 +112,24 @@
       });
     }
 
-    function setzeSteig(obj, gi) {
+    /** Steigleitung setzen: gi = (kleines) Rohr, gi2 = großes Rohr einer Doppelsteigleitung oder null. */
+    function setzeSteig(obj, gi, gi2 = null) {
       return transaktion(() => {
-        const st = analyse().kreise[obj.kreis || 'NK']?.steig.find(s => s.ref === obj);
+        if (gi2 != null && gi2 <= gi) return 'Bei der Doppelsteigleitung muss das zweite Rohr größer sein.';
         obj.steigGi = gi;
-        if (st) wissen('steigleitung');
+        obj.steigGi2 = gi2;
+        wissen('steigleitung');
+        if (gi2 != null) wissen('doppelsteig');
         return null;
       });
+    }
+
+    /** Setzt den laufenden Bauabschnitt auf seinen Anfang zurück (Netz und Kontostand). */
+    function neuStarten() {
+      if (!state.startSnap || state.phase !== 'bau') return false;
+      restore(state.startSnap);
+      undo = [];
+      return true;
     }
 
     function rueckgaengig() {
@@ -138,7 +154,7 @@
       state.referenz = { rohre: ref.rohre, steig: ref.steig, kosten: ref.kosten };
       state.geld += auftrag;
       state.phase = 'bau';
-      undo = [];
+      merkeStart();
       return { meld, auftrag, welle: state.welle };
     }
 
@@ -223,7 +239,7 @@
       state.referenz = { rohre: ref.rohre, steig: ref.steig, kosten: ref.kosten };
       state.geld = Math.round(ref.kosten * 1.5 / 10) * 10;
       state.phase = 'bau';
-      undo = [];
+      merkeStart();
       return { anzahl: state.kuehlstellen.length, budget: state.geld, referenz: ref.kosten, tk: !!state.verbunde.TK };
     }
 
@@ -246,7 +262,8 @@
     return {
       get state() { return state; },
       physik, analyse, geaendert, materialwert, verlege, entferneStrecke, dimensioniereStrecke, setzeSteig, rueckgaengig,
-      starteBauabschnitt, quartal, streckeVon, starteDaily, tagesErgebnis,
+      starteBauabschnitt, quartal, streckeVon, starteDaily, tagesErgebnis, neuStarten,
+      kannNeuStarten: () => !!state.startSnap && state.phase === 'bau',
       kannRueckgaengig: () => undo.length > 0,
       neueWissen: () => neueWissen.splice(0),
       kostenVorschau(kreis, zellen, gi) {

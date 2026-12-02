@@ -175,17 +175,28 @@
       }
     }
 
+    let steigFlaechen = [];
     function zeichneSteig(a, kreis, obj, cx, cy, unten) {
       const st = a.kreise[kreis]?.steig.find(s => s.ref === obj);
       if (!st) return;
-      const label = `⬆${Math.round(G.physikAktiv.groessen[st.gi].da)}`;
+      const gr = G.physikAktiv.groessen, mm = g => Math.round(gr[g].da);
+      const masse = st.gi2 == null ? `${mm(st.gi)}` : `${mm(st.gi)}+${mm(st.gi2)}`;
+      const label = cell >= 26 ? `⬆ Steigl. ${masse}` : `⬆${masse}`;
       const oben = !unten && obj.kreis === 'NK' && obj.y > 0;
-      const bx = cx, by = oben ? cy - cell * 0.62 : cy + cell * 0.62;
-      ctx.font = `800 ${Math.round(Math.max(9, cell * 0.22))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const w = ctx.measureText(label).width + 8;
-      ctx.fillStyle = st.oelOk ? 'rgba(10,20,24,.92)' : 'rgba(80,40,0,.95)'; rundRect(bx - w / 2, by - cell * 0.15, w, cell * 0.3, 5); ctx.fill();
-      ctx.strokeStyle = st.oelOk ? FARBE.ok : FARBE.knapp; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = st.oelOk ? '#dfe9eb' : FARBE.knapp; ctx.fillText(label, bx, by + 0.5);
+      const bx = cx, by = oben ? cy - cell * 0.64 : cy + cell * 0.64;
+      ctx.font = `800 ${Math.round(Math.max(10, cell * 0.24))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const w = ctx.measureText(label).width + 10, h = Math.max(16, cell * 0.34);
+      const puls = st.oelOk ? 0 : 0.5 + 0.5 * Math.sin(performance.now() / 180);
+      ctx.fillStyle = st.oelOk ? 'rgba(10,20,24,.94)' : `rgba(${90 + puls * 60},45,0,.96)`;
+      rundRect(bx - w / 2, by - h / 2, w, h, 6); ctx.fill();
+      ctx.strokeStyle = st.oelOk ? FARBE.ok : FARBE.knapp; ctx.lineWidth = st.oelOk ? 1.5 : 2.5; ctx.stroke();
+      ctx.fillStyle = st.oelOk ? '#dfe9eb' : '#ffd08a'; ctx.fillText(label, bx, by + 0.5);
+      steigFlaechen.push({ x: bx - w / 2 - 4, y: by - h / 2 - 4, w: w + 8, h: h + 8, obj, kreis });
+    }
+
+    /** Steigleitungs-Plakette unter einem Bildschirmpunkt (oder null). */
+    function steigBei(px, py) {
+      return steigFlaechen.find(f => px >= f.x && px <= f.x + f.w && py >= f.y && py <= f.y + f.h) || null;
     }
 
     function zeichneFrost(cx, cy, s, zeit, id) {
@@ -249,6 +260,7 @@
     }
 
     function zeichne(r) {
+      steigFlaechen = [];
       layout(r.state);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       zeichneZellen(r.state);
@@ -279,7 +291,7 @@
       return best;
     }
 
-    return { zeichne, zelleBei, kanteBei, layout, zoomUm, verschiebe, zurueckSetzen, mitteBildschirm: (x, y) => mitte(x, y), get zellPx() { return cell; }, get zoom() { return zoom; } };
+    return { zeichne, zelleBei, kanteBei, steigBei, layout, zoomUm, verschiebe, zurueckSetzen, mitteBildschirm: (x, y) => mitte(x, y), get zellPx() { return cell; }, get zoom() { return zoom; } };
   }
 
   G.render = { erstelle, FARBE };

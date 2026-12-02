@@ -13,8 +13,7 @@
     tStueck: [7, 8, 10, 13, 18, 24, 32, 46, 66, 90],
     reduzierung: 6,
     wanddurchbruch: 45,
-    brandschutz: 280,
-    schrottquote: 0.3 // Kupferschrott-Erlös beim Rückbau
+    brandschutz: 280
   };
 
   const xy = (x, y) => `${x},${y}`;
@@ -109,6 +108,35 @@
     return liste;
   }
 
+  const steigLabel = (physik, gi, gi2) => gi2 == null ? physik.groessen[gi].label : `${Math.round(physik.groessen[gi].da)} + ${physik.groessen[gi2].label}`;
+
+  /**
+   * Werte einer Saug-Steigleitung.
+   * Einfach: ein Rohr gi. Doppelt: kleines Rohr gi + großes Rohr gi2 parallel. Tagsüber teilen
+   * sich beide den Gasstrom (gleicher Druckverlust, Q ~ d^2,62). Bei Teillast füllt sich der
+   * Ölsack der großen Leitung mit Öl und sperrt sie – dann strömt alles durch die kleine.
+   */
+  function steigWerte(physik, kreis, q, qn, laengeM, gi, gi2) {
+    const GR = physik.GRENZEN, vMin = GR.vMinSteigMS;
+    const L = g => laengeM + GR.aeqOelsack * physik.di(g);
+    const de1 = v => v.toFixed(1).replace('.', ',');
+    if (gi2 == null) {
+      const v = physik.geschwindigkeit(kreis, gi, q), vNacht = physik.geschwindigkeit(kreis, gi, qn);
+      const oelOk = vNacht >= vMin;
+      return { doppel: false, dK: physik.verlustK(kreis, gi, q, L(gi)), v, vNacht, vGross: null, oelOk,
+        grund: oelOk ? '' : `nachts nur ${de1(vNacht)} m/s (mind. ${vMin}) – das Öl bleibt liegen. Kleinere Steigleitung oder Doppelsteigleitung wählen.` };
+    }
+    const wk = Math.pow(physik.di(gi), 2.62), wg = Math.pow(physik.di(gi2), 2.62);
+    const qk = q * wk / (wk + wg), qg = q - qk;
+    const v = physik.geschwindigkeit(kreis, gi, qk), vGross = physik.geschwindigkeit(kreis, gi2, qg), vNacht = physik.geschwindigkeit(kreis, gi, qn);
+    const fehler = [];
+    if (vNacht < vMin) fehler.push(`nachts im kleinen Rohr nur ${de1(vNacht)} m/s`);
+    if (vGross < vMin) fehler.push(`tagsüber im großen Rohr nur ${de1(vGross)} m/s`);
+    if (v < vMin) fehler.push(`tagsüber im kleinen Rohr nur ${de1(v)} m/s`);
+    return { doppel: true, dK: physik.verlustK(kreis, gi, qk, L(gi)), v, vNacht, vGross, oelOk: !fehler.length,
+      grund: fehler.length ? `${fehler.join(', ')} (mind. ${vMin}) – das Öl bleibt liegen.` : '' };
+  }
+
   /**
    * Netzanalyse eines Kältekreises.
    * Ergebnis: Baumstruktur, Lasten Tag/Nacht, Verluste je Kühlstelle, Geschwindigkeiten,
@@ -146,21 +174,26 @@
       tag.set(c, q); nacht.set(c, qn);
     }
 
-    const steigFuer = new Map(); // Kantenschlüssel → {laengeM, gi, quelle}
+    // Steigleitungen: eigenes Bauteil am Anfang (Verbund) bzw. Ende (UG-Kühlstelle) einer Strecke.
+    // Sie hat eigene Dimension(en) und ist nur so lang wie der Höhenunterschied.
+    const steigFuer = new Map(); // Kantenschlüssel → [{laengeM, gi, gi2, quelle, ref}]
+    const steigGroessen = (obj, edgeGi) => {
+      const gk = obj.steigGi == null ? edgeGi : Math.min(obj.steigGi, edgeGi);
+      const gg = obj.steigGi2 == null ? null : Math.min(obj.steigGi2, edgeGi);
+      return gg != null && gg > gk ? { gi: gk, gi2: gg } : { gi: gk, gi2: null };
+    };
     const erste = kinder.get(vk)[0];
     if (erste) {
-      const k = kante(vk, erste), gi = rohre[k];
-      const sg = verbund.steigGi == null ? gi : Math.min(verbund.steigGi, gi);
-      steigFuer.set(k, [{ laengeM: GR.steigVerbundM, gi: sg, quelle: 'verbund', ref: verbund }]);
+      const k = kante(vk, erste);
+      steigFuer.set(k, [{ laengeM: GR.steigVerbundM, ...steigGroessen(verbund, rohre[k]), quelle: 'verbund', ref: verbund }]);
     }
     for (const ks of state.kuehlstellen) {
       if (ks.kreis !== kreis || !ks.ug) continue;
       const c = xy(ks.x, ks.y), p = parent.get(c);
       if (!p) continue;
-      const k = kante(p, c), gi = rohre[k];
-      const sg = ks.steigGi == null ? gi : Math.min(ks.steigGi, gi);
+      const k = kante(p, c);
       const liste = steigFuer.get(k) || [];
-      liste.push({ laengeM: GR.steigKellerM, gi: sg, quelle: 'kuehlstelle', ref: ks });
+      liste.push({ laengeM: GR.steigKellerM, ...steigGroessen(ks, rohre[k]), quelle: 'kuehlstelle', ref: ks });
       steigFuer.set(k, liste);
     }
 
@@ -185,13 +218,13 @@
       const v = physik.geschwindigkeit(kreis, gi, q), vn = physik.geschwindigkeit(kreis, gi, qn);
       const info = { kante: k, von: c, nach: p, gi, kW: q, kWNacht: qn, v, vNacht: vn, laengeM: laenge, formteil, steig: [] };
       for (const s of steigFuer.get(k) || []) {
-        const ls = s.laengeM + GR.aeqOelsack * physik.di(s.gi);
-        const vs = physik.geschwindigkeit(kreis, s.gi, q), vsn = physik.geschwindigkeit(kreis, s.gi, qn);
-        verlust += physik.verlustK(kreis, s.gi, q, ls);
-        const st = { kante: k, quelle: s.quelle, ref: s.ref, gi: s.gi, laengeM: s.laengeM, v: vs, vNacht: vsn, kW: q, kWNacht: qn,
-          oelOk: vsn >= GR.vMinSteigMS, geraeusch: vs > GR.vMaxMS * 1.25 };
+        const w = steigWerte(physik, kreis, q, qn, s.laengeM, s.gi, s.gi2);
+        verlust += w.dK;
+        const ort = s.quelle === 'verbund' ? `am ${kreis}-Verbund` : `zu ${s.ref.name}`;
+        const st = { kante: k, quelle: s.quelle, ref: s.ref, ort, gi: s.gi, gi2: s.gi2, laengeM: s.laengeM, kW: q, kWNacht: qn, ...w,
+          geraeusch: w.v > GR.vMaxMS * 1.25 };
         info.steig.push(st); erg.steig.push(st);
-        if (!st.oelOk) erg.probleme.push({ art: 'oel', kante: k, steig: st, text: `Steigleitung ${physik.groessen[s.gi].label}: nachts nur ${de(vsn)} m/s – das Öl bleibt liegen.` });
+        if (!st.oelOk) erg.probleme.push({ art: 'oel', kante: k, steig: st, text: `Steigleitung ${ort} (${steigLabel(physik, s.gi, s.gi2)}): ${w.grund}` });
       }
       info.dK = verlust;
       info.geraeusch = v > GR.vMaxMS;
@@ -261,38 +294,49 @@
         if (typ === ZELLE.WAND) add(`${kreis}|wd|${c}`, PREISE.wanddurchbruch, 'Wanddurchbruch');
         if (typ === ZELLE.BRANDSCHUTZ) add(`${kreis}|bs|${c}`, PREISE.brandschutz, 'Brandschutz-Abschottung');
       }
-      // Steigleitungen (Rohr + Ölsack/U-Bogen + oberer Bogen)
+      // Steigleitungen (Rohr + Ölsack/U-Bogen + oberer Bogen; doppelt: zwei Rohre, T-Stücke oben und unten)
+      const steigPos = (id, obj, edgeGi, laenge, text) => {
+        const gk = obj.steigGi == null ? edgeGi : Math.min(obj.steigGi, edgeGi);
+        const gg = obj.steigGi2 == null ? null : Math.min(obj.steigGi2, edgeGi);
+        const doppel = gg != null && gg > gk;
+        add(`${kreis}|s|${id}|${gk}|${doppel ? gg : '-'}|${edgeGi}`, steigKosten(gk, doppel ? gg : null, edgeGi, laenge), `${doppel ? 'Doppels' : 'S'}teigleitung ${text}`);
+      };
       const verbund = state.verbunde[kreis];
       if (verbund) {
         const vk = xy(verbund.x, verbund.y), n = (adj.get(vk) || [])[0];
-        if (n) {
-          const gi = rohre[kante(vk, n)], sg = verbund.steigGi == null ? gi : Math.min(verbund.steigGi, gi);
-          add(`${kreis}|s|verbund|${sg}|${gi}`, PREISE.proM[sg] * GR.steigVerbundM + 3 * PREISE.bogen[sg] + (sg !== gi ? PREISE.reduzierung : 0), 'Steigleitung Verbund');
-        }
+        if (n) steigPos('verbund', verbund, rohre[kante(vk, n)], GR.steigVerbundM, 'Verbund');
       }
       for (const ks of state.kuehlstellen) {
         if (ks.kreis !== kreis || !ks.ug) continue;
         const c = xy(ks.x, ks.y), n = (adj.get(c) || [])[0];
-        if (!n) continue;
-        const gi = rohre[kante(c, n)], sg = ks.steigGi == null ? gi : Math.min(ks.steigGi, gi);
-        add(`${kreis}|s|${ks.id}|${sg}|${gi}`, PREISE.proM[sg] * GR.steigKellerM + 3 * PREISE.bogen[sg] + (sg !== gi ? PREISE.reduzierung : 0), 'Steigleitung Keller');
+        if (n) steigPos(ks.id, ks, rohre[kante(c, n)], GR.steigKellerM, ks.name);
       }
     }
     return pos;
   }
 
+  /** Materialwert einer Steigleitung (einfach oder doppelt) inkl. Ölsack, Bögen und Reduzierung. */
+  function steigKosten(gk, gg, edgeGi, laenge) {
+    if (gg != null) return (PREISE.proM[gk] + PREISE.proM[gg]) * laenge + 3 * PREISE.bogen[gk] + 3 * PREISE.bogen[gg] + 2 * PREISE.tStueck[gg] + (gg !== edgeGi ? PREISE.reduzierung : 0);
+    return PREISE.proM[gk] * laenge + 3 * PREISE.bogen[gk] + (gk !== edgeGi ? PREISE.reduzierung : 0);
+  }
+
   function summe(pos) { let s = 0; for (const p of pos.values()) s += p.wert; return s; }
 
-  /** Kosten einer Änderung: Neues voll bezahlen, Rückbau bringt Schrotterlös. */
+  /**
+   * Kosten einer Änderung als reine Differenz der Materialwerte:
+   * Was neu dazukommt, wird bezahlt; was ausgebaut oder ersetzt wird, wird mit vollem Wert gutgeschrieben.
+   * Beim Tausch 22 → 28 mm zahlt man also nur den Unterschied.
+   */
   function aenderungsKosten(vorher, nachher) {
     let neu = 0, alt = 0;
     for (const [k, p] of nachher) if (!vorher.has(k)) neu += p.wert;
-    for (const [k, p] of vorher) if (!nachher.has(k) && !k.includes('|wd|') && !k.includes('|bs|')) alt += p.wert;
-    return { neu, schrott: alt * PREISE.schrottquote, netto: neu - alt * PREISE.schrottquote };
+    for (const [k, p] of vorher) if (!nachher.has(k)) alt += p.wert;
+    return { neu, alt, netto: neu - alt };
   }
 
   G.ZELLE = ZELLE;
   G.PREISE = PREISE;
   G.netz = { xy, parse, kante, enden, richtung, zellTyp, adjazenz, terminals, belegteZellen, komponente, pruefeNeueKante,
-    strecken, analysiereKreis, analysiere, kostenPositionen, summe, aenderungsKosten };
+    strecken, analysiereKreis, analysiere, kostenPositionen, summe, aenderungsKosten, steigWerte, steigLabel, steigKosten };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
