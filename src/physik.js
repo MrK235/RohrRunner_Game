@@ -1,24 +1,27 @@
 // Spielphysik: Saugleitungsverluste und Gasgeschwindigkeiten aus den mit der
 // RohrRunner-Engine erzeugten Tabellen (data/physik.js). Zwischen den Stützstellen
 // wird doppelt-logarithmisch interpoliert, außerhalb mit Potenzgesetzen extrapoliert.
+//
+// Alle Funktionen erwarten einen Tabellenschlüssel „Kältemittel-Kreis“, z. B. „R513A-NK“,
+// „R448A-TK“, „R744-NK“ (Normalkühlung/MT) oder „R744-TK“ (Tiefkühlung/LT).
 (function (root) {
   const G = root.RRGame = root.RRGame || {};
 
   const GRENZEN = {
     saugVerlustK: 2.0,      // max. Sättigungstemperaturverlust Saugleitung je Kühlstelle
     vMaxMS: 20,             // darüber Strömungsgeräusch („das Rohr pfeift“)
-    vMinSteigMS: 7,         // Mindestgeschwindigkeit in Saug-Steigleitungen (Ölrückführung)
+    vMinSteigMS: 7,         // Mindestgeschwindigkeit in Saug-Steigleitungen mit HFKW/HFO (Ölrückführung)
     zellenM: 2,             // Rasterweite in Metern
     steigVerbundM: 4,       // Verbund steht in der Technikzentrale im OG
     steigKellerM: 3,        // Kühlzellen im Untergeschoss
     aeqBogen: 30,           // äquivalente Länge Bogen in Vielfachen von d_i
     aeqTAbzweig: 60,
     aeqTDurchgang: 20,
-    aeqOelsack: 60          // U-Bogen am Fuß der Steigleitung + oberer Bogen
+    aeqOelsack: 60,         // U-Bogen am Fuß der Steigleitung + oberer Bogen
+    fgasGrenzeKW: 40        // F-Gase-Verordnung: Verbundanlagen ab 40 kW nur mit GWP < 150
   };
 
   function erstelle(daten) {
-    const groessen = daten.groessen;
     const lasten = daten.lasten;
     const lnQ = lasten.map(Math.log);
 
@@ -47,36 +50,51 @@
       return Math.exp(y0 + (y1 - y0) * (x - x0) / (x1 - x0));
     }
 
-    function kreis(k) {
-      const c = daten.kreise[k];
-      if (!c) throw new Error(`Unbekannter Kältekreis ${k}`);
+    function kreis(tk) {
+      const c = daten.kreise[tk];
+      if (!c) throw new Error(`Unbekannte Physiktabelle ${tk}`);
       return c;
+    }
+
+    // Mindestgeschwindigkeit in Steigleitungen: Für HFKW/HFO gilt die RohrRunner-Vorgabe 7 m/s.
+    // Bei CO₂ ist das Sauggas viel dichter und reißt Öl schon langsamer mit. Spielannahme:
+    // Skalierung mit der Wurzel des Dichteverhältnisses (Froude-Kriterium), begrenzt auf 3–7 m/s.
+    const referenzDichte = daten.kreise['R513A-NK']?.dichteSauggas;
+    const vMinCache = {};
+    function vMinSteig(tk) {
+      if (vMinCache[tk] != null) return vMinCache[tk];
+      const c = kreis(tk);
+      let v = GRENZEN.vMinSteigMS;
+      if (c.fluid === 'R744' && referenzDichte && c.dichteSauggas) v = Math.round(Math.max(3, Math.min(7, GRENZEN.vMinSteigMS * Math.sqrt(referenzDichte / c.dichteSauggas))) * 2) / 2;
+      return (vMinCache[tk] = v);
     }
 
     return {
       GRENZEN,
-      groessen,
       quelle: daten.quelle,
-      kreisInfo: k => kreis(k),
+      tabellen: Object.keys(daten.kreise),
+      kreisInfo: tk => kreis(tk),
+      serieVon: tk => kreis(tk).serie,
+      serie: tk => daten.serien[kreis(tk).serie],
+      groessen: tk => daten.serien[kreis(tk).serie].groessen,
       /** Sättigungstemperaturverlust in K für ein gerades Rohrstück */
-      verlustK(k, gi, kW, laengeM) {
+      verlustK(tk, gi, kW, laengeM) {
         if (kW <= 0 || laengeM <= 0) return 0;
-        return interpol(kreis(k).kPro100m[gi], kW, 1.85) * laengeM / 100;
+        return interpol(kreis(tk).kPro100m[gi], kW, 1.85) * laengeM / 100;
       },
       /** Gasgeschwindigkeit in m/s */
-      geschwindigkeit(k, gi, kW) {
+      geschwindigkeit(tk, gi, kW) {
         if (kW <= 0) return 0;
-        return interpol(kreis(k).v[gi], kW, 1);
+        return interpol(kreis(tk).v[gi], kW, 1);
       },
       /** Innendurchmesser in m */
-      di: gi => groessen[gi].di / 1000,
-      /** kleinste Last, bei der die Steigleitung das Öl noch mitreißt */
-      minLastSteig(k, gi) {
-        const v1 = interpol(kreis(k).v[gi], 1, 1);
-        return GRENZEN.vMinSteigMS / v1;
-      }
+      di: (tk, gi) => daten.serien[kreis(tk).serie].groessen[gi].di / 1000,
+      vMinSteig
     };
   }
+
+  /** Kurzbezeichnung einer Rohrgröße: „22“ (mm) bzw. „7/8"“ (Zoll) */
+  G.kurzMass = g => g.zoll ? `${g.zoll.replace(' ', '-')}"` : String(Math.round(g.da));
 
   G.erstellePhysik = erstelle;
   G.GRENZEN = GRENZEN;

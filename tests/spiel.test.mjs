@@ -10,7 +10,7 @@ for (const f of ['data/physik.js', 'src/physik.js', 'src/netz.js', 'src/referenz
 const G = ctx.RRGame;
 const physik = G.erstellePhysik(ctx.RohrPhysikDaten);
 const N = G.netz;
-const gi = label => physik.groessen.findIndex(g => g.id.startsWith(`${label}x`));
+const gi = label => physik.groessen('R513A-NK').findIndex(g => g.id.startsWith(`${label}x`));
 
 function testWelt() {
   const s = G.welt.neuesSpiel(1);
@@ -23,18 +23,27 @@ const ks = (s, id, x, y, kW, extra = {}) => { const k = { id, typ: 'regal', krei
 const leg = (s, kreis, pfad, g) => { for (let i = 1; i < pfad.length; i++) s.rohre[kreis][N.kante(N.xy(...pfad[i - 1]), N.xy(...pfad[i]))] = g; };
 const gerade = (x0, y0, x1, y1) => { const p = []; const dx = Math.sign(x1 - x0), dy = Math.sign(y1 - y0); let x = x0, y = y0; p.push([x, y]); while (x !== x1 || y !== y1) { if (x !== x1) x += dx; else y += dy; p.push([x, y]); } return p; };
 
-test('Physiktabelle aus RohrRunner ist plausibel und monoton', () => {
-  for (const kreis of ['NK', 'TK']) {
-    for (let i = 1; i < physik.groessen.length; i++) {
-      assert.ok(physik.verlustK(kreis, i, 10, 100) < physik.verlustK(kreis, i - 1, 10, 100), `${kreis} Verlust fällt mit Durchmesser`);
-      assert.ok(physik.geschwindigkeit(kreis, i, 10) < physik.geschwindigkeit(kreis, i - 1, 10));
+test('Physiktabellen aus RohrRunner sind plausibel und monoton', () => {
+  for (const tk of ['R513A-NK', 'R448A-TK', 'R744-NK', 'R744-TK']) {
+    const n = physik.groessen(tk).length;
+    for (let i = 1; i < n; i++) {
+      assert.ok(physik.verlustK(tk, i, 10, 100) < physik.verlustK(tk, i - 1, 10, 100), `${tk} Verlust fällt mit Durchmesser`);
+      assert.ok(physik.geschwindigkeit(tk, i, 10) < physik.geschwindigkeit(tk, i - 1, 10));
     }
-    assert.ok(physik.verlustK(kreis, 3, 8, 100) < physik.verlustK(kreis, 3, 16, 100));
+    assert.ok(physik.verlustK(tk, 3, 8, 100) < physik.verlustK(tk, 3, 16, 100));
   }
-  const v22 = physik.geschwindigkeit('NK', gi('22'), 10);
-  assert.ok(v22 > 6 && v22 < 20, `22 mm bei 10 kW NK: ${v22} m/s`);
+  const v22 = physik.geschwindigkeit('R513A-NK', gi('22'), 10);
+  assert.ok(v22 > 6 && v22 < 25, `22 mm bei 10 kW R513A: ${v22} m/s`);
   // TK-Sauggas ist dünner: gleiche Leistung → höhere Geschwindigkeit
-  assert.ok(physik.geschwindigkeit('TK', gi('22'), 5) > 1.8 * physik.geschwindigkeit('NK', gi('22'), 5));
+  assert.ok(physik.geschwindigkeit('R448A-TK', gi('22'), 5) > 1.5 * physik.geschwindigkeit('R513A-NK', gi('22'), 5));
+  // CO₂: sehr dichtes Sauggas – ein 5/8"-Rohr (di 14 mm) schafft 10 kW mit weniger Verlust als 22 mm R513A
+  assert.equal(physik.serieVon('R744-NK'), 'k65');
+  assert.equal(physik.groessen('R744-NK')[2].zoll, '5/8');
+  assert.ok(physik.verlustK('R744-NK', 2, 10, 100) < physik.verlustK('R513A-NK', gi('22'), 10, 100));
+  // Ölrückführung: CO₂ braucht weniger Mindestgeschwindigkeit als HFKW/HFO
+  assert.equal(physik.vMinSteig('R513A-NK'), 7);
+  assert.equal(physik.vMinSteig('R448A-TK'), 7);
+  assert.ok(physik.vMinSteig('R744-NK') >= 3 && physik.vMinSteig('R744-NK') < physik.vMinSteig('R744-TK') && physik.vMinSteig('R744-TK') < 7);
 });
 
 test('Netzregeln: kein Ring, kein Kreuzstück, ein Anschluss je Kühlstelle', () => {
@@ -54,7 +63,7 @@ test('Netzregeln: kein Ring, kein Kreuzstück, ein Anschluss je Kühlstelle', ()
 test('Analyse: Lasten, T-Stück, Totleitung und Steigleitung', () => {
   const s = testWelt();
   ks(s, 'a', 10, 1, 6); ks(s, 'b', 7, 6, 3, { ug: true, nachtFaktor: 0.85 });
-  leg(s, 'NK', gerade(1, 1, 10, 1), gi('28'));
+  leg(s, 'NK', gerade(1, 1, 10, 1), gi('35'));
   leg(s, 'NK', gerade(7, 1, 7, 6), gi('15'));
   const e = N.analysiereKreis(s, 'NK', physik);
   assert.equal(e.probleme.filter(p => p.art === 'offen').length, 0);
@@ -64,7 +73,7 @@ test('Analyse: Lasten, T-Stück, Totleitung und Steigleitung', () => {
   assert.equal(stamm.kWNacht, 6 * 0.5 + 3 * 0.85);
   assert.equal(e.steig.length, 2);
   assert.ok(e.kuehlstellen.a.dK > 0 && e.kuehlstellen.b.dK > 0);
-  // Hauptsteigleitung in 28 mm bei ~5,6 kW Nachtlast reißt kein Öl mehr mit, reduziert schon
+  // Hauptsteigleitung in 35 mm bei ~5,6 kW Nachtlast reißt kein Öl mehr mit, reduziert schon
   const stVerbund = e.steig.find(x => x.quelle === 'verbund');
   assert.equal(stVerbund.oelOk, false);
   s.verbunde.NK.steigGi = gi('18');
@@ -123,8 +132,8 @@ test('Steigleitung ist ein eigenes Bauteil, auch als Doppelsteigleitung', () => 
   const kante1 = e.kanten[N.kante(N.xy(1, 1), N.xy(2, 1))];
   assert.equal(kante1.gi, gi('28'));
   // Doppelsteigleitung: nachts nur das kleine Rohr, tagsüber beide → weniger Druckverlust
-  const einfach = N.steigWerte(physik, 'NK', 9, 3.6, 4, gi('15'), null);
-  const doppel = N.steigWerte(physik, 'NK', 9, 3.6, 4, gi('15'), gi('22'));
+  const einfach = N.steigWerte(physik, 'R513A-NK', 9, 3.6, 4, gi('15'), null);
+  const doppel = N.steigWerte(physik, 'R513A-NK', 9, 3.6, 4, gi('15'), gi('22'));
   assert.equal(doppel.vNacht, einfach.vNacht);
   assert.ok(doppel.dK < einfach.dK, 'tagsüber teilen sich beide Rohre den Strom');
   assert.ok(doppel.vGross > 0 && doppel.v < einfach.v);
@@ -178,10 +187,10 @@ test('Planungsbüro löst die ersten Bauabschnitte ohne harte Probleme', () => {
 test('Wer wie das Planungsbüro baut, verdient Geld und bekommt eine Eins', () => {
   for (const seed of [7, 99, 2026]) {
     const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(seed));
-    let alt = 0, start = 0;
+    let alt = 0, startGeld = 0;
     for (let w = 1; w <= 14; w++) {
-      sp.starteBauabschnitt();
-      const s = sp.state, zuwachs = s.refKosten - alt;
+      const start = sp.starteBauabschnitt();
+      const s = sp.state, zuwachs = start.umstieg ? s.refKosten : s.refKosten - alt;
       alt = s.refKosten;
       s.rohre = JSON.parse(JSON.stringify({ NK: {}, TK: {}, ...s.referenz.rohre }));
       for (const [kreis, st] of Object.entries(s.referenz.steig)) {
@@ -193,9 +202,9 @@ test('Wer wie das Planungsbüro baut, verdient Geld und bekommt eine Eins', () =
       const b = sp.quartal();
       assert.equal(b.ende, null, `Seed ${seed}, Abschnitt ${w}: ${b.ende}`);
       assert.match(b.note.note, /^1\+?$/, `Seed ${seed}, Abschnitt ${w}: Note ${b.note.note} (${b.probleme.map(p => p.text).join('; ')})`);
-      if (w === 1) start = s.geld;
+      if (w === 1) startGeld = s.geld;
     }
-    assert.ok(sp.state.geld > start, 'Planungsbüro-Bauweise wächst im Geld');
+    assert.ok(sp.state.geld > startGeld, 'Planungsbüro-Bauweise wächst im Geld');
     assert.ok(sp.state.kuehlstellen.length >= 14, 'Markt wächst');
     assert.ok(sp.state.verbunde.TK, 'TK-Kreis kommt dazu');
   }
@@ -205,8 +214,8 @@ test('Wer 60 % zu viel Material verbaut, geht pleite', () => {
   const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(7));
   let alt = 0, ende = null;
   for (let w = 1; w <= 24 && !ende; w++) {
-    sp.starteBauabschnitt();
-    const s = sp.state, zuwachs = s.refKosten - alt;
+    const start = sp.starteBauabschnitt();
+    const s = sp.state, zuwachs = start.umstieg ? s.refKosten : s.refKosten - alt;
     alt = s.refKosten;
     s.rohre = JSON.parse(JSON.stringify({ NK: {}, TK: {}, ...s.referenz.rohre }));
     for (const [kreis, st] of Object.entries(s.referenz.steig)) { s.verbunde[kreis].steigGi = st.verbund; for (const k of s.kuehlstellen) if (k.id in st.ks) k.steigGi = st.ks[k.id]; }
@@ -274,6 +283,99 @@ test('Profil: Ränge, Punkte, Tagesserie und Erfolge', () => {
   assert.equal(P.tagVor('2026-01-01'), '2025-12-31');
   assert.equal(P.tagesSeed('2026-12-01'), P.tagesSeed('2026-12-01'));
   assert.notEqual(P.tagesSeed('2026-12-01'), P.tagesSeed('2026-12-02'));
+});
+
+function referenzUebernehmen(s) {
+  s.rohre = JSON.parse(JSON.stringify({ NK: {}, TK: {}, ...s.referenz.rohre }));
+  for (const [kreis, st] of Object.entries(s.referenz.steig)) { s.verbunde[kreis].steigGi = st.verbund; for (const k of s.kuehlstellen) if (k.id in st.ks) k.steigGi = st.ks[k.id]; }
+}
+
+test('F-Gase-Verordnung: ab 40 kW je Verbund Pflicht-Umstieg auf CO₂', () => {
+  const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(7));
+  let umstieg = null, welle = 0;
+  for (let w = 1; w <= 30 && !umstieg; w++) {
+    const start = sp.starteBauabschnitt();
+    const s = sp.state;
+    if (start.umstieg) { umstieg = start; welle = w; break; }
+    assert.equal(N.medium(s, 'NK'), 'R513A');
+    if (s.verbunde.TK) assert.equal(N.medium(s, 'TK'), 'R448A');
+    for (const k of ['NK', 'TK']) if (s.verbunde[k]) assert.ok(N.verbundLeistung(s, k) < 40, `vor dem Umstieg ${k} unter 40 kW`);
+    referenzUebernehmen(s); sp.geaendert(); sp.quartal();
+  }
+  assert.ok(umstieg, 'Der Markt wächst irgendwann über 40 kW');
+  assert.equal(umstieg.umstieg.freiwillig, false);
+  const s = sp.state;
+  assert.ok(umstieg.umstieg.ueber.some(k => N.verbundLeistung(s, k) >= 40));
+  assert.match(umstieg.meld[0].titel, /F-Gase-Verordnung/);
+  assert.equal(N.medium(s, 'NK'), 'R744');
+  if (s.verbunde.TK) assert.equal(N.medium(s, 'TK'), 'R744');
+  assert.equal(JSON.stringify(s.rohre), JSON.stringify({ NK: {}, TK: {} }), 'altes Netz ist ausgebaut');
+  assert.ok(umstieg.umstieg.schrott > 0 && s.altTrasse.NK.length > 0);
+  assert.ok(umstieg.auftrag > s.refKosten, 'Auftrag deckt die komplette Neuanlage');
+  // alte Trasse in kleinster K65-Größe übernehmen
+  const r = sp.trasseUebernehmen();
+  assert.ok(r.ok);
+  assert.ok(Object.values(s.rohre.NK).every(g => g === 0) && Object.keys(s.rohre.NK).length === s.altTrasse.NK.length);
+  assert.equal(sp.trasseUebernehmen().ok, false, 'nur einmal');
+  // mit der Planungsbüro-Lösung läuft der CO₂-Markt störungsfrei weiter, auch bei Folgeabschnitten
+  sp.neuStarten();
+  referenzUebernehmen(s); s.geld -= s.refKosten; sp.geaendert();
+  let b = sp.quartal();
+  assert.match(b.note.note, /^1\+?$/, b.probleme.map(p => p.text).join('; '));
+  assert.ok(!b.posten.some(p => p.text.startsWith('Dichtheitskontrolle')), 'CO₂ braucht keine F-Gas-Dichtheitskontrolle');
+  for (let w = 0; w < 4; w++) { const st = sp.starteBauabschnitt(); assert.equal(st.umstieg, null); referenzUebernehmen(s); sp.geaendert(); b = sp.quartal(); assert.equal(b.ende, null); }
+  assert.ok(welle >= 6, `Umstieg erst im Spielverlauf (Abschnitt ${welle})`);
+});
+
+test('Freiwilliger Umstieg auf CO₂ und Vorwarnung', () => {
+  const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(99));
+  sp.starteBauabschnitt();
+  assert.ok(sp.planeUmstieg(true));
+  const start = sp.starteBauabschnitt();
+  assert.equal(start.umstieg.freiwillig, true);
+  assert.equal(sp.state.co2Freiwillig, true);
+  assert.equal(sp.planeUmstieg(true), false, 'schon umgestiegen');
+  // später kommt TK direkt als CO₂-LT-Stufe
+  for (let w = 0; w < 5; w++) { sp.starteBauabschnitt(); referenzUebernehmen(sp.state); sp.geaendert(); sp.quartal(); }
+  assert.equal(N.medium(sp.state, 'TK'), 'R744');
+  // Vorwarnung ab 80 % der Grenze
+  const sp2 = G.spiel.erstelle(physik, G.welt.neuesSpiel(7));
+  let warnung = false;
+  for (let w = 1; w <= 30; w++) { const st = sp2.starteBauabschnitt(); if (st.umstieg) break; if (st.meld.some(m => /von 40 kW/.test(m.titel))) warnung = true; referenzUebernehmen(sp2.state); sp2.geaendert(); sp2.quartal(); }
+  assert.ok(warnung, 'Vor dem Pflicht-Umstieg gibt es eine Vorwarnung');
+});
+
+test('Kalender, Kältemittelpreise, Leckage und Dichtheitskontrolle', () => {
+  const S = G.spiel;
+  assert.equal(JSON.stringify(S.kalender(1)), JSON.stringify({ jahr: 2027, q: 1 }));
+  assert.equal(JSON.stringify(S.kalender(21)), JSON.stringify({ jahr: 2032, q: 1 }));
+  assert.ok(S.kaeltemittelPreis('R448A', 2032) > 2 * S.kaeltemittelPreis('R448A', 2031), 'Recyclingware ab 2032');
+  assert.ok(S.kaeltemittelPreis('R513A', 2032) < 1.2 * S.kaeltemittelPreis('R513A', 2031), 'R513A (GWP 631) nicht betroffen');
+  assert.equal(S.pruefungenProJahr(4, true), 0);
+  assert.equal(S.pruefungenProJahr(60, true), 2);
+  assert.equal(S.pruefungenProJahr(600, false), 0);
+  const s = testWelt();
+  ks(s, 'a', 10, 1, 20);
+  leg(s, 'NK', gerade(1, 1, 10, 1), gi('35'));
+  const f = N.fuellmenge(s, 'NK', physik);
+  assert.ok(f.kg > 30 && Math.abs(f.tCO2e - f.kg * 0.631) < 1e-9);
+  const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(5));
+  sp.starteBauabschnitt(); referenzUebernehmen(sp.state); sp.geaendert();
+  const b = sp.quartal();
+  assert.ok(b.posten.some(p => /Kältemittel nachgefüllt NK: .* R513A/.test(p.text) && p.betrag < 0));
+});
+
+test('Tagesaufgabe: jeder dritte Tag ist ein CO₂-Markt', () => {
+  let co2 = null, fgas = null;
+  for (let d = 1; d <= 20 && !(co2 && fgas); d++) {
+    const datum = `2026-12-${String(d).padStart(2, '0')}`, seed = G.profil.tagesSeed(datum);
+    if (seed % 3 === 0 && !co2) co2 = datum; else if (seed % 3 !== 0 && !fgas) fgas = datum;
+  }
+  const a = G.spiel.erstelle(physik), b = G.spiel.erstelle(physik);
+  assert.equal(a.starteDaily(co2).co2, true);
+  assert.equal(N.medium(a.state, 'NK'), 'R744');
+  assert.equal(b.starteDaily(fgas).co2, false);
+  assert.equal(N.medium(b.state, 'NK'), 'R513A');
 });
 
 test('Spieleraktionen: verlegen, dimensionieren, rückgängig', () => {

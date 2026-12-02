@@ -3,11 +3,11 @@
 Knobelspiel für Android (APK und PWA) auf Basis von [RohrRunner](https://github.com/MrK235/RohrRunner).
 Du bist Kälteanlagenbauer. Ein Supermarkt wächst Bauabschnitt für Bauabschnitt, und du verlegst die Saugleitungen vom Verbund zu jeder Kühlstelle. Zu dünn heißt, die Ware wird warm. Zu dick heißt teuer, und in der Steigleitung bleibt das Öl liegen. Ziel: das perfekte Netz, besser als das Planungsbüro.
 
-Das Gesamtkonzept steht in [KONZEPT.md](KONZEPT.md), die nächste Ausbaustufe (Verbund bis CO₂-Booster, Inbetriebnahme) in [docs/KONZEPT-MASCHINENRAUM.md](docs/KONZEPT-MASCHINENRAUM.md). Stand **0.3.0**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
+Das Gesamtkonzept steht in [KONZEPT.md](KONZEPT.md), die nächste Ausbaustufe (Verbund bis CO₂-Booster, Inbetriebnahme) in [docs/KONZEPT-MASCHINENRAUM.md](docs/KONZEPT-MASCHINENRAUM.md). Stand **0.4.0**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
 
 ## Android-APK
 
-Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.3.0.apk`](dist/RohrRunner-0.3.0.apk) (Android 7.0+, ca. 84 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
+Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.4.0.apk`](dist/RohrRunner-0.4.0.apk) (Android 7.0+, ca. 84 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
 
 Die APK ist eine schlanke Hülle (WebView) um dieselben Dateien wie die Web-Version, mit nativer Vibration, Teilen-Dialog und Zurück-Taste. Sie ist mit dem **Debug-Schlüssel** `android/debug.keystore` signiert (Passwort `android`, öffentlich bekannt). Das reicht zum Installieren und Testen, für den Play Store braucht es einen eigenen Release-Schlüssel.
 
@@ -36,6 +36,10 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 | **Dimension** 12–76 mm Kupfer, Preise inkl. Isolierung | cupromed/cuprofrio-Reihe aus dem RohrRunner-Katalog |
 | **Saugverlust ≤ 2 K** je Kühlstelle | Druckverlust als Sättigungstemperaturabfall |
 | **Steigleitung ≥ 7 m/s bei Nachtlast**: eigenes, 3–4 m langes Bauteil am Verbund (Technik im OG) und an Kellerzellen, einfach oder als **Doppelsteigleitung** | Ölrückführung, Nachtabdeckung senkt die Last; waagerecht dick, senkrecht dünn |
+| **F-Gase-Verordnung**: Pluskühlung mit R513A (GWP 631), Tiefkühlung mit R448A (GWP 1387), je Verbund nur bis 40 kW | Anhang IV der Verordnung (EU) 2024/573 |
+| **Pflicht-Umstieg auf CO₂-Booster**, sobald ein Verbund 40 kW erreicht (oder freiwillig früher): komplett neues Netz in K65-Hochdruckkupfer (Zoll), MT- und LT-Stufe | natürliches Kältemittel, hohe Drücke, dichtes Sauggas, viel kleinere Rohre |
+| **Spielkalender** ab Q1/2027, steigende HFKW-Preise, Wartungsverbot GWP ≥ 750 ab 2032 | HFKW-Phase-down |
+| **Füllmenge, t CO₂e, Leckage und Dichtheitskontrollen** in der Quartalsabrechnung | Pflichten nach CO₂-Äquivalent |
 | **Kosten = Differenz der Materialwerte** | Tauschen kostet nur den Unterschied, Rückbau schreibt den Wert gut |
 | **≤ 20 m/s** | Strömungsgeräusch im Verkaufsraum |
 | **Brandschutzwand der Technikzentrale**, Wände, Stützen | Abschottungen und Kernbohrungen kosten |
@@ -53,8 +57,8 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 
 ## Physik
 
-`data/physik.js` wird mit `npm run physik` (bzw. `node tools/generate-physik.mjs [Pfad-zu-RohrRunner]`) aus der echten RohrRunner-Engine erzeugt:
-R448A, NK −10 °C / TK −35 °C Verdampfung, 40 °C Verflüssigung, 10 K Überhitzung, gerade Kupferrohre ohne Einbautenzuschlag. Daraus entstehen Tabellen für Sättigungstemperaturverlust je 100 m und Gasgeschwindigkeit, abhängig von Rohrgröße und Last. Im Spiel wird doppelt-logarithmisch interpoliert. Bögen, T-Stücke und Ölsäcke gehen als äquivalente Längen (Vielfache von dᵢ) ein. Die Flüssigkeitsleitung ist nicht modelliert.
+`data/physik.js` wird mit `npm run physik` (bzw. `node tools/generate-physik.mjs [Pfad-zu-RohrRunner]`, parallel je Kreis mit `NUR=… AUSGABE=…` und `tools/merge-physik.mjs`) aus der echten RohrRunner-Engine erzeugt:
+R513A (NK, −10 °C) und R448A (TK, −35 °C) in metrischem Kupfer, R744 (MT −10 °C, LT −35 °C) in K65-Zollrohr, 10 K Überhitzung, gerade Rohre ohne Einbautenzuschlag. Für CO₂-Steigleitungen wird die Mindestgeschwindigkeit mit der Wurzel des Sauggas-Dichteverhältnisses skaliert (Spielannahme: MT 3 m/s, LT 4,5 m/s statt 7 m/s). Daraus entstehen Tabellen für Sättigungstemperaturverlust je 100 m und Gasgeschwindigkeit, abhängig von Rohrgröße und Last. Im Spiel wird doppelt-logarithmisch interpoliert. Bögen, T-Stücke und Ölsäcke gehen als äquivalente Längen (Vielfache von dᵢ) ein. Die Flüssigkeitsleitung ist nicht modelliert.
 
 Das ist ein Spielmodell und keine Auslegung. Für echte Anlagen gilt RohrRunner selbst, und auch dort nur als Vorbemessung.
 
@@ -62,7 +66,7 @@ Das ist ein Spielmodell und keine Auslegung. Für echte Anlagen gilt RohrRunner 
 
 | Datei | Inhalt |
 | --- | --- |
-| `src/physik.js` | Interpolation der Tabellen, Grenzwerte |
+| `src/physik.js` | Interpolation der Tabellen je Kältemittel und Kreis (R513A-NK, R448A-TK, R744-NK/TK), Grenzwerte |
 | `src/netz.js` | Rasternetz, Regeln, Analyse (Lasten, Verluste, Öl, Geräusch), Kosten |
 | `src/referenz.js` | Planungsbüro: Steinerbaum-Heuristik + Dimensionierung |
 | `src/welt.js` | Markt, Ausbaustufen, Kühlstellentypen, Ereignisse |

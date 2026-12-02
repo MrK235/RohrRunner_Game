@@ -96,12 +96,12 @@
 
   function dimensioniere(state, kreis, physik) {
     const { analysiereKreis, strecken } = N();
-    const GR = physik.GRENZEN, maxGi = physik.groessen.length - 1;
+    const GR = physik.GRENZEN, tk = N().tabelle(state, kreis), maxGi = physik.groessen(tk).length - 1, vMin = physik.vMinSteig(tk);
     const rohre = state.rohre[kreis];
     const nullAnalyse = analysiereKreis(state, kreis, physik);
     for (const [k, info] of Object.entries(nullAnalyse.kanten)) {
       let gi = 0;
-      while (gi < maxGi && physik.geschwindigkeit(kreis, gi, info.kW) > GR.vMaxMS) gi++;
+      while (gi < maxGi && physik.geschwindigkeit(tk, gi, info.kW) > GR.vMaxMS) gi++;
       rohre[k] = gi;
     }
     // Steigleitungen: größte Dimension, die nachts noch Öl mitreißt
@@ -111,7 +111,7 @@
       for (const st of a.steig) {
         const edgeGi = rohre[st.kante];
         let best = 0;
-        for (let g = 0; g <= edgeGi; g++) if (physik.geschwindigkeit(kreis, g, st.kWNacht) >= GR.vMinSteigMS) best = g;
+        for (let g = 0; g <= edgeGi; g++) if (physik.geschwindigkeit(tk, g, st.kWNacht) >= vMin) best = g;
         st.ref.steigGi = best;
       }
     };
@@ -129,10 +129,10 @@
       let cur = N().xy(ks.x, ks.y);
       while (a.parent.get(cur)) { pfad.add(N().kante(a.parent.get(cur), cur)); cur = a.parent.get(cur); }
       // Kandidaten analytisch bewerten (nur die geänderten Kanten neu rechnen)
-      const P = G.PREISE;
+      const P = N().preise(state, kreis, physik);
       const aeq = f => f === 'bogen' ? GR.aeqBogen : f === 'tAbzweig' ? GR.aeqTAbzweig : f === 'tDurchgang' ? GR.aeqTDurchgang : 0;
-      const kantenVerlust = (info, g) => physik.verlustK(kreis, g, info.kW, GR.zellenM + aeq(info.formteil) * physik.di(g));
-      const steigVerlust = (st, g) => physik.verlustK(kreis, g, st.kW, st.laengeM + GR.aeqOelsack * physik.di(g));
+      const kantenVerlust = (info, g) => physik.verlustK(tk, g, info.kW, GR.zellenM + aeq(info.formteil) * physik.di(tk, g));
+      const steigVerlust = (st, g) => physik.verlustK(tk, g, st.kW, st.laengeM + GR.aeqOelsack * physik.di(tk, g));
       let bester = null;
       const nimm = (gewinn, mehr, anwenden) => {
         const nutzen = gewinn / Math.max(1, mehr);
@@ -154,7 +154,7 @@
         if (!pfad.has(st.kante)) continue;
         const o = st.ref, alt = o.steigGi;
         if (alt == null || alt + 1 > rohre[st.kante]) continue;
-        if (physik.geschwindigkeit(kreis, alt + 1, st.kWNacht) < GR.vMinSteigMS) continue;
+        if (physik.geschwindigkeit(tk, alt + 1, st.kWNacht) < vMin) continue;
         nimm(steigVerlust(st, alt) - steigVerlust(st, alt + 1), (P.proM[alt + 1] - P.proM[alt]) * st.laengeM + 3 * (P.bogen[alt + 1] - P.bogen[alt]), () => { o.steigGi = alt + 1; });
       }
       if (!bester) break;
@@ -168,7 +168,7 @@
   function referenz(state, physik, versuche = 8) {
     const { xy, kostenPositionen, summe, analysiere } = N();
     const ergebnis = { rohre: {}, steig: {}, kosten: 0, gueltig: true };
-    const basis = JSON.parse(JSON.stringify({ welt: state.welt, verbunde: state.verbunde, kuehlstellen: state.kuehlstellen, lastFaktor: state.lastFaktor || 1 }));
+    const basis = JSON.parse(JSON.stringify({ welt: state.welt, verbunde: state.verbunde, kuehlstellen: state.kuehlstellen, lastFaktor: state.lastFaktor || 1, co2: !!state.co2 }));
     for (const kreis of Object.keys(state.verbunde)) {
       const v = state.verbunde[kreis];
       if (!v) continue;

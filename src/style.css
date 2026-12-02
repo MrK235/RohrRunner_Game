@@ -142,3 +142,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .sheet-kopf { position: sticky; top: -12px; z-index: 2; background: var(--panel); margin: -12px -16px 8px; padding: 12px 16px 8px; border-bottom: 1px solid var(--line); }
 .steigtab th { vertical-align: bottom; line-height: 1.15; }
 .steigtab td { padding: 7px 3px; }
+.stat.verbund { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
+.kw { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 700; color: var(--text); background: var(--panel-2); }
+.kw i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(42, 167, 208, .28); z-index: 0; }
+.kw.warn { border-color: var(--amber); } .kw.warn i { background: rgba(240, 166, 52, .35); }
+.kw.co2 { border-color: var(--mint); color: #9ff0c8; }
+.kw { isolation: isolate; } .kw i { z-index: -1; }

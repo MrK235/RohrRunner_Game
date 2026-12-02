@@ -13,15 +13,15 @@
   ];
 
   const TYPEN = {
-    regal: { kreis: 'NK', name: 'Molkereiregal', icon: '🥛', kW: [4, 6.5], nacht: 0.5, ort: 'rand',
+    regal: { kreis: 'NK', name: 'Molkereiregal', icon: '🥛', kW: [3, 5], nacht: 0.5, ort: 'rand',
       info: 'Offenes Kühlregal (Wandregal) für Molkereiprodukte, Verdampfung um −10 °C. Nachts senken Nachtrollos den Kältebedarf um etwa die Hälfte.' },
-    og: { kreis: 'NK', name: 'Obst-&-Gemüse-Regal', icon: '🥬', kW: [2.5, 4], nacht: 0.5, ort: 'rand',
+    og: { kreis: 'NK', name: 'Obst-&-Gemüse-Regal', icon: '🥬', kW: [2, 3.5], nacht: 0.5, ort: 'rand',
       info: 'Gemüseregal mit höherer Solltemperatur (+4 bis +8 °C) – hängt trotzdem am NK-Verbund.' },
-    theke: { kreis: 'NK', name: 'Bedientheke', icon: '🥩', kW: [2, 3.5], nacht: 0.4, ort: 'mitte',
+    theke: { kreis: 'NK', name: 'Bedientheke', icon: '🥩', kW: [1.5, 3], nacht: 0.4, ort: 'mitte',
       info: 'Fleisch- und Käsetheke. Nach Ladenschluss wird sie leergeräumt und abgedeckt – sehr geringe Nachtlast.' },
-    getraenke: { kreis: 'NK', name: 'Getränkekühlung', icon: '🥤', kW: [2, 3], nacht: 0.6, ort: 'rand',
+    getraenke: { kreis: 'NK', name: 'Getränkekühlung', icon: '🥤', kW: [1.5, 2.5], nacht: 0.6, ort: 'rand',
       info: 'Glastürenschrank für Getränke. Türen sparen Energie, die Last schwankt aber stark mit der Kundenfrequenz.' },
-    zelle: { kreis: 'NK', name: 'Kühlzelle', icon: '📦', kW: [4.5, 8], nacht: 0.85, ort: 'lager',
+    zelle: { kreis: 'NK', name: 'Kühlzelle', icon: '📦', kW: [3.5, 6], nacht: 0.85, ort: 'lager',
       info: 'Begehbare Kühlzelle im Lager. Geschlossener Raum, deshalb läuft sie nachts fast mit Volllast weiter.' },
     truhe: { kreis: 'TK', name: 'TK-Insel', icon: '🧊', kW: [1.5, 3], nacht: 0.7, ort: 'mitte',
       info: 'Tiefkühlinsel mit −35 °C Verdampfung. Das Sauggas ist bei −35 °C viel dünner, deshalb braucht TK größere Rohre je kW.' },
@@ -136,9 +136,11 @@
 
     if (w === 1) {
       baueStufe(state.welt, 0);
-      state.verbunde.NK = { x: 1, y: 1, steigGi: null };
-      meld.push({ titel: 'Auftrag: Kälteanlage für einen neuen Supermarkt', text: 'Der NK-Verbund (R448A, −10 °C) steht in der Technikzentrale im OG. Verlege die Saugleitung zu jeder Kühlstelle.', wissen: 'saugleitung' });
-      neu('regal', { x: 12, y: 1, kW: 5.5 });
+      state.verbunde.NK = { x: 1, y: 1, steigGi: null, medium: state.co2 ? 'R744' : 'R513A' };
+      meld.push({ titel: 'Auftrag: Kälteanlage für einen neuen Supermarkt', wissen: 'saugleitung',
+        text: state.co2 ? 'Der CO₂-Booster (R744) steht in der Technikzentrale im OG. Verlege die Saugleitung der Pluskühlung (MT, −10 °C) zu jeder Kühlstelle – in K65-Hochdruckkupfer.'
+          : `Der NK-Verbund (R513A, −10 °C) steht in der Technikzentrale im OG. Verlege die Saugleitung zu jeder Kühlstelle. Achtung: Ab ${G.GRENZEN.fgasGrenzeKW} kW je Verbund verlangt die F-Gase-Verordnung CO₂.` });
+      neu('regal', { x: 12, y: 1, kW: 4.5 });
       neu('og', { x: 13, y: 8, kW: 3.5 });
     } else if (w === 2) {
       neu('theke', { x: 7, y: 5, kW: 3 });
@@ -152,8 +154,10 @@
     } else if (w === 5) {
       neu('zelle', { ug: true }); neu('theke');
     } else if (w === 6) {
-      state.verbunde.TK = { x: 1, y: 2, steigGi: null };
-      meld.push({ titel: '❄️ Tiefkühlung kommt dazu', text: 'Zweiter Saugstrang für −35 °C. TK und NK sind getrennte Kreise – ihre Rohre dürfen sich kreuzen, aber nicht verbinden.', wissen: 'tiefkuehlung' });
+      state.verbunde.TK = { x: 1, y: 2, steigGi: null, medium: state.co2 ? 'R744' : 'R448A' };
+      meld.push({ titel: '❄️ Tiefkühlung kommt dazu', wissen: 'tiefkuehlung',
+        text: state.co2 ? 'Zweiter Saugstrang für −35 °C: die LT-Stufe des CO₂-Boosters. LT und MT sind getrennte Kreise – ihre Rohre dürfen sich kreuzen, aber nicht verbinden.'
+          : 'Eigener TK-Verbund mit R448A für −35 °C. TK und NK sind getrennte Kreise – ihre Rohre dürfen sich kreuzen, aber nicht verbinden. Auch hier gilt die 40-kW-Grenze je Verbund.' });
       neu('truhe'); neu('truhe');
     } else if (w === 7) {
       ausbau(2); neu('zelle'); neu('tkzelle');

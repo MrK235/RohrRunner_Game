@@ -68,6 +68,23 @@
       if (cell >= 18) { ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.font = `700 ${Math.round(cell * 0.2)}px system-ui`; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('TECHNIK OG', ox + 3, oy + 3); }
     }
 
+    /** Alte (ausgebaute) Trasse nach dem CO₂-Umstieg als gestrichelte Vorlage */
+    function zeichneAltTrasse(state) {
+      const N = G.netz, hatBeide = !!state.verbunde.TK;
+      ctx.save(); ctx.setLineDash([cell * 0.14, cell * 0.12]); ctx.lineCap = 'round'; ctx.lineWidth = Math.max(2, cell * 0.1);
+      for (const kreis of ['NK', 'TK']) {
+        const off = versatz(kreis, hatBeide);
+        ctx.strokeStyle = kreis === 'NK' ? 'rgba(42,167,208,.35)' : 'rgba(143,116,255,.35)';
+        for (const k of state.altTrasse[kreis] || []) {
+          if (state.rohre[kreis] && state.rohre[kreis][k] != null) continue;
+          const [p, q] = N.enden(k), [ax, ay] = N.parse(p), [bx, by] = N.parse(q);
+          const [x1, y1] = mitte(ax, ay), [x2, y2] = mitte(bx, by);
+          ctx.beginPath(); ctx.moveTo(x1 + off, y1 + off); ctx.lineTo(x2 + off, y2 + off); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
     function zeichneRohre(state, a, opts) {
       const N = G.netz, hatBeide = !!state.verbunde.TK;
       for (const kreis of ['NK', 'TK']) {
@@ -117,7 +134,7 @@
             const [p, q] = N.enden(k), [ax, ay] = N.parse(p), [bx, by] = N.parse(q);
             const [x1, y1] = mitte(ax, ay), [x2, y2] = mitte(bx, by);
             const tx = (x1 + x2) / 2 + off, ty = (y1 + y2) / 2 + off;
-            const label = String(Math.round(G.physikAktiv.groessen[gi].da));
+            const label = G.kurzMass(G.physikAktiv.groessen(G.netz.tabelle(state, kreis))[gi]);
             ctx.font = `800 ${Math.round(Math.max(9, cell * 0.26))}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
             const w = ctx.measureText(label).width + 6;
             ctx.fillStyle = 'rgba(10,20,24,.9)'; rundRect(tx - w / 2, ty - cell * 0.18, w, cell * 0.36, 4); ctx.fill();
@@ -143,8 +160,10 @@
         ctx.fillStyle = '#0e1a1f'; rundRect(cx - s / 2, cy - s / 2, s, s, cell * 0.16); ctx.fill();
         ctx.strokeStyle = farbe; ctx.lineWidth = 3; ctx.stroke();
         ctx.fillStyle = farbe; ctx.font = `900 ${Math.round(cell * 0.28)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillText(kreis, cx, cy - cell * 0.12);
-        ctx.font = `${Math.round(cell * 0.28)}px system-ui`; ctx.fillText('⚙', cx, cy + cell * 0.18);
+        const co2 = G.netz.medium(state, kreis) === 'R744';
+        ctx.fillText(co2 ? (kreis === 'NK' ? 'MT' : 'LT') : kreis, cx, cy - cell * 0.14);
+        ctx.font = `700 ${Math.round(cell * 0.17)}px system-ui`; ctx.fillStyle = co2 ? '#9ff0c8' : '#dfe9eb';
+        ctx.fillText(co2 ? 'CO₂' : G.netz.medium(state, kreis), cx, cy + cell * 0.18);
         zeichneSteig(a, kreis, v, cx, cy);
       }
       for (const ks of state.kuehlstellen) {
@@ -179,7 +198,7 @@
     function zeichneSteig(a, kreis, obj, cx, cy, unten) {
       const st = a.kreise[kreis]?.steig.find(s => s.ref === obj);
       if (!st) return;
-      const gr = G.physikAktiv.groessen, mm = g => Math.round(gr[g].da);
+      const gr = G.physikAktiv.groessen(G.netz.tabelle(G.renderState, kreis)), mm = g => G.kurzMass(gr[g]);
       const masse = st.gi2 == null ? `${mm(st.gi)}` : `${mm(st.gi)}+${mm(st.gi2)}`;
       const label = cell >= 26 ? `⬆ Steigl. ${masse}` : `⬆${masse}`;
       const oben = !unten && obj.kreis === 'NK' && obj.y > 0;
@@ -264,6 +283,8 @@
       layout(r.state);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       zeichneZellen(r.state);
+      G.renderState = r.state;
+      if (r.state.altTrasse && r.phase === 'bau') zeichneAltTrasse(r.state);
       zeichneRohre(r.state, r.analyse, r);
       if (r.sim) zeichnePartikel(r.state, r.analyse, r.zeit, r.nachtAnteil > 0.5);
       zeichneEndpunkte(r.state, r.analyse, r, r.zeit);

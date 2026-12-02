@@ -159,7 +159,7 @@ Bewertet werden Regelgüte (Abweichung über die Zeit), Energie, Warenqualität,
 
 | Phase | Inhalt | Spielbares Ergebnis |
 | --- | --- | --- |
-| F0 | **Endlos-Modus an die F-Gase-Verordnung anpassen:** NK auf R513A umstellen (heute R448A), 40-kW-Anzeige je Verbund, Füllmenge und CO₂-Äquivalent, CO₂-Retrofit als Pflicht-Bauabschnitt (Abschnitt 8.3) | Systemwechsel mitten im Endlos-Spiel |
+| F0 ✅ | **(umgesetzt in 0.4.0)** **Endlos-Modus an die F-Gase-Verordnung anpassen:** NK auf R513A umstellen (heute R448A), 40-kW-Anzeige je Verbund, Füllmenge und CO₂-Äquivalent, CO₂-Retrofit als Pflicht-Bauabschnitt (Abschnitt 8.3) | Systemwechsel mitten im Endlos-Spiel |
 | M1 | Stoffdaten R744 und Kreisprozess-Tabellen, log p,h-Diagramm als Komponente | Diagramm zeigt den Kreisprozess des eigenen Marktes |
 | M2 | R513A-/R448A-Verbund: Verdichterstufung gegen Lastprofil, Jahressimulation, Note | erstes „Maschinenraum“-Level |
 | M3 | Schaltschema-Editor mit Prüfung (Puzzle) und Assistent | freies Bauen mit Fehlerhinweisen |
@@ -174,8 +174,8 @@ Bewertet werden Regelgüte (Abweichung über die Zeit), Energie, Warenqualität,
 3. **Kopplung:** soll Akt II zwingend auf dem eigenen Endlos-Markt aufbauen oder auch eigenständig spielbar sein?
 4. **Zielgruppe:** reiner Spielspaß, oder auch bewusst Lernmittel für Azubis und Berufsschulen (dann Lehrer-Modus mit festen Aufgaben)?
 5. **Daten:** fiktive Komponenten (empfohlen) oder echte Herstellerdaten mit Genehmigung?
-6. **40-kW-Grenze:** Zählt im Spiel die Leistung je Verbund (so steht es in der Verordnung) oder die Summe des Marktes? Vorschlag: je Verbund, aber das künstliche Aufteilen in mehrere kleine Verbunde wird nicht belohnt (siehe 8.4).
-7. **Kaskade:** als vollwertige Alternative zum Booster oder nur als Lernkapitel?
+6. ~~40-kW-Grenze~~ → entschieden: **je Verbund**.
+7. ~~Kaskade~~ → entschieden: **nur als Lernthema** (Wissenskarte).
 
 ## 8. F-Gase-Verordnung (EU) 2024/573 als Spielmechanik
 

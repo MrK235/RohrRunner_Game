@@ -19,8 +19,31 @@
     geraeusch: 80,
     totleitung: 60,
     stoerungsfrei: 50,
-    maxReklamationen: 3
+    maxReklamationen: 3,
+    leckrateQuartal: 0.025,   // typische Leckage in Supermärkten ca. 10 %/Jahr
+    preisSteigerungJahr: 0.08, // HFKW-Phase-down: Kältemittel wird jedes Jahr teurer
+    recyclingFaktor: 2.2,     // ab 2032: R448A für Wartung nur noch als Recyclingware
+    dichtheitsPruefung: 150,  // € je Kontrolle
+    retrofitSchrott: 0.3      // Altkupfer beim Systemwechsel
   };
+
+  /** Spielkalender: Bauabschnitt 1 = 1. Quartal 2027 */
+  function kalender(welle) { const i = Math.max(0, welle - 1); return { jahr: 2027 + Math.floor(i / 4), q: (i % 4) + 1 }; }
+
+  /** Kältemittelpreis je kg im jeweiligen Jahr */
+  function kaeltemittelPreis(med, jahr) {
+    const m = G.KAELTEMITTEL[med];
+    if (!m.fgas) return m.preisKg;
+    let p = m.preisKg * Math.pow(1 + OEKONOMIE.preisSteigerungJahr, Math.max(0, jahr - 2027));
+    if (m.gwp >= 750 && jahr >= 2032) p *= OEKONOMIE.recyclingFaktor;
+    return p;
+  }
+
+  /** Dichtheitskontrollen je Jahr nach CO₂-Äquivalent (Spielannahme, angelehnt an die F-Gase-Verordnung) */
+  function pruefungenProJahr(tCO2e, fgas) {
+    if (!fgas) return 0;
+    return tCO2e >= 500 ? 4 : tCO2e >= 50 ? 2 : tCO2e >= 5 ? 1 : 0;
+  }
 
   const NOTEN = [
     { bis: 0.995, note: '1+', text: 'Besser als das Planungsbüro!' },
@@ -144,10 +167,15 @@
       const meld = G.welt.naechsterBauabschnitt(state, rng);
       for (const v of Object.entries(state.verbunde)) if (v[1]) v[1].kreis = v[0];
       geaendert();
+      state.altTrasse = null;
+      const umstieg = pruefeFGase(meld);
+      kalenderMeldungen(meld);
       for (const m of meld) if (m.wissen) wissen(m.wissen);
-      if (state.welle === 2) wissen('r448a');
+      if (state.welle === 2) wissen(state.co2 ? 'co2' : 'r513a');
       if (state.welle === 3) wissen('kupfer');
       if (state.welle === 4) wissen('isolierung');
+      if (state.verbunde.TK && !state.co2) wissen('r448a');
+      if (umstieg) state.refKosten = 0; // komplett neues Netz: der Bauherr zahlt die ganze Neuanlage
       const ref = G.referenz.referenz(state, physik);
       const auftrag = Math.max(250, Math.round(((ref.kosten - state.refKosten) * OEKONOMIE.auftragsFaktor + OEKONOMIE.auftragsPauschale) / 10) * 10);
       state.refKosten = ref.kosten;
@@ -155,7 +183,73 @@
       state.geld += auftrag;
       state.phase = 'bau';
       merkeStart();
-      return { meld, auftrag, welle: state.welle };
+      return { meld, auftrag, welle: state.welle, umstieg, kalender: kalender(state.welle) };
+    }
+
+    /**
+     * F-Gase-Verordnung: Verbundanlagen ab 40 kW nur mit GWP < 150.
+     * Überschreitet ein HFKW/HFO-Verbund die Grenze (oder hat der Spieler den Umstieg beantragt),
+     * ersetzt ein CO₂-Booster beide Verbunde. Das alte Netz ist für CO₂-Drücke nicht zugelassen.
+     */
+    function pruefeFGase(meld) {
+      if (state.co2) return null;
+      const grenze = physik.GRENZEN.fgasGrenzeKW, fmt = G.welt.fmt;
+      const leistung = k => N.verbundLeistung(state, k);
+      const ueber = ['NK', 'TK'].filter(k => state.verbunde[k] && leistung(k) >= grenze);
+      if (!ueber.length && !state.umstiegGeplant) {
+        for (const k of ['NK', 'TK']) {
+          if (!state.verbunde[k] || leistung(k) < grenze * 0.8) continue;
+          meld.push({ titel: `⚠️ ${k}-Verbund bei ${fmt(leistung(k))} von ${grenze} kW`, wissen: 'fgase',
+            text: `Ab ${grenze} kW je Verbund erlaubt die F-Gase-Verordnung nur Kältemittel mit GWP < 150. Beim nächsten Ausbau ist der Umstieg auf CO₂ fällig – oder du steigst freiwillig früher um (am Verbund unter 🔍 Messen).` });
+        }
+        return null;
+      }
+      const freiwillig = !ueber.length;
+      const altWert = materialwert(), schrott = Math.round(altWert * OEKONOMIE.retrofitSchrott);
+      state.altTrasse = { NK: Object.keys(state.rohre.NK || {}), TK: Object.keys(state.rohre.TK || {}) };
+      for (const k of ['NK', 'TK']) if (state.verbunde[k]) Object.assign(state.verbunde[k], { medium: 'R744', steigGi: null, steigGi2: null });
+      for (const ks of state.kuehlstellen) { ks.steigGi = null; ks.steigGi2 = null; }
+      state.rohre = { NK: {}, TK: {} };
+      state.co2 = true; state.co2Seit = state.welle; state.co2Freiwillig = freiwillig; state.umstiegGeplant = false;
+      state.geld += schrott;
+      geaendert();
+      meld.unshift(
+        { titel: freiwillig ? '♻️ Umstieg auf CO₂ – freiwillig und zukunftssicher' : `🚫 F-Gase-Verordnung: ${ueber.map(k => `${k}-Verbund ${fmt(leistung(k))} kW`).join(', ')} – Grenze ${grenze} kW`, wissen: freiwillig ? 'co2' : 'fgase',
+          text: freiwillig ? 'Du baust auf einen CO₂-Booster (R744, GWP 1) um, bevor die Verordnung dich zwingt.' : `Eine neue Verbundanlage ab ${grenze} kW darf kein F-Gas mit GWP ≥ 150 enthalten. R513A (631) und R448A (1387) sind raus. Ein transkritischer CO₂-Booster (R744, GWP 1) übernimmt Pluskühlung (MT) und Tiefkühlung (LT).` },
+        { titel: `🔧 Komplett neues Rohrnetz in K65-Hochdruckkupfer`, wissen: 'booster',
+          text: `Das alte Netz ist für die CO₂-Drücke (Saugseite rund 27 bar, Stillstand über 60 bar) nicht zugelassen und wird ausgebaut: Altkupfer +${eur(schrott)}. CO₂-Sauggas ist sehr dicht, deshalb reichen viel kleinere Rohre. Die alte Trasse ist gestrichelt als Vorlage eingezeichnet.` },
+        { titel: '📚 Zum Weiterlesen: die Kaskade', wissen: 'kaskade', text: 'Rechtlich wäre auch eine Kaskade mit R513A oben und CO₂ unten möglich. In diesem Spiel ist sie ein Lernthema auf der Wissenskarte.' }
+      );
+      return { freiwillig, schrott, ueber };
+    }
+
+    function kalenderMeldungen(meld) {
+      const { jahr, q } = kalender(state.welle);
+      if (q !== 1 || state.welle === 1) return;
+      const fgas = !state.co2;
+      if (jahr === 2032 && fgas && state.verbunde.TK) {
+        meld.push({ titel: '📅 1. Januar 2032: Wartungsverbot für GWP ≥ 750', wissen: 'wartung2032',
+          text: 'Frisches R448A (GWP 1387) darf nicht mehr zur Wartung verwendet werden. Nachgefüllt wird ab jetzt nur Recyclingware, und die ist teuer. R513A (GWP 631) ist nicht betroffen.' });
+      } else if (fgas) {
+        meld.push({ titel: `📈 Neues Jahr ${jahr}: Kältemittel wird teurer`, wissen: 'phasedown',
+          text: `Die HFKW-Mengen in der EU sinken Schritt für Schritt. R513A kostet jetzt ${eur(kaeltemittelPreis('R513A', jahr))}/kg, R448A ${eur(kaeltemittelPreis('R448A', jahr))}/kg.` });
+      }
+    }
+
+    function planeUmstieg(an) { if (state.co2) return false; state.umstiegGeplant = !!an; return true; }
+
+    /** Übernimmt die alte Trasse nach dem Systemwechsel in der kleinsten K65-Größe. */
+    function trasseUebernehmen() {
+      const alt = state.altTrasse;
+      if (!alt) return { ok: false, grund: 'Keine alte Trasse vorhanden.' };
+      return transaktion(() => {
+        let n = 0;
+        for (const kreis of ['NK', 'TK']) {
+          if (!state.verbunde[kreis]) continue;
+          for (const k of alt[kreis] || []) if (state.rohre[kreis][k] == null) { state.rohre[kreis][k] = 0; n++; }
+        }
+        return n ? null : 'Die alte Trasse ist schon übernommen.';
+      });
     }
 
     function energieKosten(kreis, a) {
@@ -188,6 +282,15 @@
         const tot = e.probleme.filter(p => p.art === 'totleitung' || p.art === 'lose');
         if (tot.length) { posten.push({ text: `Totleitungen ${e.kreis}: Öl sammelt sich`, betrag: -O.totleitung * Math.min(3, tot.length) }); wissen('totleitung'); }
       }
+      const { jahr } = kalender(state.welle);
+      for (const e of kreise) {
+        if (!e.verbundenKW) continue;
+        const f = N.fuellmenge(state, e.kreis, physik), preis = kaeltemittelPreis(N.medium(state, e.kreis), jahr);
+        const kg = f.kg * O.leckrateQuartal;
+        posten.push({ text: `Kältemittel nachgefüllt ${e.kreis}: ${G.welt.fmt(kg)} kg ${f.medium.name} à ${eur(preis)}`, betrag: -Math.round(kg * preis) });
+        const pj = pruefungenProJahr(f.tCO2e, f.medium.fgas);
+        if (pj) { posten.push({ text: `Dichtheitskontrolle ${e.kreis} (${G.welt.fmt(f.tCO2e)} t CO₂e: ${pj === 1 ? 'jährlich' : pj === 2 ? 'halbjährlich' : 'vierteljährlich'})`, betrag: -Math.round(pj * O.dichtheitsPruefung / 4) }); wissen('dichtheit'); }
+      }
       wissen('druckverlust'); wissen('energie');
       const anzahlKs = state.kuehlstellen.length;
       posten.push({ text: `Fixkosten (Löhne, Fahrzeug, Werkstatt)`, betrag: -(O.fixkosten + O.fixkostenJeKuehlstelle * anzahlKs) });
@@ -218,7 +321,9 @@
         schlechtesterK: Math.max(0, ...Object.values(a.kreise).map(e => e.schlechtesterK)),
         knappeSteig: Object.values(a.kreise).flatMap(e => e.steig).filter(st => st.oelOk && st.vNacht < GR.vMinSteigMS * 1.12).length,
         lastFaktor: state.lastFaktor || 1,
-        hatTK: !!state.verbunde.TK && Object.values(a.kreise.TK?.kuehlstellen || {}).some(k => k.verbunden)
+        hatTK: !!state.verbunde.TK && Object.values(a.kreise.TK?.kuehlstellen || {}).some(k => k.verbunden),
+        hatCO2: !!state.co2,
+        tCO2e: ['NK', 'TK'].filter(k => state.verbunde[k]).reduce((sum, k) => sum + N.fuellmenge(state, k, physik).tCO2e, 0)
       };
     }
 
@@ -228,6 +333,7 @@
       const seed = G.profil.tagesSeed(datum);
       state = G.welt.neuesSpiel(seed);
       state.modus = 'daily'; state.datum = datum;
+      if (seed % 3 === 0) state.co2 = true;
       const n = 5 + seed % 3;
       for (let w = 1; w <= n; w++) G.welt.naechsterBauabschnitt(state, G.referenz.mulberry((seed ^ (w + 1) * 2654435761) >>> 0));
       for (const [k, v] of Object.entries(state.verbunde)) if (v) v.kreis = k;
@@ -240,7 +346,7 @@
       state.geld = Math.round(ref.kosten * 1.5 / 10) * 10;
       state.phase = 'bau';
       merkeStart();
-      return { anzahl: state.kuehlstellen.length, budget: state.geld, referenz: ref.kosten, tk: !!state.verbunde.TK };
+      return { anzahl: state.kuehlstellen.length, budget: state.geld, referenz: ref.kosten, tk: !!state.verbunde.TK, co2: !!state.co2 };
     }
 
     /** Wertet die Tagesaufgabe aus: Note aus Materialkosten und Störungen. */
@@ -262,7 +368,8 @@
     return {
       get state() { return state; },
       physik, analyse, geaendert, materialwert, verlege, entferneStrecke, dimensioniereStrecke, setzeSteig, rueckgaengig,
-      starteBauabschnitt, quartal, streckeVon, starteDaily, tagesErgebnis, neuStarten,
+      starteBauabschnitt, quartal, streckeVon, starteDaily, tagesErgebnis, neuStarten, planeUmstieg, trasseUebernehmen,
+      kalender: () => kalender(state.welle),
       kannNeuStarten: () => !!state.startSnap && state.phase === 'bau',
       kannRueckgaengig: () => undo.length > 0,
       neueWissen: () => neueWissen.splice(0),
@@ -279,5 +386,5 @@
   function eur(v) { return `${Math.round(v).toLocaleString('de-DE')} €`; }
   function fmtK(v) { return `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} K`; }
 
-  G.spiel = { erstelle, OEKONOMIE, NOTEN, eur, fmtK };
+  G.spiel = { erstelle, OEKONOMIE, NOTEN, eur, fmtK, kalender, kaeltemittelPreis, pruefungenProJahr };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
