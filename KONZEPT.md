@@ -1,134 +1,301 @@
-# RohrRunner – Spielkonzept (Entwurf)
+# RohrRunner – Gesamtkonzept
 
-Android-Knobelspiel, abgeleitet von RohrRunner: Man verlegt orthogonale Kältemittel-Rohrnetze vom Verbund (Start) zu den Kühlstellen. Ziel ist nicht nur, dass es irgendwie läuft. Das Netz soll **perfekt** sein: kürzer, billiger, mit weniger Bögen und weniger Druckverlust als die anderen Lösungen.
+> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.4.0**.
+>
+> RohrRunner ist ein Knobelspiel für Android (APK und PWA), abgeleitet vom Fachprogramm RohrRunner. Es ist ein Spielmodell zum Lernen und Knobeln, keine Auslegung und keine Anleitung für echte Arbeiten an Kälteanlagen.
 
 ---
 
-## 1. Der Kern: Was RohrRunner zum Spiel macht
+## 1. Leitbild
 
-Das Fachprogramm bringt ein echtes Spannungsfeld mit, das kein anderes Rohr-Spiel hat:
+- **Perfektionismus statt Hektik:** Man plant in Ruhe, sieht das Ergebnis im Betrieb und will es beim nächsten Mal besser machen. Die Note wird am Planungsbüro gemessen.
+- **Echte Kältetechnik als Spielregel:** Druckverlust in Kelvin, Ölrückführung, F-Gase-Verordnung und CO₂ sind keine Dekoration. Sie erzeugen die Zielkonflikte, aus denen die Knobelei entsteht. Die Physik stammt aus der RohrRunner-Engine (CoolProp).
+- **Ein Markt, eine Karriere:** Derselbe Supermarkt wächst vom ersten Kühlregal bis zum CO₂-Booster mit Wärmerückgewinnung. Fehler von früher wirken später nach.
+- **Lernen nebenbei:** Wissenskarten, Messwerte und Erklärungen machen das Spiel auch für Azubis und Berufsschulen brauchbar, ohne dass es nach Unterricht schmeckt.
+
+---
+
+## 2. Die Kälte-Karriere in drei Akten
+
+| Akt | Modus | Was der Spieler tut | Status |
+| --- | --- | --- | --- |
+| I | **Rohrnetz** | Saugleitungen verlegen und dimensionieren, F-Gas-Verbund bis zum CO₂-Umstieg | ✅ spielbar (Endlos-Modus, Tagesaufgabe) |
+| II | **Maschinenraum** | Verbund bzw. Booster auslegen: Verdichter, Gaskühler, Ventile, Wärmeübertrager, später Schaltschema | 💡 geplant |
+| III | **Inbetriebnahme & Service** | Befüllen, einregeln, Störungen finden, live mit Manometer und log p,h-Diagramm | 💡 geplant |
+
+Die Akte greifen ineinander:
+- Der Endlos-Markt liefert das **Lastprofil** für den Maschinenraum (NK/TK, Tag/Nacht, Abtauung).
+- Der **Saugleitungsverlust** aus dem Rohrnetz senkt den Saugdruck am Verbund, und das kostet Energie.
+- Wie gut der Verbund ausgelegt ist, entscheidet, wie dankbar oder zickig die Anlage bei der Inbetriebnahme ist.
+
+---
+
+## 3. Akt I – Rohrnetz (umgesetzt)
+
+### 3.1 Das Spannungsfeld
 
 | Großes Rohr | Kleines Rohr |
 | --- | --- |
 | wenig Druckverlust ✅ | viel Druckverlust ❌ |
 | teuer ❌ | billig ✅ |
-| in der Steigleitung zu langsam → **Öl kommt nicht zurück** ❌ | Öl wird mitgerissen ✅ |
+| in der Steigleitung zu langsam, **das Öl kommt nicht zurück** ❌ | Öl wird mitgerissen ✅ |
 
-**Die Knobelei:** Jede Kühlstelle braucht genug Kälte (Druckverlust-Budget), jede Steigleitung braucht genug Gasgeschwindigkeit und das Material kostet Geld. Dazu kommt das geometrische Problem, das kürzeste rechtwinklige Netz mit klug gesetzten T-Stücken zu finden. Mathematisch ist das ein *rechtwinkliger Steinerbaum*: einfach zu verstehen und extrem schwer zu perfektionieren. Für kleine Level lässt sich das Optimum trotzdem exakt berechnen, damit gibt es einen beweisbaren Status **„Perfekt“**.
+Dazu kommt die Geometrie: das kürzeste rechtwinklige Netz mit klug gesetzten T-Stücken (ein rechtwinkliger Steinerbaum, NP-schwer zu perfektionieren).
 
-### Spielablauf eines Levels
+### 3.2 Spielablauf
 
-1. **Plan ansehen:** Raster-Grundriss mit Verbund ⚙️, Kühlstellen ❄️ (mit kW), Wänden, Trägern, Brandschutzwänden und Etagen.
-2. **Verlegen:** Mit dem Finger rechtwinklige Leitungen ziehen. Wo man abzweigt, entsteht ein T-Stück, ein Tipp auf eine Leitung schaltet die Dimension um (z. B. 12 → 15 → 18 → 22 → 28 mm).
-3. **„Kälte marsch!“:** Die Simulation läuft sichtbar ab. Kältemittel fließt animiert durch die Rohre, Kühlstellen vereisen nacheinander mit Frost-Effekt und Sound. Probleme werden direkt gezeigt: Ölpfützen in der Steigleitung, rot glühende Rohre bei zu hoher Geschwindigkeit, eine Kühlstelle, die warm bleibt.
-4. **Bewertung** auf drei Achsen, jeweils mit **Histogramm aller Spieler**:
-   - 💶 Materialkosten (Meter × Preis je Dimension + Bögen + T-Stücke + Durchbrüche)
-   - ↪️ Anzahl Bögen/Formteile
-   - 🌡️ schlechtester Druckverlust (K)
+1. **Bauphase:** Leitungen im 2-m-Raster ziehen, Rohrgrößen wählen, Steigleitungen festlegen. Rückgängig und Neustart sind möglich, ebenso Messwerte zu jeder Kühlstelle, Strecke und Steigleitung.
+2. **Quartal in Betrieb nehmen:** Tag/Nacht-Simulation mit Gasströmung, Frost, Öltropfen und warmen Kühlstellen.
+3. **Quartalsbericht:**
+   - Abrechnung: Wartungsvertrag, Effizienzprämie, Fixkosten, Kältemittel, Dichtheitskontrolle, Strafen
+   - **Planungsnote 1+ bis 6** gegen das Planungsbüro
+   - Rangpunkte, Erfolge, Wissenskarten
 
-   Das Histogramm ist der Perfektionismus-Motor: „Du bist bei den Kosten in den besten 12 %, bei den Bögen aber nur im Mittelfeld.“ Man will sofort noch einmal ran.
+### 3.3 Regeln
 
-### Sterne und Meisterbrief
-
-- ⭐ Netz funktioniert (alle Grenzwerte eingehalten)
-- ⭐⭐ unter dem Kostenziel
-- ⭐⭐⭐ unter Kosten- **und** Bögenziel
-- 🏅 **Meisterbrief:** Kosten = berechnetes Optimum. Nur wenige schaffen das, und es wird extra angezeigt.
-
----
-
-## 2. Spielmodi (Vorschläge)
-
-### A) Kampagne „Vom Azubi zum Obermeister“ (handgemachte Level)
-
-Jedes Kapitel führt **eine** neue Mechanik ein, die direkt aus RohrRunner stammt:
-
-| Kapitel | Neue Mechanik | Knobel-Effekt |
+| Regel | Wert im Spiel | Kältetechnik dahinter |
 | --- | --- | --- |
-| 1 Kühlraum | nur Länge und T-Stücke | Steinerpunkte finden |
-| 2 Supermarkt | Rohrdimensionen und Druckverlust-Budget | Dicke Stämme, dünne Äste |
-| 3 Hinterhof | Hindernisse, Brandschutz-Durchbrüche kosten extra | Umwege gegen Durchbruch abwägen |
-| 4 Hochregallager | Etagen und Steigleitungen (Öl-Rückführung!) | Steigleitung bewusst **klein** wählen |
-| 5 Schlachthof | Gleichzeitigkeit: Kühlstellen schalten zufällig an/aus | Netz muss in **allen** Lastzuständen halten |
-| 6 CO₂-Anlage | R744: hoher Druck, winzige Rohre, andere Preise | Regeln verschieben sich |
-| 7 Rechenzentrum | Glykolkreis mit Vor- und Rücklauf, Pumpenbudget | Zwei Netze gleichzeitig denken |
-| Bonus | Doppelsteigleitung als freischaltbares Spezialteil | Profi-Trick für Teillast |
+| Saugverlust je Kühlstelle | ≤ 2 K | Sättigungstemperaturabfall in der Saugleitung |
+| Steigleitung bei Nachtlast | ≥ 7 m/s (HFKW/HFO), CO₂ ≈ 3 m/s MT / 4,5 m/s LT | Ölrückführung; Nachtabdeckung senkt die Last. CO₂-Wert ist eine Spielannahme (Dichtekriterium). |
+| Strömungsgeräusch | ≤ 20 m/s | Beschwerden im Verkaufsraum |
+| Steigleitung | eigenes 3–4-m-Bauteil, einfach oder als **Doppelsteigleitung** | waagerecht dick, senkrecht dünn |
+| Kosten | Differenz der Materialwerte (neu − alt) | Tausch kostet nur den Unterschied |
+| Brandschutz, Wände, Stützen | Durchbrüche kosten, Stützen sperren | Abschottungen, Kernbohrungen |
+| Baum, T-Stücke, keine Kreuze, keine Totleitungen | Spielregeln | Ölführung, Totleitungen sammeln Öl |
 
-### B) Endlos-Modus „Die Baustelle wächst“ ⭐ *Suchtfaktor*
+### 3.4 F-Gase-Verordnung im Endlos-Modus (umgesetzt in 0.4.0)
 
-- Der Markt wird laufend erweitert: Neue Kühlstellen tauchen auf, der Grundriss wächst, Lasten steigen.
-- Man erweitert das **bestehende** Netz. Alte Rohre werden irgendwann zu klein, Umbauen kostet Geld und Zeit.
-- Zwischen den Wellen steht ein begrenztes Budget zur Verfügung, die Zeit läuft nicht hektisch. Man plant in Ruhe und sieht dann, ob das Netz die nächste Erweiterung übersteht.
-- **Game Over**, wenn eine Kühlstelle zu lange warm bleibt (Ware verdirbt 🥩).
-- Score = überlebte Erweiterungen × Effizienz. Die Spannung kommt aus der Frage, ob man den Stamm jetzt schon groß verlegt (teuer) oder später für mehr Geld umbaut.
+| Element | Umsetzung |
+| --- | --- |
+| Kältemittel | NK-Verbund **R513A** (GWP 631), TK-Verbund **R448A** (GWP 1387), Kupfer metrisch |
+| 40-kW-Grenze **je Verbund** | Anzeige je Verbund, ab 80 % Vorwarnung im Briefing |
+| Pflicht-Umstieg | Erreicht ein Verbund 40 kW, ersetzt ein **CO₂-Booster** beide Verbunde (NK → MT, TK → LT). Das alte Netz kommt raus (Altkupfer zum Schrottwert), der Bauherr zahlt die Neuanlage. Neues Netz in **K65-Hochdruckkupfer** (Zoll), die alte Trasse dient als Vorlage. In Simulationen kam der Umstieg je nach Spiel in Bauabschnitt 9–13, also 2029. |
+| Freiwilliger Umstieg | im Verbund-Fenster, Erfolg „Zukunftssicher“ |
+| Spielkalender | Bauabschnitt 1 = Q1/2027, HFKW-Preise steigen jährlich, ab 2032 Wartungsverbot GWP ≥ 750 (R448A nur als Recyclingware) |
+| Füllmenge | geschätzt aus kW und Trassenlänge → t CO₂e → Leckage-Nachfüllung und Dichtheitskontrollen je Quartal |
+| Tagesaufgabe | jeder dritte Tag ein CO₂-Markt |
+| Kaskade | **nur Lernthema** (Wissenskarte), nicht baubar |
 
-### C) Tagesaufgabe „Daily Druckverlust“
+### 3.5 Bekannte Schwächen von Akt I
 
-- Jeden Tag ein Level aus festem Seed, gleich für alle Spieler.
-- Rangliste, Serien-Zähler 🔥 und ein teilbares Ergebnis als Emoji-Raster (`❄️❄️❄️ 💶 Top 8 % ↪️ 6 Bögen`).
-- Bindet Spieler täglich an die App, ohne nervige Pflicht.
-
-### D) Optional später: „Monteur-Run“ (Roguelite)
-
-- Mehrere Baustellen am Stück. Nach jeder wählt man aus drei Perks (z. B. „Bögen kosten 50 % weniger“, „+1 Durchbruch gratis“, „Edelstahl-Lieferung“).
-- Zufallsereignisse wie „Bauherr verschiebt Kühlstelle!“ oder „Neue Brandschutzwand!“.
-- Erst angehen, wenn A–C gut laufen.
-
----
-
-## 3. Gamification und Spielgefühl
-
-- **Ränge:** Azubi → Geselle → Kälteanlagenbauer → Meister → Obermeister, freigeschaltet über gesammelte Sterne und Meisterbriefe.
-- **Erfolge:** „Null Umwege“, „Ölretter“ (Steigleitung exakt an der Grenze), „Unter 0,5 K“, „Ein T-Stück zu wenig ist eins zu viel“, „100 Tage Daily-Serie“.
-- **Kosmetik ohne Pay-to-win:** Rohr-Skins (Kupfer, Edelstahl, gebürstet, Gold), Isolierfarben, Frost-Effekte, Pressbacken-Sound.
-- **Juice:** Haptisches „Klack“ beim Verpressen, Vibration bei T-Stücken, Frost wächst an den Kühlstellen, das Netz „atmet“ beim Durchströmen.
-- **Ghost/Replay:** Die Bestlösung von Freunden oder vom Spieler darüber im Histogramm lässt sich als halbtransparente Überlagerung anzeigen. Als Anreiz für Perfektionisten erst nach eigenem ⭐⭐⭐.
-- **Lernnebenwirkung:** Auf Wunsch ein „Warum?“-Tipp mit dem echten Fachhintergrund (Ölrückführung, Druckverlust in K). Damit eignet sich das Spiel auch für Azubis und Berufsschulen und für Marketing rund um das Fachprogramm.
+- Das Wartungsverbot 2032 wird im Endlos-Modus selten erlebt, weil der Umstieg meist schon 2029 kommt.
+- Die Füllmenge, die Leckrate von 2,5 %/Quartal, die Prüfintervalle, die Kältemittelpreise und die CO₂-Mindestgeschwindigkeit in Steigleitungen sind Spielannahmen. Vor einem Einsatz als Lernmittel müssen sie fachlich und gegen den Verordnungstext geprüft werden (Abschnitt 10).
+- Die Flüssigkeitsleitung ist nicht modelliert.
+- Die Fläche wächst nur bis zur letzten Ausbaustufe (Bauabschnitt 12). Ist sie voll, kommen nur noch Lasterhöhungen und Umbauten. Ab wann das Spiel dadurch unlösbar oder eintönig wird, ist noch nicht gemessen.
 
 ---
 
-## 4. Technik-Vorschlag
+## 4. Spielmodi
 
-| Option | Pro | Contra |
+| Modus | Inhalt | Status |
 | --- | --- | --- |
-| **JS/Canvas + Tauri 2 (Android)** ✅ *Empfehlung* | Gleicher Stack wie RohrRunner (Tauri, kein Build-Zwang), Rechenlogik aus `engine.js` als vereinfachte Spiel-Physik übernehmbar, auch als PWA spielbar | Tauri-Mobile ist jünger, Play-Store-Feinschliff nötig |
-| JS/Canvas + Capacitor | Sehr ausgereift für Play Store | Neuer Stack neben Tauri |
-| Godot 4 | Beste Effekte und Animation | Logik muss portiert werden, neuer Stack |
+| **Endlos „Die Baustelle wächst“** | Markt wächst Quartal für Quartal: neue Kühlstellen, Ausbaustufen, Lasterhöhung, Umzug, Hitzewelle, Tiefkühlung, CO₂-Umstieg. Ende bei 3 Reklamationen oder Insolvenz. | ✅ |
+| **Tagesaufgabe** | täglich ein Markt für alle (Seed aus dem Datum), unbegrenzte Versuche, bestes Ergebnis zählt, Serie, Emoji-Ergebnis zum Teilen | ✅ |
+| **Kampagne „Vom Azubi zum Obermeister“** | handgemachte Lernlevel, je Kapitel **eine** neue Mechanik, führt auch in Akt II und III ein (Abschnitt 8, Phase 6) | 💡 |
+| **Service-Einsätze** | Störungssuche als Tagesaufgabe (Akt III) | 💡 |
+| **Monteur-Run** (Roguelite) | mehrere Baustellen am Stück mit Perks und Zufallsereignissen | 💭 optional, nach 1.0 |
 
-**Spiel-Physik:** Nicht CoolProp im Spiel, sondern eine **vorberechnete, vereinfachte Tabelle** je Kältemittel (Druckverlust pro Meter, abhängig von Dimension und Leistung, plus Mindestleistung für die Steigleitung). Die Tabellen werden einmalig mit der echten RohrRunner-Engine erzeugt. Das hält das Spiel schnell und deterministisch, die Physik bleibt trotzdem fachlich echt.
-
-**Perfekt-Lösungen:** Level-Generator und Optimierer als Node-Skript, das für jedes Level offline das Optimum (Steinerbaum auf dem Raster plus Dimensionswahl) berechnet und als Ziel speichert. Für den Endlos-Modus gibt es kein Optimum, dort zählt der Score.
-
-**Online-Funktionen** (Histogramme, Daily-Rangliste) erst ab Phase 3. Ein kleines Backend ist dafür nötig, z. B. ein Serverless-Dienst oder die Google Play Games Services.
+Kapitel der Kampagne (aktualisiert):
+1. Kühlraum: Länge und T-Stücke
+2. Supermarkt: Dimensionen und Druckverlust
+3. Hinterhof: Hindernisse und Brandschutz
+4. Hochregallager: Steigleitung und Öl, Doppelsteigleitung
+5. Schlachthof: Teillast und Gleichzeitigkeit
+6. F-Gase: R513A/R448A und die 40-kW-Grenze
+7. CO₂-Booster
+8. Maschinenraum: Verdichterstufung
+9. Inbetriebnahme: Tripelpunkt
+10. Rechenzentrum: Glykolkreis, optional
 
 ---
 
-## 5. Fahrplan
+## 5. Akt II – Maschinenraum (geplant)
 
-| Phase | Inhalt | Ergebnis |
+### 5.1 Systemstufen
+
+| Stufe | System | Wann | Neue Kältetechnik |
+| --- | --- | --- | --- |
+| 1 | **R513A-Verbund NK** | NK < 40 kW | Verdichterstufung, Saugdruckregelung, Verflüssiger, Sammler, Ölmanagement |
+| 2 | **R448A-Verbund TK** | TK < 40 kW | zweites Saugdruckniveau, Unterkühlung, Druckgastemperatur |
+| 3 | **CO₂-Booster transkritisch** | ab 40 kW (Pflicht) oder freiwillig | LT fördert in MT-Saugseite, Gaskühler, Hochdruckregelventil (HPV), Mitteldrucksammler, Flashgas-Bypassventil (FGBV) |
+| 4 | **Booster + Parallelverdichter** | Ausbau | Flashgas auf Mitteldruck absaugen statt drosseln |
+| 5 | **Booster + Ejektor + Wärmerückgewinnung** | Endausbau | Entspannungsenergie nutzen, WRG über Plattenwärmeübertrager |
+
+Die Kaskade bleibt Lernthema (Wissenskarte), keine baubare Stufe.
+
+### 5.2 Spielablauf eines Maschinenraum-Auftrags
+
+1. **Auftrag:**
+   - Lastprofil aus dem eigenen Markt
+   - Standort/Klimazone: Der Sommer entscheidet über den transkritischen Betrieb.
+   - Budget
+   - Wünsche des Betreibers: N+1-Redundanz, Wärmerückgewinnung, Geräuschgrenze, Platz
+2. **Auslegen:**
+   - Verdichteranzahl und -größe, Stufung gegen die Lastkurve (Treppenkurve sichtbar), Frequenzumrichter für die Grundlast
+   - Verflüssiger bzw. Gaskühler, Sammler, Ventile
+3. **Optional, später: Schaltschema-Puzzle** auf einem R&I-Raster mit typisierten Anschlüssen. Die Prüfung lehrt, z. B.: „Hinter Verdichter 2 fehlt ein Rückschlagventil.“ Für Einsteiger gibt es einen Assistenten mit Vorlagen.
+4. **Jahressimulation im Zeitraffer** (≈ 20 s für ein Jahr) mit wanderndem **log p,h-Diagramm**. Im Sommer klettert der CO₂-Prozess über den kritischen Punkt (31 °C / 73,8 bar).
+5. **Bewertung:**
+   - Investition, Jahresstrom bzw. Jahresarbeitszahl
+   - WRG-Erlös
+   - Ausfall und Warenverlust
+   - Schaltspiele
+   - Ölbilanz
+   - Klimawirkung (t CO₂e)
+   - Sicherheit (Abblasen = harter Fehlschlag)
+   - Planungsnote gegen eine Referenzauslegung
+
+### 5.3 Komponenten (fiktive Hersteller, plausible Daten)
+
+| Gruppe | Zielkonflikt |
+| --- | --- |
+| Verdichter (Hubkolben, Leistungsklassen, mit/ohne Frequenzumrichter) | Wenige große Verdichter sind billig, aber grob gestuft und schalten oft. Ein FU-Verdichter regelt ruhig, ist aber teuer. CO₂ hat eine Grenze für die Druckgastemperatur. |
+| Gaskühler/Verflüssiger, EC-Lüfter, Adiabatik | Größer heißt niedrigerer Hochdruck und besserer COP, aber teurer. Adiabatik ist ein Sommer-Joker mit Wasserverbrauch. |
+| HPV, FGBV bzw. Parallelverdichter | zu klein: Leistungsmangel; zu groß: unruhige Regelung. Das Ventil ist billig, der Parallelverdichter spart Energie. |
+| Mitteldrucksammler (Volumen, PS) | Puffer für die Füllmenge gegen den Stillstandsdruck (≈ 72 bar bei 30 °C) |
+| Expansionsventil thermostatisch / elektronisch | Ein EEV erlaubt bessere Saugdrücke, braucht aber gute Parameter (Akt III). |
+| Ölmanagement | Fehlt es, kommt der Ölmangel. Das ist die Brücke zu Akt I. |
+| Plattenwärmeübertrager (WRG Heizung/Brauchwasser, Unterkühler) | WRG bringt Erlös, verlangt aber höheren Hochdruck. |
+| Armaturen & Sicherheit | Pflichtteile bringen keine Punkte, aber ihr Fehlen kostet viele. |
+
+Verdichterdaten über das 10-Koeffizienten-Polynom mit **erfundenen, plausiblen Koeffizienten**, ohne echte Herstellernamen.
+
+---
+
+## 6. Akt III – Inbetriebnahme & Service (geplant)
+
+**Inbetriebnahme Schritt für Schritt:**
+1. Druckprobe mit Stickstoff, Lecksuche
+2. Evakuieren mit Haltezeit
+3. **Befüllen mit CO₂:** zuerst gasförmig bis über den Tripelpunkt (5,2 bar), sonst entsteht Trockeneis
+4. Sicherheitskette prüfen
+5. Einregeln
+6. **Inbetriebnahmeprotokoll** als teilbares Ergebnis
+
+**Einregeln am Verbundregler** (Live-Simulation):
+
+| Regelkreis | Parameter | Fehlbild bei falscher Einstellung |
 | --- | --- | --- |
-| 0 Prototyp | Raster, rechtwinklig zeichnen, T-Stücke, Kostenberechnung, 5 Level nur mit Länge | Ist das Grundgefühl knobelig? |
-| 1 Kern | Dimensionen, Druckverlust-Tabelle, Steigleitung/Öl, Simulation mit Animation, Sterne | Spielbare Kampagne Kapitel 1–4 |
-| 2 Android | Tauri-Android-Build, Touch-Bedienung, Haptik, Sound, Speicherstand | Internes Test-APK |
-| 3 Sucht | Endlos-Modus, Daily, Histogramme, Ränge, Erfolge | Closed Beta im Play Store |
-| 4 Ausbau | Kapitel 5–7, Kosmetik, Roguelite-Modus | Release |
+| Saugdruck MT/LT | Sollwert, neutrale Zone, Stufenverzögerung, FU-PI | Takten, Pendeln, Energie |
+| Hochdruck | Kennlinie über Gaskühleraustritt, Unterkühlung subkritisch | COP bricht ein, Sommer-Leistungsmangel |
+| Mitteldruck | FGBV bzw. Parallelverdichter | Flashgas staut sich |
+| Überhitzung (EEV) | Sollwert, PI, MSS | Hunting, Flüssigkeitsschläge |
+| Gaskühler | Lüfter, Adiabatik | Hochdruck zu hoch |
+| Abtauung | Intervall, Ende-Temperatur, Staffelung | Saugdruckspitze beim „Abtausturm“ |
+
+**Werkzeuge:** Monteurhilfe an Messpunkten, Anlegethermometer, Trendschreiber, Störmeldespeicher, live mitlaufendes log p,h-Diagramm.
+
+**Einsätze** (auch als Tagesaufgabe):
+- Hitzetag 38 °C
+- Ladenöffnung
+- Abtausturm
+- Stromausfall mit Stillstandsdruck
+- Störungssuche: verstopfter Filtertrockner, Kältemittelmangel, falscher Fühler, verschmutzter Gaskühler, falscher Parameter
+
+Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 
 ---
 
-## 6. Offene Entscheidungen
+## 7. Gamification
 
-1. **Modus-Fokus:** Kampagne plus Daily (Knobel-Fokus) oder Endlos zuerst (Sucht-Fokus)?
-2. **Realismus-Grad:** echte Einheiten (K, m/s, mm) oder abstrahiert (Kälte-Punkte, Rohrstufen 1–5)? Vorschlag: abstrakt anzeigen, echte Werte im Detail-Tipp.
-3. **Technik:** Tauri 2 Android (gleicher Stack) oder Godot (mehr Effekte)?
-4. **Monetarisierung:** kostenlos ohne Werbung, Premium-Einmalkauf oder kostenlos mit Kosmetik?
-5. **Name:** „RohrRunner“, „RohrRunner: Frostline“ oder „Kältekreis“?
+| Element | Status |
+| --- | --- |
+| Planungsnote 1+ bis 6 gegen das Planungsbüro (1+ = billiger als das Büro) | ✅ |
+| Ränge Azubi → Geselle → Kälteanlagenbauer → Meister → Obermeister (Rangpunkte, Tagesaufgabe doppelt) | ✅ |
+| 18 Erfolge, z. B. Ölretter, Meisterstück, Zukunftssicher, F-Gas-frei | ✅ |
+| 27 Wissenskarten | ✅ |
+| Notenstatistik im Profil | ✅ |
+| Haptik, Sound, Frost, Öltropfen, pulsierende Warnungen | ✅ |
+| Tagesserie und Emoji-Ergebnis zum Teilen | ✅ |
+| Zertifikate als Fortschrittstore: „Sachkunde Kälte“ für Akt II, „CO₂-Hochdruck-Schein“ für den Booster (fiktiv) | 💡 mit Akt II |
+| Werkstatt/Lager: Komponenten über Rang freischalten | 💡 mit Akt II |
+| Juice für Akt II/III: zitternde Manometer, Abblase-Nebel, Ölschauglas, Lüftergeräusch, transkritisches „Hochklettern“ | 💡 |
+| Ghost/Replay der Planungsbüro-Lösung nach dem Quartal | 💡 klein, jederzeit |
+| Kosmetik ohne Pay-to-win (Rohr-Skins, Isolierfarben) | 💭 optional |
+| Globale Histogramme und Ranglisten | 💭 braucht ein Backend, offen (Abschnitt 11) |
 
 ---
 
-## 7. Umsetzungsstand und nächste Ausbaustufe
+## 8. Gemeinsamer Fahrplan
 
-**Umgesetzt (Version 0.4.0):** F-Gase-Verordnung im Endlos-Modus (R513A/R448A bis 40 kW je Verbund, Pflicht- oder freiwilliger Umstieg auf CO₂-Booster, Kalender, Füllmenge und Dichtheitskontrollen, CO₂-Tage in der Tagesaufgabe). Außerdem: Endlos-Modus „Die Baustelle wächst“ mit NK/TK-Kreis, Steigleitungen inklusive Doppelsteigleitung, Tagesaufgabe, Profil mit Rängen und Erfolgen, Wissenskarten und Android-APK. Die Ideen „Kampagne“ (2A) und „Monteur-Run“ (2D) sind noch offen.
+### 8.1 Erledigt
 
-**Nächste Ausbaustufe: „Maschinenraum“.** Das Spiel eskaliert kältetechnisch weiter: Verbundanlagen bis zur transkritischen CO₂-Booster-Anlage projektieren (Schaltschema-Puzzle, Verdichter, Ventile, Plattenwärmeübertrager, Gaskühler), dazu ein Inbetriebnahme- und Service-Modus zum Einregeln und für die Fehlersuche, live mit log p,h-Diagramm.
-Die Kältemittelwahl folgt der F-Gase-Verordnung (EU) 2024/573: **R513A für Pluskühlung und R448A für TK bei Verbunden unter 40 kW, darüber CO₂-Booster.** Der Endlos-Modus soll den Systemwechsel als Pflicht-Bauabschnitt („Retrofit auf CO₂“) bekommen.
-→ Ausführlich in [docs/KONZEPT-MASCHINENRAUM.md](docs/KONZEPT-MASCHINENRAUM.md), Abschnitt 8.
+| Version | Inhalt |
+| --- | --- |
+| 0.1 | Prototyp Endlos-Modus, Physik aus RohrRunner, Planungsbüro, Wissenskarten |
+| 0.2 | Tagesaufgabe, Profil (Ränge, Erfolge), Zoom, Android-APK |
+| 0.3 | Kosten als Differenz, Steigleitung als Bauteil, Doppelsteigleitung, Neustart, Notenkalibrierung |
+| 0.4 | F-Gase-Verordnung: R513A/R448A bis 40 kW je Verbund, Pflicht- und freiwilliger CO₂-Umstieg, Kalender, Füllmenge, CO₂-Tage |
+
+### 8.2 Nächste Phasen
+
+Reihenfolge nach Abhängigkeit: Jede Phase baut technisch auf der vorherigen auf und bringt für sich spürbar neue Spielinhalte.
+
+| Phase / Version | Inhalt | Spielbares Ergebnis | Baut auf |
+| --- | --- | --- | --- |
+| **1 · 0.5 „Sichtbare Thermodynamik“** | Stoffdaten inkl. transkritischem R744 aus CoolProp, Kreisprozessmodell, **log p,h-Diagramm** als Bauteil, Außentemperatur im Kalender (Jahreszeiten) | Verbund-Fenster zeigt den Kreisprozess des eigenen Marktes, beim Booster das Hochklettern im Sommer. Der Saugleitungsverlust wird im Diagramm sichtbar. | 0.4 |
+| **2 · 0.6 „Maschinenraum I“** | Verbund auslegen (R513A/R448A): Verdichterstufung gegen das Lastprofil, Verflüssiger, Jahressimulation, Note. **Gekoppelt an den Endlos-Markt:** Wächst die Last, muss der Verbund mitwachsen. | Zweiter Bildschirm im Endlos-Modus, Zertifikat „Sachkunde Kälte“ | 1 |
+| **3 · 0.7 „Maschinenraum II: CO₂-Booster“** | Gaskühler, HPV, Mitteldruck, FGBV, Parallelverdichter. Der Pflicht-Umstieg wird zum Booster-Auftrag. | Booster-Auslegung inkl. Hitzetag, Zertifikat „CO₂-Hochdruck-Schein“ | 2 |
+| **4 · 0.8 „Inbetriebnahme“** | dynamisches Modell (wenige Bilanzvolumina, PI-Regler), Druckprobe, Evakuieren, Befüllen (Tripelpunkt), Einregeln live, Protokoll | Inbetriebnahme-Modus nach jedem Maschinenraum-Auftrag | 3 |
+| **5 · 0.9 „Service“** | Störungseinsätze als Tagesaufgabe, Ejektor und Wärmerückgewinnung als Endausbau | täglicher Service-Einsatz | 4 |
+| **6 · 1.0 „Kampagne & Release“** | Kampagne (Abschnitt 4) als geführter Einstieg in alle drei Akte, Release-Schlüssel, Store-Eintrag, Fachprüfung der Annahmen (Abschnitt 10) | veröffentlichungsreife Version | 5 |
+| optional | Schaltschema-Puzzle (Expertenmodus), Ghost/Replay, Glykol-Kapitel, Monteur-Run, Kosmetik, Online-Ranglisten | nach Bedarf | – |
+
+Das Schaltschema-Puzzle ist bewusst optional und nach hinten gerückt. Es ist sehr aufwendig in der Bedienung auf dem Handy, und die Kältetechnik lässt sich zuerst über die Auslegung (Phasen 2–3) spielbar machen.
+
+---
+
+## 9. Technik
+
+| Baustein | Umsetzung |
+| --- | --- |
+| App | statische Web-App (klassische Skripte, kein Build), als **Android-APK** über eine schlanke WebView-Hülle (`android/`, `tools/build-apk.sh`, ohne Gradle) und als PWA |
+| Physik | vorberechnete Tabellen aus der RohrRunner-Engine (`tools/generate-physik.mjs`, parallel + `merge-physik.mjs`): R513A-NK, R448A-TK (Kupfer), R744-NK/TK (K65) |
+| Referenz | Planungsbüro: Steinerbaum-Heuristik + Dimensionierung je Bauabschnitt |
+| Tests | `npm test` (node:test), Logik vollständig ohne Browser testbar |
+| Ab Phase 1 | eigene CoolProp-Tabellen für Kreisprozesse inkl. transkritischem CO₂ (RohrRunner rechnet R744 nur unterkritisch) |
+| Ab Phase 2 | Verdichterpolynome, Wärmeübertrager als Approach-/ε-NTU-Modell, Jahressimulation |
+| Ab Phase 4 | dynamische Simulation mit 10–20 Hz, deterministisch über Seed |
+| Release | eigener Release-Schlüssel statt Debug-Schlüssel; für den Play Store ggf. Gradle/Android-SDK in einer Umgebung, in der Google-Downloads erlaubt sind |
+
+---
+
+## 10. Rechtslage F-Gase (Recherche Dezember 2026, vor dem Release am Verordnungstext prüfen)
+
+| Regel | Inhalt | Folge im Spiel |
+| --- | --- | --- |
+| Verbundanlagen ≥ 40 kW (Anhang IV Nr. 6, seit 2022) | keine F-Gase mit GWP ≥ 150; Ausnahme Primärkreis einer Kaskade GWP < 1500; bei Sicherheitsvorgaben am Standort GWP 750 | R513A/R448A nur < 40 kW je Verbund, darüber CO₂ |
+| Wartungsverbot GWP ≥ 2500 (seit 2025) | frisch verboten, Recycling bis 2030 | Wissenskarte (R404A verschwand) |
+| Wartungsverbot GWP ≥ 750 (ab 2032, ortsfeste Kälteanlagen außer Kaltwassersätzen) | frisch verboten, Recycling erlaubt | trifft R448A, nicht R513A |
+| HFKW-Phase-down | Quote sinkt bis auf null | steigende Preise |
+| Dichtheitskontrollen | nach CO₂-Äquivalent | **Intervalle im Spiel sind Annahmen und müssen geprüft werden** |
+
+GWP (Anhang I, AR4): R513A 631 · R448A 1387 · R134a 1430 · R404A 3922 · R744 1.
+
+Quellen: [EUR-Lex 2024/573](https://eur-lex.europa.eu/eli/reg/2024/573/oj/eng), [Anhang IV](https://service.betterregulation.com/document/714979), [EU-Kommission](https://climate.ec.europa.eu/areas-action/fluorinated-greenhouse-gases/climate-friendly-alternatives-f-gases/refrigeration_en), [Forum Verlag](https://www.forum-verlag.com/fachwissen/bau-und-gebaeudemanagement/f-gase-verordnung/), [fgasprep](https://www.fgasprep.co.uk/de/topics/eu2-fgas-law/). Maßgeblich ist der Verordnungstext.
+
+**Spielregeln gegen Schlupflöcher:** Je Kreis gibt es genau einen Verbund. Das künstliche Aufteilen auf mehrere kleine F-Gas-Verbunde wird nicht angeboten. Steckerfertige Kühlmöbel (z. B. R290) wären eine spätere Spielidee, die eigene Regeln hat und vorher geprüft werden muss.
+
+---
+
+## 11. Entscheidungen
+
+### 11.1 Getroffen
+
+| Frage | Entscheidung |
+| --- | --- |
+| Modus-Fokus | Endlos zuerst, dazu die Tagesaufgabe |
+| Einheiten | echte Einheiten (K, m/s, mm/Zoll, kW, bar) |
+| Technik | Web-App + WebView-APK (statt Tauri/Godot) |
+| Kältemittel | R513A NK, R448A TK, ab 40 kW CO₂-Booster |
+| 40-kW-Grenze | je Verbund |
+| Kaskade | nur Lernthema |
+| Daten | fiktive Komponenten, Physik aus RohrRunner/CoolProp |
+
+### 11.2 Offen
+
+1. **Kopplung Akt II:** nur im Endlos-Markt oder auch eigenständig (Kampagne, Tagesaufgabe)? Vorschlag: beides, der Endlos-Markt als Hauptweg.
+2. **Zielgruppe:** reiner Spielspaß oder bewusst Lernmittel (dann Lehrer-Modus mit festen Aufgaben und Fachprüfung der Annahmen)?
+3. **Online-Funktionen:** globale Histogramme und Ranglisten brauchen ein Backend. Ja oder bewusst offline?
+4. **Monetarisierung:** kostenlos, Einmalkauf oder Kosmetik?
+5. **Name im Store:** „RohrRunner“ oder ein eigener Spielname?
