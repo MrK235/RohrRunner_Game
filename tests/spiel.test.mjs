@@ -5,7 +5,7 @@ import { createContext, runInContext } from 'node:vm';
 
 const root = new URL('../', import.meta.url);
 const ctx = createContext({ console, Math, JSON });
-for (const f of ['data/physik.js', 'data/kreisprozess.js', 'src/physik.js', 'src/kreisprozess.js', 'src/netz.js', 'src/referenz.js', 'src/welt.js', 'src/wissen.js', 'src/profil.js', 'src/spiel.js'])
+for (const f of ['data/physik.js', 'data/kreisprozess.js', 'src/physik.js', 'src/kreisprozess.js', 'src/maschinenraum.js', 'src/netz.js', 'src/referenz.js', 'src/welt.js', 'src/wissen.js', 'src/profil.js', 'src/spiel.js'])
   runInContext(readFileSync(new URL(f, root), 'utf8'), ctx, { filename: f });
 const G = ctx.RRGame;
 const physik = G.erstellePhysik(ctx.RohrPhysikDaten);
@@ -430,6 +430,86 @@ test('Offline-Bestenliste: Top 10, sortiert, je Spiel ein Eintrag', () => {
   assert.equal(p.bestenliste.length, 10);
   assert.equal(P.eintragen(p, { modus: 'daily', welle: 30 }), 0, 'Tagesaufgaben nicht in die Endlos-Liste');
   assert.equal(P.normalisiere({ bestenliste: [{ welle: 3 }, null, { welle: 'x' }] }).bestenliste.length, 1);
+});
+
+test('Maschinenraum: Verdichterphysik, Regelung und Planungsbüro-Optimum', () => {
+  const KP = G.kreisprozess.erstelle(ctx.RohrKreisprozessDaten), M = G.maschinenraum.erstelle(KP), K = G.maschinenraum.KATALOG;
+  const a = G.maschinenraum.auftrag(1), cache = M.vorberechnen(a);
+  const winter = a.zustaende.findIndex(z => z.q_ === 1 && z.tag), hitze = a.zustaende.findIndex(z => z.hitze);
+  const bpW = cache[2][winter], bpH = cache[2][hitze];
+  // Kälteleistung je m³/h: im Sommer kleiner (höheres Druckverhältnis → kleinerer Liefergrad, weniger Kälte je kg)
+  assert.ok(bpH.lambda < bpW.lambda && bpH.kwJeM3h < bpW.kwJeM3h && bpH.tc > bpW.tc);
+  assert.ok(bpW.kwJeM3h > 0.3 && bpW.kwJeM3h < 0.6, `R513A ${bpW.kwJeM3h} kW je m³/h`);
+  // größerer Verflüssiger → tiefere Verflüssigung
+  assert.ok(cache[4][hitze].tc < cache[0][hitze].tc);
+  // Regelung: FU deckt Teillast stufenlos, Festverdichter takten
+  const mitFu = { verdichter: [{ k: 6, fu: true }, { k: 5, fu: false }], verfluessiger: 3 };
+  const ohneFu = { verdichter: [{ k: 6, fu: false }, { k: 5, fu: false }], verfluessiger: 3 };
+  const bFu = M.bewerte(a, mitFu, cache), bOhne = M.bewerte(a, ohneFu, cache);
+  assert.ok(bOhne.startsMax > bFu.startsMax);
+  assert.ok(bFu.invest - bOhne.invest === K.fu.preis);
+  // zu kleiner Verbund: Leistungsmangel
+  const klein = M.bewerte(a, { verdichter: [{ k: 0, fu: false }, { k: 0, fu: false }], verfluessiger: 0 }, cache);
+  assert.ok(klein.mangelH > 0 && !klein.gueltig);
+  assert.equal(G.maschinenraum.note(klein, M.referenz(a).bewertung).note, '6');
+  // Das Planungsbüro findet das Optimum: keine zufällige gültige Auslegung ist billiger
+  const ref = M.referenz(a);
+  assert.ok(ref.bewertung.gueltig);
+  assert.equal(G.maschinenraum.note(ref.bewertung, ref.bewertung).note, '1+');
+  const rng = G.referenz.mulberry(42);
+  for (let i = 0; i < 300; i++) {
+    const n = 2 + Math.floor(rng() * 3), fuAn = rng() < 0.5, d = { verdichter: Array.from({ length: n }, (_, j) => ({ k: Math.floor(rng() * K.verdichter.length), fu: fuAn && j === 0 })), verfluessiger: Math.floor(rng() * K.verfluessiger.length) };
+    const b = M.bewerte(a, d, cache);
+    if (b.gueltig) assert.ok(b.lcc >= ref.bewertung.lcc - 1e-6, 'Optimum schlagen unmöglich');
+  }
+  // Wärmebilanz am Verflüssiger: tc steigt mit der Last
+  const t1 = M.betriebspunkt(a, { ...a.zustaende[hitze], q: 10 }, 2).tc, t2 = M.betriebspunkt(a, { ...a.zustaende[hitze], q: 30 }, 2).tc;
+  assert.ok(t2 > t1, 'im Sommer: mehr Wärme → höhere Verflüssigung');
+  assert.equal(M.betriebspunkt(a, { ...a.zustaende[winter], q: 10 }, 2).tc, 25, 'im Winter Mindestverflüssigung');
+});
+
+test('Maschinenraum im Endlos-Modus: ab Abschnitt 3, Kosten als Differenz, Quartalsposten', () => {
+  const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(5));
+  sp.starteBauabschnitt(); referenzUebernehmen(sp.state); sp.geaendert();
+  assert.equal(sp.mrFrei(), false);
+  assert.equal(sp.setzeMaschine('NK', { verdichter: [{ k: 2, fu: false }, { k: 2, fu: false }], verfluessiger: 1 }).ok, false);
+  sp.quartal();
+  let start = sp.starteBauabschnitt(); referenzUebernehmen(sp.state); sp.geaendert(); sp.quartal();
+  start = sp.starteBauabschnitt(); referenzUebernehmen(sp.state); sp.geaendert();
+  assert.ok(start.meld.some(m => /Maschinenraum/.test(m.titel)));
+  assert.equal(sp.mrFrei(), true);
+  const a = sp.mrAuftrag('NK'), M = sp.maschinenraum(), ref = M.referenz(a);
+  const gross = JSON.parse(JSON.stringify(ref.design)); gross.verfluessiger = ref.design.verfluessiger === 4 ? 3 : ref.design.verfluessiger + 1;
+  const g0 = sp.state.geld, r = sp.setzeMaschine('NK', gross);
+  assert.ok(r.ok);
+  assert.ok(Math.abs((g0 - sp.state.geld) - (M.bewerte(a, gross).invest - M.bewerte(a, ref.design).invest)) < 1e-6, 'nur die Differenz zur eingebauten Auslegung');
+  const b = sp.quartal();
+  assert.ok(b.posten.some(p => /^Maschinenraum NK/.test(p.text)));
+  // zurück zum Planungsbüro: Differenz wird wieder verrechnet
+  sp.starteBauabschnitt(); const g1 = sp.state.geld, a2 = sp.mrAuftrag('NK');
+  const erwartet = M.bewerte(a2, M.referenz(a2).design).invest - M.bewerte(a2, sp.maschine('NK').design).invest;
+  assert.ok(sp.maschineZuruecksetzen('NK').ok);
+  assert.ok(Math.abs((g1 - sp.state.geld) - erwartet) < 1e-6, 'Rückkehr kostet bzw. bringt genau die Differenz');
+  assert.equal(sp.maschine('NK').eigen, false);
+  // zu kleiner eigener Verbund: Leistungsmangel → Reklamation
+  sp.setzeMaschine('NK', { verdichter: [{ k: 0, fu: false }, { k: 0, fu: false }], verfluessiger: 0 });
+  referenzUebernehmen(sp.state); sp.geaendert();
+  const b2 = sp.quartal();
+  assert.ok(b2.posten.some(p => /Leistungsmangel NK/.test(p.text)) && b2.reklamation);
+});
+
+test('Maschinenraum-Aufträge: reproduzierbar, Rangpunkte je Auftrag einmal', () => {
+  const a1 = G.maschinenraum.auftrag(77), a2 = G.maschinenraum.auftrag(77);
+  assert.equal(JSON.stringify(a1), JSON.stringify(a2));
+  assert.ok(a1.qTag < 40, 'F-Gas-Verbund bleibt unter 40 kW');
+  const P = G.profil, p = P.leeresProfil();
+  let r = P.verbucheMaschinenraum(p, { seed: 77, note: '2', gueltig: true, fu: false, nPlus1Gefordert: false });
+  assert.equal(r.punkte, P.PUNKTE['2']);
+  assert.ok(p.erfolge.sachkunde && p.erfolge.ohne_fu);
+  assert.equal(P.verbucheMaschinenraum(p, { seed: 77, note: '2', gueltig: true }).punkte, 0, 'gleicher Auftrag nicht doppelt');
+  assert.equal(P.verbucheMaschinenraum(p, { seed: 77, note: '1+', gueltig: true }).punkte, P.PUNKTE['1+'] - P.PUNKTE['2'], 'Verbesserung zählt');
+  assert.ok(p.erfolge.meisterbrief_mr);
+  assert.equal(P.verbucheMaschinenraum(p, { seed: 78, note: '4', gueltig: true }).punkte, 0, 'erst ab Note 2');
 });
 
 test('Spieleraktionen: verlegen, dimensionieren, rückgängig', () => {

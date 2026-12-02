@@ -69,11 +69,12 @@ function medium(f) {
     } catch { break; }
   }
   // Verdampfung (Taupunkt) und Sauggaszustände
-  out.te = []; out.pS = []; out.h1 = []; out.h5 = [];
+  out.te = []; out.pS = []; out.h1 = []; out.h5 = []; out.rho1 = [];
   for (let te = -50; te <= 10; te++) {
     const pS = D.saturationAtTemperature(f, te + K).dewPressurePa;
     out.te.push(te); out.pS.push(r4(pS / BAR));
     out.h1.push(r4(H(f, pS, te + K + UEH_VERBUND))); out.h5.push(r4(H(f, pS, te + K + UEH_VERDAMPFER)));
+    out.rho1.push(r4(D.state(f, 'D', 'P', pS, 'T', te + K + UEH_VERBUND))); // Sauggasdichte am Verdichtereintritt (kg/m³)
   }
   // Hochdruckseite
   if (!co2) {

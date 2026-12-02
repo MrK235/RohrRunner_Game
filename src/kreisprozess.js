@@ -43,9 +43,10 @@
     };
 
     /** F-Gas-Verbund (subkritisch): Verdichter, Verflüssiger, Expansion, Verdampfer, Saugleitung */
-    function verbund(medium, { teVerbund, teKuehlstelle, tAussen }) {
+    function verbund(medium, { teVerbund, teKuehlstelle, tAussen, tc: tcVorgabe = null }) {
       const m = M[medium];
-      const tc = Math.min(60, Math.max(VERFLUESSIGUNG.minC, tAussen + VERFLUESSIGUNG.abstandK));
+      // Verflüssigung: vorgegeben (aus der Verflüssigergröße) oder gleitend mit Mindestwert
+      const tc = Math.min(60, Math.max(VERFLUESSIGUNG.minC, tcVorgabe != null ? tcVorgabe : tAussen + VERFLUESSIGUNG.abstandK));
       const p1 = pSat(m, teVerbund), h1 = lin(m.te, m.h1, teVerbund);
       const h2 = bilin(m.tv, m.tk, m.h2, teVerbund, tc), t2 = bilin(m.tv, m.tk, m.t2, teVerbund, tc);
       const p2 = lin(m.tc, m.pC, tc), h3 = lin(m.tc, m.h3, tc);
@@ -58,7 +59,7 @@
         { nr: 4, name: 'nach Expansionsventil', p: p5, h: h3 },
         { nr: 5, name: 'Verdampferaustritt (Kühlstelle)', p: p5, h: h5, t: teKuehlstelle + m.ueberhitzungVerdampferK }
       ];
-      return { art: 'verbund', medium, tAussen, tc, pHD: p2, t2, q0, w, cop: q0 / w, transkritisch: false,
+      return { art: 'verbund', medium, tAussen, tc, pHD: p2, pSaug: p1, rho1: lin(m.te, m.rho1, teVerbund), t2, q0, w, cop: q0 / w, transkritisch: false,
         punkte, linien: [[4, 5, 'Verdampfer'], [5, 1, 'Saugleitung'], [1, 2, 'Verdichter'], [2, 3, 'Verflüssiger'], [3, 4, 'Expansion']] };
     }
 

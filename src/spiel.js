@@ -57,6 +57,7 @@
   function erstelle(physik, gespeichert) {
     const N = G.netz;
     const kp = () => G.kpModell || (G.kpModell = G.kreisprozess.erstelle(root.RohrKreisprozessDaten));
+    const mr = () => G.mrModell || (G.mrModell = G.maschinenraum.erstelle(kp()));
     let state = gespeichert || G.welt.neuesSpiel(Math.floor(Math.random() * 1e9));
     let undo = [];
     let cache = null;
@@ -169,6 +170,14 @@
       state.altTrasse = null;
       const umstieg = pruefeFGase(meld);
       kalenderMeldungen(meld);
+      if (state.modus !== 'daily' && !state.co2 && state.welle === MR_AB_WELLE) meld.push({ titel: '⚙️ Neu: der Maschinenraum', wissen: 'verdichter',
+        text: 'Ab jetzt kannst du den Verbund selbst auslegen: Verdichter, Frequenzumrichter, Verflüssiger. Tippe oben auf die kW-Anzeige und dann auf „Maschinenraum“. Ohne eigene Auslegung baut das Planungsbüro.' });
+      if (!state.co2) for (const k of ['NK', 'TK']) {
+        const m = state.maschinen?.[k];
+        if (!m?.eigen || !state.verbunde[k]) continue;
+        const b = mr().bewerte(G.maschinenraum.auftragAusMarkt(state, k, 1.5), m.design);
+        if (b.mangelH > 0) meld.push({ titel: `⚠️ Dein ${k}-Verbund ist zu klein für die neue Last`, text: `Bei voller Sommerlast fehlen Verdichter. Öffne den Maschinenraum und erweitere den Verbund, sonst wird die Ware warm.` });
+      }
       for (const m of meld) if (m.wissen) wissen(m.wissen);
       if (state.welle === 2) wissen(state.co2 ? 'co2' : 'r513a');
       if (state.welle === 3) wissen('kupfer');
@@ -210,6 +219,7 @@
       for (const ks of state.kuehlstellen) { ks.steigGi = null; ks.steigGi2 = null; }
       state.rohre = { NK: {}, TK: {} };
       state.co2 = true; state.co2Seit = state.welle; state.co2Freiwillig = freiwillig; state.umstiegGeplant = false;
+      state.maschinen = {};
       state.geld += schrott;
       geaendert();
       meld.unshift(
@@ -233,6 +243,48 @@
         meld.push({ titel: `📈 Neues Jahr ${jahr}: Kältemittel wird teurer`, wissen: 'phasedown',
           text: `Die HFKW-Mengen in der EU sinken Schritt für Schritt. R513A kostet jetzt ${eur(kaeltemittelPreis('R513A', jahr))}/kg, R448A ${eur(kaeltemittelPreis('R448A', jahr))}/kg.` });
       }
+    }
+
+    // ---------- Maschinenraum (F-Gas-Verbund) ----------
+    const MR_AB_WELLE = 3;
+    const mrFrei = () => state.modus !== 'daily' && !state.co2 && state.welle >= MR_AB_WELLE;
+    function maschine(kreis) { state.maschinen ||= {}; return (state.maschinen[kreis] ||= { eigen: false, design: null }); }
+    function mrAuftrag(kreis) {
+      const e = analyse().kreise[kreis];
+      return G.maschinenraum.auftragAusMarkt(state, kreis, e ? e.schlechtesterK : 1.5);
+    }
+    /** Investition einer Auslegung */
+    const invest = (a, d) => mr().bewerte(a, d).invest;
+    /** Eigene Auslegung übernehmen: bezahlt wird die Differenz zur bisher eingebauten (Planungsbüro oder eigene). */
+    function setzeMaschine(kreis, design) {
+      if (!mrFrei()) return { ok: false, grund: 'Der Maschinenraum ist hier nicht verfügbar.' };
+      const a = mrAuftrag(kreis), m = maschine(kreis), ref = mr().referenz(a);
+      const alt = invest(a, m.eigen && m.design ? m.design : ref.design), neu = invest(a, design);
+      const kosten = neu - alt;
+      if (kosten > state.geld) return { ok: false, grund: `Nicht genug Geld: ${eur(kosten)} nötig.` };
+      state.geld -= kosten;
+      m.eigen = true; m.design = JSON.parse(JSON.stringify(design));
+      wissen('verdichter'); if (design.verdichter.some(v => v.fu)) wissen('fu');
+      return { ok: true, kosten };
+    }
+    /** Zurück zur Planungsbüro-Auslegung (Differenz wird verrechnet) */
+    function maschineZuruecksetzen(kreis) {
+      const m = maschine(kreis);
+      if (!m.eigen) return { ok: false, grund: 'Es ist schon die Planungsbüro-Auslegung eingebaut.' };
+      const a = mrAuftrag(kreis), ref = mr().referenz(a);
+      const kosten = invest(a, ref.design) - invest(a, m.design);
+      state.geld -= kosten; m.eigen = false; m.design = null;
+      return { ok: true, kosten };
+    }
+    /** Bewertung des eingebauten Verbunds im aktuellen Quartal gegen die Planungsbüro-Auslegung */
+    function maschinenQuartal(kreis) {
+      const m = maschine(kreis);
+      if (!m.eigen || !m.design) return null;
+      // Zustände dieses Quartals; bei Hitzewelle ist der Tag heißer und stärker belastet
+      const a = mrAuftrag(kreis), hitze = (state.lastFaktor || 1) > 1, q = kalender(state.welle).q;
+      const ref = mr().referenz(G.maschinenraum.auftragAusMarkt(state, kreis, a.dT));
+      a.zustaende = a.zustaende.filter(z => z.q_ === q && !z.hitze).map(z => hitze && z.tag ? { ...z, q: z.q * 1.12, ta: G.kreisprozess.HITZE.tAussen } : z);
+      return { eigen: mr().bewerte(a, m.design), ref: mr().bewerte(a, ref.design) };
     }
 
     function planeUmstieg(an) { if (state.co2) return false; state.umstiegGeplant = !!an; return true; }
@@ -305,6 +357,17 @@
         if (!warm) posten.push({ text: `Effizienzprämie ${name} (${saison.icon} ${saison.tAussen} °C, COP ${x.cop.toFixed(2).replace('.', ',')}, Saugdruck +${fmtK(Math.max(0, ...x.kreise.map(k => GR.saugVerlustK - (a.kreise[k]?.schlechtesterK || 0))))})`, betrag: Math.round(Math.max(0, x.E - x.Eopt)) });
       }
       if (en.some(x => x.prozess.transkritisch)) wissen('kritischer_punkt');
+      for (const k of ['NK', 'TK']) {
+        if (!state.verbunde[k] || state.co2) continue;
+        const v = maschinenQuartal(k);
+        if (!v) continue;
+        const mangel = v.eigen.defizitKWh > 1;
+        // Ersparnis nur bei voller Leistung: ein zu kleiner Verbund spart Strom, weil er zu wenig kühlt
+        const ersparnis = mangel ? Math.min(0, (v.ref.eKWh - v.eigen.eKWh) * G.maschinenraum.ANNAHMEN.strompreis * 0.5) : (v.ref.eKWh - v.eigen.eKWh) * G.maschinenraum.ANNAHMEN.strompreis * 0.5;
+        if (Math.abs(ersparnis) >= 1) posten.push({ text: `Maschinenraum ${k}: ${ersparnis >= 0 ? 'Energieersparnis' : 'Mehrverbrauch'} gegenüber Planungsbüro (Anteil 50 %)`, betrag: Math.round(ersparnis) });
+        if (mangel) { posten.push({ text: `Leistungsmangel ${k}: ${G.welt.fmt(v.eigen.defizitKWh)} kWh Kälte fehlen, Ware zu warm`, betrag: -Math.min(2500, Math.max(O.warenverlust, Math.round(v.eigen.defizitKWh * G.maschinenraum.ANNAHMEN.mangelStrafe))) /* höchstens der Warenwert eines Quartals */ }); reklamation++; wissen('verdichter'); }
+        if (v.eigen.startsMax > G.maschinenraum.ANNAHMEN.startsMax) { posten.push({ text: `Verschleiß ${k}: Verdichter takten ${v.eigen.startsMax.toFixed(0)}× pro Stunde`, betrag: -150 }); wissen('schaltspiele'); }
+      }
       wissen('cop');
       const { jahr } = kalender(state.welle);
       for (const e of kreise) {
@@ -395,6 +458,7 @@
       physik, analyse, geaendert, materialwert, verlege, entferneStrecke, dimensioniereStrecke, setzeSteig, rueckgaengig,
       starteBauabschnitt, quartal, streckeVon, starteDaily, tagesErgebnis, neuStarten, planeUmstieg, trasseUebernehmen,
       kalender: () => kalender(state.welle),
+      maschinenraum: mr, mrFrei, maschine, mrAuftrag, setzeMaschine, maschineZuruecksetzen,
       energie: saison => energie(analyse(), saison),
       kreisprozess: kp,
       lerne: id => wissen(id),

@@ -1,6 +1,6 @@
 # RohrRunner – Gesamtkonzept
 
-> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.5.0**.
+> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.6.0**.
 >
 > RohrRunner ist ein Knobelspiel für Android (APK über GitHub und PWA), abgeleitet vom Fachprogramm RohrRunner. Es ist ein Spielmodell zum Lernen und Knobeln, keine Auslegung und keine Anleitung für echte Arbeiten an Kälteanlagen.
 
@@ -22,7 +22,7 @@
 | Akt | Modus | Was der Spieler tut | Status |
 | --- | --- | --- | --- |
 | I | **Rohrnetz** | Saugleitungen verlegen und dimensionieren, F-Gas-Verbund bis zum CO₂-Umstieg | ✅ spielbar (Endlos-Modus, Tagesaufgabe) |
-| II | **Maschinenraum** | Verbund bzw. Booster auslegen: Verdichter, Gaskühler, Ventile, Wärmeübertrager, später Schaltschema. **Im Endlos-Markt und eigenständig spielbar.** | 🔨 Grundlage da (0.5: Kreisprozess, log p,h-Diagramm) |
+| II | **Maschinenraum** | Verbund bzw. Booster auslegen: Verdichter, Gaskühler, Ventile, Wärmeübertrager, später Schaltschema. **Im Endlos-Markt und eigenständig spielbar.** | ✅ Teil I spielbar (0.6: F-Gas-Verbund), Teil II CO₂-Booster folgt (0.7) |
 | III | **Inbetriebnahme & Service** | Befüllen, einregeln, Störungen finden, live mit Manometer und log p,h-Diagramm | 💡 geplant |
 
 Die Akte greifen ineinander:
@@ -93,6 +93,7 @@ Dazu kommt die Geometrie: das kürzeste rechtwinklige Netz mit klug gesetzten T-
 ### 3.5 Bekannte Schwächen von Akt I
 
 - Das Wartungsverbot 2032 wird im Endlos-Modus selten erlebt, weil der Umstieg meist schon 2029 kommt.
+- Maschinenraum: Katalogdaten und Preise sind fiktiv; Schadraum 4 %, Polytropenexponent 1,1, Taktungsmodell, Umrichterverlust 3 %, Taktzuschlag 2 %, Wartung 150 €/Verdichter und Jahr, Mangelstrafe 2 €/kWh, N+1-Anteil 75 % sind Spielannahmen.
 - Die Füllmenge, die Leckrate von 2,5 %/Quartal, die Prüfintervalle, die Kältemittelpreise, die CO₂-Mindestgeschwindigkeit in Steigleitungen, die Jahreszeiten-Temperaturen, der Gütegrad 0,65 und die festen Überhitzungen/Unterkühlungen sind Spielannahmen. Vor einem Einsatz als Lernmittel müssen sie fachlich und gegen den Verordnungstext geprüft werden (Abschnitt 10).
 - Die Flüssigkeitsleitung ist nicht modelliert.
 - Die Fläche wächst nur bis zur letzten Ausbaustufe (Bauabschnitt 12). Ist sie voll, kommen nur noch Lasterhöhungen und Umbauten. Ab wann das Spiel dadurch unlösbar oder eintönig wird, ist noch nicht gemessen.
@@ -123,7 +124,23 @@ Kapitel der Kampagne (aktualisiert):
 
 ---
 
-## 5. Akt II – Maschinenraum (geplant)
+## 5. Akt II – Maschinenraum
+
+### 5.0 Umgesetzt in 0.6.0 (Maschinenraum I, F-Gas-Verbund)
+
+| Element | Umsetzung |
+| --- | --- |
+| Rack | 2–4 Verdichter (Verbund = mindestens zwei parallele Verdichter), Katalog KV 5 bis KV 52 (5,5–52 m³/h), höchstens ein Frequenzumrichter (30–70 Hz) |
+| Verdichterleistung | Hubvolumen × Liefergrad λ = 1 − c·(π^(1/n) − 1) × Sauggasdichte × Kälte je kg (Kreisprozess aus CoolProp) |
+| Verflüssiger | 5 Größen; Verflüssigung aus Wärmebilanz (Kälte + Verdichterarbeit) und Nennleistung bei 10 K, mindestens 25 °C |
+| Jahreslastprofil | 4 Jahreszeiten × Tag/Nacht + 240 Hitzestunden, als **Jahresdauerlinie** dargestellt |
+| Regelung | Festverdichter in Stufen, FU füllt die Lücken; Taktung N = 4·N0·x·(1−x)·(Stufe/(0,25·Q)), Grenze 8 Starts/h |
+| Bewertung | Lebenszykluskosten 10 Jahre (Investition, Strom, Wartung, Risiken: Mangel, Verschleiß, N+1); Note nach Mehrkosten gegenüber dem **exakten Optimum** (das Planungsbüro probiert alle Kombinationen) im Verhältnis zur Investition |
+| Endlos-Markt | ab Bauabschnitt 3 (Verbund-Fenster), sonst baut das Planungsbüro; Umbau kostet die Investitionsdifferenz; im Quartal 50 % der Energieersparnis gegenüber dem Planungsbüro, Leistungsmangel = Warenverlust (max. 2.500 €) + Reklamation; Warnung bei zu kleinem Verbund nach Lasterhöhung |
+| Eigenständig | „Maschinenraum-Auftrag“ im Hauptmenü: zufälliger Markt (NK R513A oder TK R448A, < 40 kW), Standort, ggf. N+1-Forderung; Ergebnis mit Auflösung des Optimums, Rangpunkte ab Note 2 je Auftrag einmal |
+| Inhalte | 7 Wissenskarten (Verdichter/Liefergrad, Frequenzumrichter, Schaltspiele, Verflüssigergröße, N+1, Lebenszykluskosten, Jahresdauerlinie), 4 Erfolge (Sachkunde Kälte, Meisterbrief Maschinenraum, Klassisch gestuft, Ausfallsicher) |
+
+
 
 ### 5.1 Systemstufen
 
@@ -221,7 +238,8 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | Notenstatistik im Profil | ✅ |
 | Haptik, Sound, Frost, Öltropfen, pulsierende Warnungen | ✅ |
 | Tagesserie und Emoji-Ergebnis zum Teilen | ✅ |
-| Zertifikate als Fortschrittstore: „Sachkunde Kälte“ für Akt II, „CO₂-Hochdruck-Schein“ für den Booster (fiktiv) | 💡 mit Akt II |
+| Erfolg „Sachkunde Kälte“ für den ersten gültigen Verbund | ✅ |
+| Zertifikate als Fortschrittstore („CO₂-Hochdruck-Schein“ für den Booster, fiktiv) | 💡 mit 0.7 |
 | Werkstatt/Lager: Komponenten über Rang freischalten | 💡 mit Akt II |
 | Juice für Akt II/III: zitternde Manometer, Abblase-Nebel, Ölschauglas, Lüftergeräusch, transkritisches „Hochklettern“ | 💡 |
 | Ghost/Replay der Planungsbüro-Lösung nach dem Quartal | 💡 klein, jederzeit |
@@ -242,6 +260,7 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | 0.3 | Kosten als Differenz, Steigleitung als Bauteil, Doppelsteigleitung, Neustart, Notenkalibrierung |
 | 0.4 | F-Gase-Verordnung: R513A/R448A bis 40 kW je Verbund, Pflicht- und freiwilliger CO₂-Umstieg, Kalender, Füllmenge, CO₂-Tage |
 | 0.5 | Sichtbare Thermodynamik: Kreisprozess aus CoolProp, log p,h-Diagramm, transkritischer Booster mit Hochdruckoptimum, Jahreszeiten, physikalische Effizienzprämie, Offline-Bestenliste |
+| 0.6 | Maschinenraum I: F-Gas-Verbund auslegen (Verdichter, FU, Verflüssiger), Jahresdauerlinie, Lebenszykluskosten gegen das exakte Optimum, im Endlos-Markt und als eigener Auftrag |
 
 ### 8.2 Nächste Phasen
 
@@ -249,7 +268,6 @@ Reihenfolge nach Abhängigkeit: Jede Phase baut technisch auf der vorherigen auf
 
 | Phase / Version | Inhalt | Spielbares Ergebnis | Baut auf |
 | --- | --- | --- | --- |
-| **1 · 0.6 „Maschinenraum I“** | Verbund auslegen (R513A/R448A): Verdichterstufung gegen das Lastprofil, Verflüssiger, Jahressimulation, Note. **Im Endlos-Markt** (wächst die Last, muss der Verbund mitwachsen) **und eigenständig** als „Maschinenraum-Auftrag“ (auch als Tagesaufgabe) | zweiter Bildschirm im Endlos-Modus plus eigener Menüpunkt, Zertifikat „Sachkunde Kälte“ | 0.5 |
 | **2 · 0.7 „Maschinenraum II: CO₂-Booster“** | Gaskühler, HPV, Mitteldruck, FGBV, Parallelverdichter. Der Pflicht-Umstieg wird zum Booster-Auftrag. | Booster-Auslegung inkl. Hitzetag, Zertifikat „CO₂-Hochdruck-Schein“ | 2 |
 | **3 · 0.8 „Inbetriebnahme“** | dynamisches Modell (wenige Bilanzvolumina, PI-Regler), Druckprobe, Evakuieren, Befüllen (Tripelpunkt), Einregeln live, Protokoll | Inbetriebnahme-Modus nach jedem Maschinenraum-Auftrag | 3 |
 | **4 · 0.9 „Service“** | Störungseinsätze als Tagesaufgabe, Ejektor und Wärmerückgewinnung als Endausbau | täglicher Service-Einsatz | 4 |

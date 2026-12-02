@@ -30,6 +30,10 @@
     { id: 'umstieg', icon: '♻️', titel: 'Umstieg gemeistert', text: 'Das erste Quartal nach dem Umbau auf CO₂ ohne Reklamation.', test: (p, b, s) => s.modus !== 'daily' && s.co2 && s.co2Seit === s.welle && !b.reklamation },
     { id: 'fgas_frei', icon: '🌍', titel: 'F-Gas-frei', text: 'Ein störungsfreies Quartal mit CO₂ und mindestens 12 Kühlstellen.', test: (p, b) => b.stat.hatCO2 && b.stoerungsfrei && b.stat.anzahlKs >= 12 },
     { id: 'hitzefest', icon: '🔥', titel: 'Hitzefest', text: 'Ein Hitze-Quartal mit transkritischem CO₂-Booster ohne Reklamation.', test: (p, b) => b.stat.hatCO2 && b.stat.transkritisch && !b.reklamation },
+    { id: 'sachkunde', icon: '📜', titel: 'Sachkunde Kälte', text: 'Ersten Verbund im Maschinenraum gültig ausgelegt.', mr: true, test: (p, e) => e.gueltig },
+    { id: 'meisterbrief_mr', icon: '🏆', titel: 'Meisterbrief Maschinenraum', text: 'Im Maschinenraum das Optimum gefunden.', mr: true, test: (p, e) => e.note === '1+' },
+    { id: 'ohne_fu', icon: '🔩', titel: 'Klassisch gestuft', text: 'Gültiger Verbund ohne Frequenzumrichter mit Note 2 oder besser.', mr: true, test: (p, e) => e.gueltig && !e.fu && notenRang(e.note) <= notenRang('2') },
+    { id: 'n_plus_1', icon: '🛟', titel: 'Ausfallsicher', text: 'N+1 gefordert und mit Note 1 oder besser erfüllt.', mr: true, test: (p, e) => e.nPlus1Gefordert && e.gueltig && notenRang(e.note) <= notenRang('1') },
     { id: 'wissen10', icon: '📚', titel: 'Wissensdurst', text: '10 Wissenskarten gesammelt.', test: (p) => p.wissen.length >= 10 },
     { id: 'wissen_alle', icon: '🎓', titel: 'Bibliothekar', text: 'Alle Wissenskarten gesammelt.', test: (p) => G.wissen && p.wissen.length >= G.wissen.KARTEN.length },
     { id: 'tagesaufgabe', icon: '📅', titel: 'Tagesaufgabe', text: 'Erste Tagesaufgabe gelöst.', test: (p, b, s) => s.modus === 'daily' && b.note.note !== '6' && b.note.note !== '5' },
@@ -50,6 +54,7 @@
     if (p.erfolge && typeof p.erfolge === 'object') neu.erfolge = { ...p.erfolge };
     if (Array.isArray(p.wissen)) neu.wissen = p.wissen.slice();
     if (p.daily && typeof p.daily === 'object') neu.daily = { ergebnisse: { ...(p.daily.ergebnisse || {}) }, serie: p.daily.serie || 0, letzterTag: p.daily.letzterTag || null };
+    if (p.maschinenraum && typeof p.maschinenraum === 'object') neu.maschinenraum = { ...p.maschinenraum };
     if (Array.isArray(p.bestenliste)) neu.bestenliste = p.bestenliste.filter(e => e && Number.isFinite(e.welle)).slice(0, 10);
     neu.anleitungGesehen = !!p.anleitungGesehen;
     return neu;
@@ -97,12 +102,32 @@
     }
     const neu = [];
     for (const e of ERFOLGE) {
-      if (p.erfolge[e.id]) continue;
+      if (p.erfolge[e.id] || e.mr) continue;
       let ok = false;
       try { ok = !!e.test(p, b, s); } catch { ok = false; }
       if (ok) { p.erfolge[e.id] = s.datum || new Date().toISOString().slice(0, 10); neu.push(e); }
     }
     return { punkte, neueErfolge: neu, rangAlt, rangNeu: rang(p.punkte), aufgestiegen: rang(p.punkte).index > rangAlt.index };
+  }
+
+  /**
+   * Verbucht einen eigenständigen Maschinenraum-Auftrag. e = { seed, note, gueltig, fu, nPlus1Gefordert }.
+   * Rangpunkte nur für Note 2 oder besser und je Auftrag nur einmal (bzw. die Verbesserung).
+   */
+  function verbucheMaschinenraum(p, e) {
+    const rangAlt = rang(p.punkte);
+    p.maschinenraum ||= {};
+    const alt = p.maschinenraum[e.seed];
+    const wert = n => notenRang(n) <= notenRang('2') ? PUNKTE[n] : 0;
+    const punkte = Math.max(0, wert(e.note) - (alt ? wert(alt) : 0));
+    if (!alt || notenRang(e.note) < notenRang(alt)) p.maschinenraum[e.seed] = e.note;
+    p.punkte += punkte;
+    const neu = [];
+    for (const x of ERFOLGE) {
+      if (!x.mr || p.erfolge[x.id]) continue;
+      if (x.test(p, e)) { p.erfolge[x.id] = new Date().toISOString().slice(0, 10); neu.push(x); }
+    }
+    return { punkte, neueErfolge: neu, rangNeu: rang(p.punkte), aufgestiegen: rang(p.punkte).index > rangAlt.index };
   }
 
   /** Notenschnitt eines Spiels (1+ zählt als 0,7) */
@@ -141,5 +166,5 @@
 
   function heute(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
-  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, spielEnde, eintragen, notenSchnitt, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
+  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, verbucheMaschinenraum, spielEnde, eintragen, notenSchnitt, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

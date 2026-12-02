@@ -93,5 +93,37 @@
     }
   }
 
-  G.diagramm = { zeichne, FARBEN };
+  /**
+   * Jahresdauerlinie: Betriebszustände nach Last sortiert, Breite = Stunden im Jahr.
+   * Blau = Kältebedarf, grüne Linie = mögliche Verbundleistung, rot = Leistungsmangel, orange = Takten über der Grenze.
+   */
+  function zeichneDauerlinie(canvas, zustaende, startsMax) {
+    const dpr = Math.min(3, root.devicePixelRatio || 1);
+    const W = canvas.clientWidth || 320, H = canvas.clientHeight || 170;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = FARBEN.hinter; ctx.fillRect(0, 0, W, H);
+    const z = zustaende.slice().sort((a, b) => b.q - a.q);
+    const summeH = z.reduce((s, x) => s + x.h, 0), qMax = Math.max(...z.map(x => Math.max(x.q, x.kapazitaet))) * 1.12;
+    const rand = { l: 34, r: 8, o: 8, u: 22 };
+    const x = h => rand.l + h / summeH * (W - rand.l - rand.r), y = q => H - rand.u - q / qMax * (H - rand.o - rand.u);
+    ctx.font = '10px system-ui'; ctx.fillStyle = FARBEN.achse; ctx.strokeStyle = FARBEN.raster; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    const schritt = qMax > 60 ? 20 : qMax > 25 ? 10 : 5;
+    for (let q = 0; q <= qMax; q += schritt) { ctx.beginPath(); ctx.moveTo(rand.l, y(q)); ctx.lineTo(W - rand.r, y(q)); ctx.stroke(); ctx.fillText(`${q}`, rand.l - 4, y(q)); }
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    for (let h = 0; h <= 8760; h += 2190) ctx.fillText(`${h} h`, x(h * summeH / 8760), H - rand.u + 4);
+    ctx.save(); ctx.translate(9, rand.o + (H - rand.o - rand.u) / 2); ctx.rotate(-Math.PI / 2); ctx.fillText('kW', 0, 0); ctx.restore();
+    let h0 = 0;
+    for (const s of z) {
+      const x0 = x(h0), x1 = x(h0 + s.h); h0 += s.h;
+      ctx.fillStyle = s.defizit > 0.01 ? 'rgba(255,93,85,.75)' : s.starts > startsMax ? 'rgba(240,166,52,.75)' : 'rgba(56,191,224,.55)';
+      ctx.fillRect(x0 + 0.5, y(s.q), Math.max(1, x1 - x0 - 1), y(0) - y(s.q));
+      ctx.strokeStyle = s.defizit > 0.01 ? '#ff5d55' : '#2fd19a'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(x0, y(s.kapazitaet)); ctx.lineTo(x1, y(s.kapazitaet)); ctx.stroke();
+      if (x1 - x0 > 22) { ctx.fillStyle = '#dfe9eb'; ctx.font = '10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(s.name.split(' ')[0], (x0 + x1) / 2, y(s.q) - 2); }
+    }
+  }
+
+  G.diagramm = { zeichne, zeichneDauerlinie, FARBEN };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

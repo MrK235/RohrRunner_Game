@@ -157,3 +157,14 @@ canvas.logph { width: 100%; height: 240px; display: block; border-radius: 10px; 
 .kw[data-kreis] { cursor: pointer; }
 .bestenliste td { font-size: 12px; }
 .bestenliste small { color: var(--muted); font-weight: 400; }
+canvas.dauerlinie { width: 100%; height: 170px; display: block; border-radius: 10px; border: 1px solid var(--line); margin: 6px 0; }
+.rack { display: flex; flex-direction: column; gap: 6px; }
+.slot { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; }
+.slot.mit-fu { border-color: var(--cyan); }
+.slot-kopf { display: flex; flex-direction: column; min-width: 0; }
+.slot-kopf small { color: var(--muted); font-size: 11px; }
+.slot-knopf { display: flex; gap: 4px; flex: 0 0 auto; }
+.slot-knopf button { width: 34px; height: 34px; border-radius: 9px; background: var(--panel); border: 1px solid var(--line); font-weight: 800; }
+.slot-knopf button.aktiv { background: var(--cyan); color: #06261b; border-color: var(--cyan); font-size: 11px; }
+.slot-knopf button[data-fu] { font-size: 11px; }
+.slot-knopf button:disabled { opacity: .35; }
