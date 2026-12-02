@@ -1,6 +1,6 @@
 # RohrRunner – Ausbaustufe „Maschinenraum“: vom Verbund zur CO₂-Booster-Anlage
 
-> Ideensammlung, Stand 02.12.2026. Noch nichts davon ist umgesetzt. Ziel: das Spiel kältetechnisch konsequent weiterdenken, von der Saugleitung (heute) über die Verbundanlage bis zur transkritischen CO₂-Booster-Anlage. Am Ende stehen Inbetriebnahme und Service. Alles bleibt ein **Spiel**: Spaß und Aha-Momente vor Vollständigkeit.
+> Ideensammlung, Stand 02.12.2026 (ergänzt um die F-Gase-Verordnung, Abschnitt 8). Noch nichts davon ist umgesetzt. Ziel: das Spiel kältetechnisch konsequent weiterdenken, von der Saugleitung (heute) über die Verbundanlage bis zur transkritischen CO₂-Booster-Anlage. Am Ende stehen Inbetriebnahme und Service. Alles bleibt ein **Spiel**: Spaß und Aha-Momente vor Vollständigkeit.
 
 ---
 
@@ -18,16 +18,18 @@ Die Akte greifen ineinander. Der Markt aus dem Endlos-Modus liefert das **Lastpr
 
 ## 2. Akt II – „Maschinenraum“: Anlagen projektieren
 
-### 2.1 Systemstufen (werden nacheinander freigeschaltet)
+### 2.1 Systemstufen (abgestimmt auf die F-Gase-Verordnung, siehe Abschnitt 8)
 
-| Stufe | System | Neue Kältetechnik, die man lernt |
-| --- | --- | --- |
-| 1 | **R448A-Verbund NK** (subkritisch) | Verdichterstufung, Saugdruckregelung, Verflüssiger, Sammler, Ölmanagement |
-| 2 | **R448A NK + TK** (zwei Saugdruckniveaus) | getrennte Verbunde oder gemeinsamer Verflüssiger, Unterkühlung |
-| 3 | **CO₂ subkritisch / Kaskade** | Kaskaden-Plattenwärmeübertrager, Tripelpunkt, Stillstandsdruck |
-| 4 | **CO₂-Booster transkritisch** | LT-Verdichter fördern in die MT-Saugseite, Gaskühler, Hochdruckregelventil (HPV), Mitteldrucksammler, Flashgas-Bypassventil (FGBV) |
-| 5 | **Booster + Parallelverdichter** | Flashgas wirtschaftlich auf Mitteldruck absaugen statt drosseln |
-| 6 | **Booster + Ejektor + Wärmerückgewinnung** | Ejektor nutzt die Entspannungsenergie, WRG über Plattenwärmeübertrager für Heizung und Brauchwasser |
+Die Systemwahl folgt der Leitlinie: **R513A für Pluskühlung und R448A für Tiefkühlung bis unter 40 kW je Verbund, ab 40 kW CO₂-Booster.**
+
+| Stufe | System | Wann | Neue Kältetechnik, die man lernt |
+| --- | --- | --- | --- |
+| 1 | **R513A-Verbund NK** (GWP 631) | NK-Verbund < 40 kW | Verdichterstufung, Saugdruckregelung, Verflüssiger, Sammler, Ölmanagement |
+| 2 | **R448A-Verbund TK** (GWP 1387) | TK-Verbund < 40 kW | zweites Saugdruckniveau, Unterkühlung, Druckgastemperatur bei TK |
+| 3 | **CO₂-Booster transkritisch** (GWP 1) | ab 40 kW, NK und TK in einer Anlage | LT-Verdichter fördern in die MT-Saugseite, Gaskühler, Hochdruckregelventil (HPV), Mitteldrucksammler, Flashgas-Bypassventil (FGBV) |
+| 3b | **Kaskade R513A / CO₂** (Alternative) | ab 40 kW, rechtlich zulässig (siehe 8.1) | Kaskaden-Plattenwärmeübertrager, Tripelpunkt, Stillstandsdruck, Abwägung gegen den Booster |
+| 4 | **Booster + Parallelverdichter** | Ausbau | Flashgas wirtschaftlich auf Mitteldruck absaugen statt drosseln |
+| 5 | **Booster + Ejektor + Wärmerückgewinnung** | Endausbau | Ejektor nutzt die Entspannungsenergie, WRG über Plattenwärmeübertrager für Heizung und Brauchwasser |
 
 ### 2.2 Spielablauf eines Projekts
 
@@ -157,21 +159,69 @@ Bewertet werden Regelgüte (Abweichung über die Zeit), Energie, Warenqualität,
 
 | Phase | Inhalt | Spielbares Ergebnis |
 | --- | --- | --- |
+| F0 | **Endlos-Modus an die F-Gase-Verordnung anpassen:** NK auf R513A umstellen (heute R448A), 40-kW-Anzeige je Verbund, Füllmenge und CO₂-Äquivalent, CO₂-Retrofit als Pflicht-Bauabschnitt (Abschnitt 8.3) | Systemwechsel mitten im Endlos-Spiel |
 | M1 | Stoffdaten R744 und Kreisprozess-Tabellen, log p,h-Diagramm als Komponente | Diagramm zeigt den Kreisprozess des eigenen Marktes |
-| M2 | R448A-Verbund: Verdichterstufung gegen Lastprofil, Jahressimulation, Note | erstes „Maschinenraum“-Level |
+| M2 | R513A-/R448A-Verbund: Verdichterstufung gegen Lastprofil, Jahressimulation, Note | erstes „Maschinenraum“-Level |
 | M3 | Schaltschema-Editor mit Prüfung (Puzzle) und Assistent | freies Bauen mit Fehlerhinweisen |
-| M4 | CO₂-Booster transkritisch (Gaskühler, HPV, Mitteldruck, FGBV) | Booster-Kapitel inkl. Hitzetag |
+| M4 | CO₂-Booster transkritisch (Gaskühler, HPV, Mitteldruck, FGBV), Kaskade als Alternative | Booster-Kapitel inkl. Hitzetag |
 | M5 | Inbetriebnahme: Druckprobe, Evakuieren, Befüllen (Tripelpunkt), Einregeln live | Inbetriebnahme-Modus |
 | M6 | Störungseinsätze als Tagesaufgabe, Parallelverdichter, Ejektor, WRG | Service-Modus und Endausbau |
-
----
 
 ## 7. Offene Fragen
 
 1. **Abstraktionsgrad:** echte Einheiten überall (bar, K, kW) oder für Einsteiger eine vereinfachte Ansicht mit „Experten-Schalter“?
-2. **Reihenfolge:** zuerst R448A-Verbund (einfacher) oder direkt CO₂-Booster (spannender, aktueller)?
+2. **Reihenfolge:** Vorschlag F0 → M1 → M2 (R513A/R448A) → M4 (CO₂). Der Systemwechsel im Endlos-Modus liefert die Motivation für den Booster gleich mit.
 3. **Kopplung:** soll Akt II zwingend auf dem eigenen Endlos-Markt aufbauen oder auch eigenständig spielbar sein?
 4. **Zielgruppe:** reiner Spielspaß, oder auch bewusst Lernmittel für Azubis und Berufsschulen (dann Lehrer-Modus mit festen Aufgaben)?
 5. **Daten:** fiktive Komponenten (empfohlen) oder echte Herstellerdaten mit Genehmigung?
+6. **40-kW-Grenze:** Zählt im Spiel die Leistung je Verbund (so steht es in der Verordnung) oder die Summe des Marktes? Vorschlag: je Verbund, aber das künstliche Aufteilen in mehrere kleine Verbunde wird nicht belohnt (siehe 8.4).
+7. **Kaskade:** als vollwertige Alternative zum Booster oder nur als Lernkapitel?
+
+## 8. F-Gase-Verordnung (EU) 2024/573 als Spielmechanik
+
+### 8.1 Geprüfte Rechtslage (Stand der Recherche Dezember 2026, vor der Umsetzung am Verordnungstext gegenprüfen)
+
+| Regel | Inhalt | Folge im Spiel |
+| --- | --- | --- |
+| **Verkaufsverbot Mehrverdichter-Zentralanlagen** (Anhang IV Nr. 6, seit 1.1.2022) | Gewerbliche Verbundanlagen (mind. zwei parallele Verdichter, gemeinsamer Verflüssiger, mehrere Kühlstellen) mit **≥ 40 kW** dürfen keine F-Gase mit **GWP ≥ 150** enthalten. **Ausnahme:** Im Primärkreis einer **Kaskade** sind GWP < 1500 erlaubt. Wenn Sicherheitsvorschriften am Standort GWP < 150 nicht zulassen, gilt GWP 750 als Grenze. | R513A (631) und R448A (1387) nur in Verbunden < 40 kW. Darüber CO₂-Booster oder Kaskade mit R513A im Primärkreis. |
+| **Wartungsverbot GWP ≥ 2500** (seit 1.1.2025) | Frisches Kältemittel mit GWP ≥ 2500 darf nicht mehr zur Wartung von Kälteanlagen verwendet werden, aufbereitetes bzw. recyceltes bis 2030. | Hintergrund für die Wissenskarte, warum R404A (3922) verschwunden ist. |
+| **Wartungsverbot GWP ≥ 750** (ab 1.1.2032, ortsfeste Kälteanlagen außer Kaltwassersätzen) | Frisches Kältemittel mit GWP ≥ 750 ist für die Wartung verboten, aufbereitetes bzw. recyceltes bleibt zulässig. | **R448A (1387) ist betroffen, R513A (631) nicht.** TK-Anlagen mit R448A werden ab 2032 im Spiel teuer im Unterhalt (nur noch Recyclingware). |
+| **HFKW-Phase-down** | Die Mengen an HFKW werden schrittweise bis auf null reduziert. | Kältemittelpreise steigen im Spielverlauf. |
+| **Dichtheitskontrollen** | Pflichtintervalle nach CO₂-Äquivalent der Füllmenge (GWP × kg). Schwellen und Intervalle am Verordnungstext prüfen. | Füllmenge wird zu einer Spielgröße (8.3). |
+
+Quellen der Recherche: [EUR-Lex, Verordnung (EU) 2024/573](https://eur-lex.europa.eu/eli/reg/2024/573/oj/eng), [Anhang IV (betterregulation)](https://service.betterregulation.com/document/714979), [EU-Kommission: Alternativen in der Kälte](https://climate.ec.europa.eu/areas-action/fluorinated-greenhouse-gases/climate-friendly-alternatives-f-gases/refrigeration_en), [Forum Verlag: Änderungen ab 2025](https://www.forum-verlag.com/fachwissen/bau-und-gebaeudemanagement/f-gase-verordnung/), [fgasprep: Verordnung 2024/573](https://www.fgasprep.co.uk/de/topics/eu2-fgas-law/). Die Sekundärquellen weichen in Details voneinander ab. Maßgeblich ist der Verordnungstext.
+
+**GWP-Werte (Anhang I, AR4-Basis):** R513A 631 · R448A 1387 · R134a 1430 · R404A 3922 · R744 1. Vor der Umsetzung gegen Anhang I prüfen.
+
+### 8.2 Prüfung der Leitlinie
+
+Die Leitlinie **„R513A Pluskühlung, R448A TK bis 40 kW, darüber CO₂-Booster“** ist mit der Verordnung vereinbar. Für die Umsetzung sind fünf Punkte wichtig:
+
+1. **Die 40 kW gelten je Verbundanlage**, nicht je Markt. Ein R513A-NK-Verbund mit 35 kW und ein R448A-TK-Verbund mit 15 kW sind zwei Anlagen unter der Grenze.
+2. **Ein Umbau über 40 kW** ist im Spiel eine neue Anlage und damit CO₂-Pflicht. Das ist eine Vereinfachung, im Detail ist es eine Rechtsfrage.
+3. **R448A hat ein Verfallsdatum:** Ab 2032 ist frisches R448A für die Wartung verboten. Ein TK-Verbund mit R448A ist also auch unter 40 kW nur eine Brückenlösung. R513A ist davon nicht betroffen.
+4. **Kaskade als legaler Sonderweg:** Über 40 kW ist auch eine Kaskade mit R513A im Primärkreis und CO₂ unten zulässig. Im Spiel eignet sie sich als Alternative mit eigenen Vor- und Nachteilen.
+5. **Steckerfertige Kühlmöbel** (in sich geschlossen, z. B. mit Propan R290) sind ein realer Ausweg, um Last aus dem Verbund zu holen. Für sie gelten eigene Regeln, die vor der Umsetzung zu prüfen sind. Spielidee: Last bleibt unter 40 kW, kostet aber Wärme im Verkaufsraum und mehr Strom.
+
+### 8.3 Systemwechsel im Endlos-Modus
+
+| Element | Umsetzung |
+| --- | --- |
+| **Kältemittel je Kreis** | NK-Verbund mit **R513A** (heute im Spiel noch R448A, wird umgestellt), TK-Verbund mit R448A. Physiktabellen für R513A aus RohrRunner erzeugen, das Kältemittel wird dort bereits voll unterstützt. |
+| **40-kW-Anzeige** | Im HUD je Verbund ein Balken „NK 31 / 40 kW“. Ab etwa 85 % gibt es eine Vorwarnung im Briefing: „Der nächste Ausbau bringt den Verbund über 40 kW.“ |
+| **Pflicht-Bauabschnitt „Umstieg auf CO₂“** | Würde ein Verbund 40 kW überschreiten, wird der nächste Bauabschnitt zum Retrofit: Ein CO₂-Booster ersetzt beide Verbunde, NK wird MT, TK wird LT. |
+| **Neue Rohrphysik nach dem Wechsel** | CO₂ hat sehr hohe Dichte im Sauggas, deshalb sind die Rohre **deutlich kleiner** bei gleicher Leistung. Hochdruck-Kupfer (K65, Zollreihe) ist teurer pro Meter. Der Druckverlust in Kelvin ist bei CO₂ klein. RohrRunner liefert R744 mit K65-Reihe bereits (unterkritisch), daraus werden die Tabellen erzeugt. Zu prüfen: eigene Mindestgeschwindigkeit für Steigleitungen bei CO₂. |
+| **Retrofit-Puzzle** | Das alte Netz ist für CO₂-Drücke nicht zugelassen und muss komplett raus. Altkupfer gibt es zum Schrottwert. Der ganze Markt wird neu geplant: ein „zweites Leben“ für den Spielstand mit neuen Regeln. Der Bauherr zahlt einen Retrofit-Auftrag. |
+| **Freiwillig früher umsteigen** | Wer schon unter 40 kW auf CO₂ umsteigt, zahlt mehr Investition, spart aber den Pflicht-Retrofit. Dazu Erfolg „Zukunftssicher“. |
+| **Spielkalender** | Jedes Quartal ist ein echtes Kalenderquartal ab 2026. Ab 2032 verteuert sich der Unterhalt von R448A (Recyclingware, Preissprung), ab dann lohnt sich der Wechsel spürbar. Events: „Kältemittelpreis steigt (Phase-down)“. |
+| **Füllmenge und CO₂-Äquivalent** | Die Füllmenge wird aus Flüssigkeitsleitungslänge und Sammler geschätzt. CO₂-Äquivalent = GWP × kg / 1000. Daraus folgen Dichtheitskontrollen als Kosten in der Quartalsabrechnung und eine Klimabilanz im Bericht. Kurze Leitungen sparen damit auch Kältemittel. |
+| **Wissenskarten** | „F-Gase-Verordnung und 40-kW-Grenze“, „Warum R404A verschwand“, „R513A“, „Wartungsverbot 2032“, „Kaskade als Ausnahme“, „CO₂ als natürliches Kältemittel“ |
+| **Erfolge** | „Zukunftssicher“ (CO₂ vor der Pflicht), „F-Gas-frei“, „Retrofit ohne Reklamation“, „Unter der Dichtheitsprüfpflicht“ |
+
+### 8.4 Spielregeln gegen Schlupflöcher
+
+- Mehrere kleine Verbunde nur so viele, wie der Maschinenraum Platz hat (z. B. je ein NK- und ein TK-Verbund).
+- Das künstliche Aufteilen einer Kühlaufgabe in mehrere F-Gas-Verbunde unter 40 kW wird nicht als Strategie angeboten. Im Spiel gibt es Hinweise auf die Rechtslage statt Punkte dafür.
+- Steckerfertige Möbel sind erlaubt, kosten aber Energie und Raumwärme, also Klimatisierung.
 
 > Wie im ganzen Spiel gilt: Das ist ein Spielmodell zum Lernen und Knobeln, keine Auslegung und keine Anleitung für echte Arbeiten an Kälteanlagen. Arbeiten an CO₂-Anlagen gehören in sachkundige Hände.

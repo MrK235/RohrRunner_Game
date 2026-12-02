@@ -130,4 +130,5 @@ Jedes Kapitel führt **eine** neue Mechanik ein, die direkt aus RohrRunner stamm
 **Umgesetzt (Version 0.3.0):** Endlos-Modus „Die Baustelle wächst“ mit NK/TK-Kreis, Steigleitungen inklusive Doppelsteigleitung, Tagesaufgabe, Profil mit Rängen und Erfolgen, Wissenskarten und Android-APK. Die Ideen „Kampagne“ (2A) und „Monteur-Run“ (2D) sind noch offen.
 
 **Nächste Ausbaustufe: „Maschinenraum“.** Das Spiel eskaliert kältetechnisch weiter: Verbundanlagen bis zur transkritischen CO₂-Booster-Anlage projektieren (Schaltschema-Puzzle, Verdichter, Ventile, Plattenwärmeübertrager, Gaskühler), dazu ein Inbetriebnahme- und Service-Modus zum Einregeln und für die Fehlersuche, live mit log p,h-Diagramm.
-→ Ausführlich in [docs/KONZEPT-MASCHINENRAUM.md](docs/KONZEPT-MASCHINENRAUM.md).
+Die Kältemittelwahl folgt der F-Gase-Verordnung (EU) 2024/573: **R513A für Pluskühlung und R448A für TK bei Verbunden unter 40 kW, darüber CO₂-Booster.** Der Endlos-Modus soll den Systemwechsel als Pflicht-Bauabschnitt („Retrofit auf CO₂“) bekommen.
+→ Ausführlich in [docs/KONZEPT-MASCHINENRAUM.md](docs/KONZEPT-MASCHINENRAUM.md), Abschnitt 8.
