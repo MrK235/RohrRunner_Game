@@ -167,7 +167,7 @@
       const w = el.querySelector('[data-weiter]'); if (w) w.onclick = () => weiterspielen(saved);
       el.querySelector('[data-neu]').onclick = () => hatSpiel ? bestaetige('Neues Endlos-Spiel?', 'Der gespeicherte Markt geht verloren.', neuesEndlos, startbildschirm) : neuesEndlos();
       el.querySelector('[data-daily]').onclick = () => dailyStarten(false);
-      el.querySelector('[data-mr]').onclick = () => { overlay('<div class="eyebrow">MASCHINENRAUM</div><h1>📐 Auftrag wird vorbereitet …</h1>', null, { blockiert: true }); setTimeout(() => maschinenraumFenster({ art: 'auftrag', seed: Math.floor(Math.random() * 1e9) }), 30); };
+      el.querySelector('[data-mr]').onclick = () => { overlay('<div class="eyebrow">MASCHINENRAUM</div><h1>📐 Auftrag wird vorbereitet …</h1><p>Das Planungsbüro rechnet die beste Lösung aus.</p>', null, { blockiert: true }); setTimeout(() => zufallsAuftragOeffnen(), 30); };
       el.querySelector('[data-profil]').onclick = profilSeite;
       el.querySelector('[data-wissen]').onclick = () => wissenSammlung(startbildschirm);
       el.querySelector('[data-anleitung]').onclick = () => anleitung(startbildschirm);
@@ -194,7 +194,7 @@
       <div class="meldung"><b>Geld, Note & Rang</b><span>Jeder Bauabschnitt bringt eine Auftragssumme, was du einsparst, ist dein Gewinn. Die Note vergleicht dein Netz mit dem Planungsbüro und bringt Rangpunkte. Drei Reklamationen oder ein Minus auf dem Konto und der Vertrag ist weg.</span></div>
       <div class="meldung"><b>📅 Tagesaufgabe</b><span>Jeden Tag ein Markt, der für alle gleich ist. Nach der Abgabe siehst du Note und Ergebnis zum Teilen. Unbegrenzt viele Versuche, das beste Ergebnis zählt. Tage in Folge geben eine Serie.</span></div>
       <div class="meldung"><b>📈 Kreisprozess</b><span>Tippe oben auf die kW-Anzeige eines Verbunds: Das log p,h-Diagramm zeigt den Kältekreislauf deines Marktes je Jahreszeit, mit Leistungszahl, Druckgastemperatur und deiner Saugleitung (gelb). Weniger Saugverlust heißt höherer Saugdruck, besserer COP und mehr Effizienzprämie.</span></div>
-      <div class="meldung"><b>⚙️ Maschinenraum</b><span>Lege den Verbund selbst aus: 2–4 Verdichter, höchstens einer mit Frequenzumrichter, dazu der Verflüssiger. Ziel sind die niedrigsten Lebenszykluskosten über 10 Jahre, ohne Leistungsmangel und mit höchstens ${G.maschinenraum.ANNAHMEN.startsMax} Starts pro Stunde. Im Endlos-Spiel ab Bauabschnitt 3 (kW-Anzeige antippen), oder als eigener Auftrag im Hauptmenü.</span></div>
+      <div class="meldung"><b>⚙️ Maschinenraum</b><span>Lege den Verbund selbst aus: 2–4 Verdichter, höchstens einer mit Frequenzumrichter, dazu der Verflüssiger. Ziel sind die niedrigsten Lebenszykluskosten über 10 Jahre, ohne Leistungsmangel und mit höchstens ${G.maschinenraum.ANNAHMEN.startsMax} Starts pro Stunde. Im Endlos-Spiel ab Bauabschnitt 3 (kW-Anzeige antippen), oder als eigener Auftrag im Hauptmenü. Nach dem CO₂-Umstieg legst du den Booster aus: MT- und LT-Verdichter, Parallelverdichter, Gaskühler und Hochdruckventil.</span></div>
       <div class="meldung"><b>⚖️ F-Gase-Verordnung</b><span>Pluskühlung läuft mit R513A, Tiefkühlung mit R448A, aber nur bis ${G.GRENZEN.fgasGrenzeKW} kW je Verbund (Balken oben). Wird ein Verbund größer, ist der Umstieg auf einen CO₂-Booster Pflicht: neues Netz in K65-Hochdruckkupfer, viel kleinere Rohre. Wer früher freiwillig umsteigt, spart sich Kältemittelkosten und Dichtheitskontrollen.</span></div>
       <p style="font-size:12px;color:var(--muted)">Physik: ${physik.quelle}, R513A/R448A in Kupfer (cupromed/cuprofrio), CO₂ in K65, gerade Rohre (cupromed/cuprofrio) mit Zuschlägen für Bögen, T-Stücke und Ölsäcke. Spielmodell, keine Auslegung.</p>
       <div class="aktionen"><button class="primary" data-ok>Alles klar</button></div>`, el => {
@@ -240,7 +240,7 @@
         <button class="secondary" data-reset>🗑 Profil und Spielstände löschen</button>
         <button class="primary" data-ok>Zurück</button>
       </div>
-      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.6.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
+      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.7.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
       const neu = () => { sichern(EINSTELLUNG, einstellungen); einstellungsSeite(zurueck); };
       el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; neu(); };
       el.querySelector('[data-haptik]').onclick = () => { einstellungen.haptik = !einstellungen.haptik; neu(); };
@@ -490,11 +490,13 @@
       ${endlos && !co2 ? `<button class="secondary breit" data-umstieg>${st0.umstiegGeplant ? '↩ CO₂-Umstieg zurücknehmen' : '♻️ Freiwillig auf CO₂ umsteigen (im nächsten Bauabschnitt)'}</button>` : ''}
       ${st0.altTrasse ? '<button class="secondary breit" data-trasse>📐 Alte Trasse übernehmen (kleinste K65-Größe)</button>' : ''}
       ${!co2 && endlos ? (spiel.mrFrei() ? `<button class="primary breit" data-mr>⚙️ Maschinenraum: Verbund auslegen${spiel.maschine(kreis).eigen ? ' (eigene Auslegung)' : ''}</button>` : '<p class="hinweis-klein">⚙️ Der Maschinenraum öffnet ab Bauabschnitt 3.</p>') : ''}
-      ${co2 && endlos ? '<p class="hinweis-klein">⚙️ Die Auslegung des CO₂-Boosters im Maschinenraum folgt in Version 0.7. Bis dahin baut das Planungsbüro.</p>' : ''}
+      ${co2 && endlos ? (spiel.mrFrei() ? `<button class="primary breit" data-booster>🫧 Maschinenraum: CO₂-Booster auslegen${spiel.maschine('BOOSTER').eigen ? ' (eigene Auslegung)' : ''}</button>` : '<p class="hinweis-klein">⚙️ Der Maschinenraum öffnet ab Bauabschnitt 3.</p>') : ''}
       <button class="secondary breit" data-steig>⬆ Steigleitung bearbeiten</button>`);
     const el = $('sheetInhalt');
     const mrKnopf = el.querySelector('[data-mr]');
     if (mrKnopf) mrKnopf.onclick = () => { klack(); maschinenraumFenster({ art: 'endlos', kreis }); };
+    const boKnopf = el.querySelector('[data-booster]');
+    if (boKnopf) boKnopf.onclick = () => { klack(); overlay('<div class="eyebrow">MASCHINENRAUM</div><h1>📐 Planungsbüro rechnet …</h1>', null, { blockiert: true }); setTimeout(() => boosterFenster({ art: 'endlos' }), 30); };
     el.querySelector('[data-steig]').onclick = () => steigFenster(v);
     const saisons = [...G.kreisprozess.JAHRESZEITEN, { ...G.kreisprozess.HITZE, name: 'Hitzetag' }];
     const aktuell = G.kreisprozess.aussentemperatur(st0);
@@ -633,7 +635,7 @@
     const auftrag = endlos ? spiel.mrAuftrag(kontext.kreis) : G.maschinenraum.auftrag(kontext.seed);
     const cache = M.vorberechnen(auftrag), ref = M.referenz(auftrag);
     const m = endlos ? spiel.maschine(kontext.kreis) : null;
-    let design = JSON.parse(JSON.stringify(vorgabe || (endlos ? (m.eigen && m.design ? m.design : ref.design) : { verdichter: [{ k: 3, fu: false }, { k: 3, fu: false }], verfluessiger: 1 })));
+    let design = JSON.parse(JSON.stringify(vorgabe || (endlos ? (m.eigen && m.design ? m.design : ref.design) : kollegenVorschlag(ref.design))));
     const eingebaut = endlos ? JSON.stringify(design) : null;
     const sommer = auftrag.zustaende.findIndex(z => z.q_ === 3 && z.tag && !z.hitze);
     const kreisName = auftrag.kreis === 'TK' ? 'TK' : 'NK';
@@ -651,6 +653,7 @@
         <div class="eyebrow">MASCHINENRAUM · ${kreisName}-VERBUND ${auftrag.medium}</div>
         <h1>⚙️ Verbund auslegen</h1>
         <div class="meldung"><b>${auftrag.markt} · ${auftrag.ort.name}</b><span>Sommer-Tageslast ${zahl(auftrag.qTag)} kW · Nachtlast ${zahl(auftrag.qNacht)} kW · Verdampfung ${auftrag.teV} °C · Saugverlust Netz ${fmtK(auftrag.dT)}${auftrag.nPlus1 ? ' · <b>N+1 gefordert</b>' : ''}</span></div>
+        ${endlos ? '' : '<p class="hinweis-klein">📝 Startvorschlag eines Kollegen – er plant gern etwas knapp. Prüfe ihn kritisch.</p>'}
         <canvas class="dauerlinie"></canvas>
         <p class="hinweis-klein">Jahresdauerlinie: Balken = Kältebedarf, grüne Linie = was dein Verbund in diesem Zustand schafft. Rot = zu wenig Leistung, orange = Verdichter takten zu oft.</p>
         <h2>Verdichter (${design.verdichter.length} von ${K.maxVerdichter})</h2>
@@ -676,7 +679,7 @@
           : `<button class="primary" data-abgeben>▶ Jahr simulieren & abgeben</button><button class="secondary" data-haupt>Hauptmenü</button>`}
         </div>`, el => {
         G.diagramm.zeichneDauerlinie(el.querySelector('canvas.dauerlinie'), b.zustaende, A.startsMax);
-        const neu = f => { f(); klack(); zeichnen(); };
+        const neu = f => { const y = el.scrollTop; f(); klack(); zeichnen(); $('overlayKarte').scrollTop = y; };
         el.querySelectorAll('[data-minus]').forEach(x => x.onclick = () => neu(() => { design.verdichter[+x.dataset.minus].k--; }));
         el.querySelectorAll('[data-plus]').forEach(x => x.onclick = () => neu(() => { design.verdichter[+x.dataset.plus].k++; }));
         el.querySelectorAll('[data-fu]').forEach(x => x.onclick = () => neu(() => { const i = +x.dataset.fu, an = !design.verdichter[i].fu; design.verdichter.forEach(v => { v.fu = false; }); design.verdichter[i].fu = an; }));
@@ -695,30 +698,132 @@
     zeichnen();
   }
 
-  function maschinenraumErgebnis(auftrag, design, b, ref) {
+  // Startvorschlag „eines Kollegen“ für eigenständige Aufträge: knapp daneben (je eine Nummer kleiner, kleinerer Wärmeübertrager, ohne Parallelverdichter)
+  const kleiner = l => l.map(v => ({ k: Math.max(0, v.k - 1), fu: v.fu }));
+  const kollegenVorschlag = d => ({ verdichter: kleiner(d.verdichter), verfluessiger: Math.max(0, d.verfluessiger - 2) });
+  const kollegenVorschlagBooster = d => ({ mt: kleiner(d.mt), lt: kleiner(d.lt), pv: null, gk: Math.max(0, d.gk - 1), hpv: d.hpv });
+  const mbModell = () => G.mbModell || (G.mbModell = G.maschinenraum.erstelleBooster(G.kpModell || (G.kpModell = G.kreisprozess.erstelle(root.RohrKreisprozessDaten))));
+  const boosterText = d => { const B = G.maschinenraum.BOOSTER; return `MT ${d.mt.map(v => B.mt[v.k].id + (v.fu ? ' + FU' : '')).join(' · ')}${d.lt.length ? ` | LT ${d.lt.map(v => B.lt[v.k].id + (v.fu ? ' + FU' : '')).join(' · ')}` : ''} | ${d.pv == null ? 'Bypassventil' : 'Parallelverdichter ' + B.pv[d.pv].id} | ${B.gk[d.gk].id} | ${B.hpv[d.hpv].id}`; };
+  const kgs = v => `${zahl(v, 3)} kg/s`;
+
+  /** CO₂-Booster auslegen. kontext: { art: 'endlos' } oder { art: 'auftrag', seed } */
+  function boosterFenster(kontext, vorgabe) {
+    schliesseSheet();
+    const B = G.maschinenraum.BOOSTER, A = G.maschinenraum.ANNAHMEN, MB = mbModell();
+    const endlos = kontext.art === 'endlos';
+    const auftrag = endlos ? spiel.mrAuftrag('BOOSTER') : G.maschinenraum.boosterAuftrag(kontext.seed);
+    const cache = MB.vorberechnen(auftrag), ref = MB.referenz(auftrag), m = endlos ? spiel.maschine('BOOSTER') : null;
+    const d = JSON.parse(JSON.stringify(vorgabe || (endlos ? (m.eigen && m.design ? m.design : ref.design)
+      : kollegenVorschlagBooster(ref.design))));
+    const eingebaut = endlos ? JSON.stringify(d) : null;
+    const sI = Math.max(0, auftrag.zustaende.findIndex(z => z.q_ === 3 && z.tag && !z.hitze));
+    const hI = auftrag.zustaende.findIndex(z => z.hitze);
+    const zeichnen = () => {
+      const b = MB.bewerte(auftrag, d, cache), bps = cache[d.gk][d.pv == null ? 0 : d.pv + 1], bp = bps[sI];
+      const gruppe = (key, katalog, min, max, titel, bedarf) => `
+        <h2>${titel} (${d[key].length} von ${max})</h2>
+        <p class="hinweis-klein">Sommer-Tag: nötig ${kgs(bedarf)} · ${key === 'mt' ? `Ansauggas ${zahl(bp.e.rhoMT, 0)} kg/m³ (Mischung mit LT-Druckgas${d.pv == null ? ' und Flashgas' : ''})` : `Sauggas ${zahl(bp.e.rhoLT, 0)} kg/m³ bei ${auftrag.teLT} °C`}</p>
+        <div class="rack">${d[key].map((v, i) => `<div class="slot${v.fu ? ' mit-fu' : ''}">
+          <div class="slot-kopf"><b>${katalog[v.k].id}${v.fu ? ' + FU' : ''}</b><small>${katalog[v.k].v} m³/h · ${v.fu ? `${zahl(katalog[v.k].v * bp.kgJeM3h[key] * B.fu.fMin / 50, 3)}–${kgs(katalog[v.k].v * bp.kgJeM3h[key] * B.fu.fMax / 50)}` : kgs(katalog[v.k].v * bp.kgJeM3h[key])} · ${eur(katalog[v.k].preis + (v.fu ? B.fu.preis : 0))}</small></div>
+          <div class="slot-knopf"><button data-g="${key}" data-minus="${i}" ${v.k === 0 ? 'disabled' : ''}>−</button><button data-g="${key}" data-plus="${i}" ${v.k === katalog.length - 1 ? 'disabled' : ''}>+</button><button data-g="${key}" data-fu="${i}" class="${v.fu ? 'aktiv' : ''}">FU</button><button data-g="${key}" data-weg="${i}" ${d[key].length <= min ? 'disabled' : ''}>✕</button></div>
+        </div>`).join('')}</div>
+        ${d[key].length < max ? `<button class="secondary breit" data-g="${key}" data-neu>+ ${key === 'mt' ? 'MT' : 'LT'}-Verdichter</button>` : ''}`;
+      const chips = (feld, liste, text) => liste.map((x, i) => `<button class="groesse${d[feld] === i ? ' aktiv' : ''}" data-feld="${feld}" data-i="${i}">${text(x)}<small>${eur(x.preis)}</small></button>`).join('');
+      const hpvMax = Math.max(...b.zustaende.map(z => z.hpvLast));
+      const gleich = endlos && JSON.stringify(d) === eingebaut;
+      const kosten = endlos ? (b.invest - MB.bewerte(auftrag, JSON.parse(eingebaut), cache).invest) : 0;
+      const flashHitze = cache[d.gk][0][hI].e.x;
+      overlay(`
+        <div class="eyebrow">MASCHINENRAUM · CO₂-BOOSTER R744</div>
+        <h1>🫧 Booster auslegen</h1>
+        <div class="meldung"><b>${auftrag.markt} · ${auftrag.ort.name}</b><span>MT (−10 °C): Tag ${zahl(auftrag.qTag)} kW / Nacht ${zahl(auftrag.qNacht)} kW · LT (−35 °C): ${auftrag.qLT > 0 ? `Tag ${zahl(auftrag.qLT)} kW / Nacht ${zahl(auftrag.qLTNacht)} kW` : 'keine TK'}${auftrag.nPlus1 ? ' · <b>N+1 gefordert</b>' : ''}</span></div>
+        ${endlos ? '' : '<p class="hinweis-klein">📝 Startvorschlag eines Kollegen – er plant gern etwas knapp. Prüfe ihn kritisch.</p>'}
+        <canvas class="dauerlinie"></canvas>
+        <p class="hinweis-klein">Jahresdauerlinie (MT + LT): Balken = Kältebedarf, Linie = was der Booster schafft. Rot = Mangel, orange = Takten über der Grenze.</p>
+        ${gruppe('mt', B.mt, B.mt_min, B.mt_max, 'MT-Verdichter (transkritisch)', bp.e.mMTv)}
+        ${auftrag.qLT > 0 ? gruppe('lt', B.lt, B.lt_min, B.lt_max, 'LT-Verdichter (auf MT-Druck)', bp.e.mLT) : ''}
+        <h2>Flashgas</h2>
+        <p class="hinweis-klein">Am Hitzetag ${zahl(flashHitze * 100, 0)} % Flashgas im Sammler. Ein Parallelverdichter (mit FU) saugt es bei 35 bar ab, sonst geht es über das Bypassventil zur MT-Saugseite.</p>
+        <div class="groessen"><button class="groesse${d.pv == null ? ' aktiv' : ''}" data-pv="-1">Bypass<small>inklusive</small></button>${B.pv.map((x, i) => `<button class="groesse${d.pv === i ? ' aktiv' : ''}" data-pv="${i}">${x.id.replace('CP ', '')} m³/h<small>${eur(x.preis)}</small></button>`).join('')}</div>
+        <h2>Gaskühler (Nennwärme bei 3 K)</h2>
+        <div class="groessen">${chips('gk', B.gk, x => `${x.qNenn} kW`)}</div>
+        <h2>Hochdruckventil</h2>
+        <div class="groessen">${chips('hpv', B.hpv, x => `${zahl(x.mNenn, 2)} kg/s`)}</div>
+        <dl class="werte" style="margin-top:10px">
+          <dt>Investition (inkl. Grundausstattung ${eur(B.grundausstattung)})</dt><dd>${eur(b.invest)}</dd>
+          <dt>Stromkosten je Jahr</dt><dd>${eur(b.energieJahr)}</dd>
+          <dt>Jahresleistungszahl (SCOP)</dt><dd>${zahl(b.scop, 2)}</dd>
+          <dt>Transkritisch</dt><dd>${zahl(b.transH, 0)} h/Jahr · bis ${zahl(b.pMax, 0)} bar</dd>
+          <dt>Gaskühleraustritt Hitzetag</dt><dd>${zahl(b.zustaende[hI].tGK, 1)} °C</dd>
+          <dt>Druckgastemperatur max.</dt><dd class="${b.t2Max > 130 ? 'knapp' : ''}">${zahl(b.t2Max, 0)} °C</dd>
+          <dt>Hochdruckventil max. Auslastung</dt><dd class="${hpvMax > 1 ? 'schlecht' : hpvMax > 0.9 ? 'knapp' : 'gut'}">${zahl(hpvMax * 100, 0)} %</dd>
+          <dt>Schaltspiele (max.)</dt><dd class="${b.startsMax > A.startsMax ? 'schlecht' : 'gut'}">${zahl(b.startsMax)} /h (Grenze ${A.startsMax})</dd>
+          <dt>Leistungsmangel</dt><dd class="${b.mangelH > 0 ? 'schlecht' : 'gut'}">${b.mangelH > 0 ? `${zahl(b.mangelH, 0)} h/Jahr` : 'keiner'}</dd>
+          <dt>N+1 (MT ohne größten ≥ ${Math.round(A.nPlus1Anteil * 100)} %)</dt><dd class="${b.nPlus1 ? 'gut' : auftrag.nPlus1 ? 'schlecht' : ''}">${b.nPlus1 ? 'erfüllt' : 'nicht erfüllt'}${auftrag.nPlus1 ? '' : ' (nicht gefordert)'}</dd>
+          <dt>Lebenszykluskosten ${A.jahre} Jahre</dt><dd><b>${eur(b.lcc)}</b></dd>
+          <dt>Ziel (Planungsbüro)</dt><dd>${endlos ? eur(ref.bewertung.lcc) : '≈ ' + eur(Math.round(ref.bewertung.lcc / 1000) * 1000)}</dd>
+        </dl>
+        <div class="aktionen">
+          ${endlos ? `<button class="primary" data-uebernehmen ${gleich ? 'disabled' : ''}>✔ Übernehmen${gleich ? '' : ` · ${kosten > 0 ? '−' : '+'}${eur(Math.abs(kosten))}`}</button>
+            ${m.eigen ? '<button class="secondary" data-reset>📐 Zurück zur Planungsbüro-Auslegung</button>' : ''}
+            <button class="secondary" data-zu>Schließen</button>`
+          : `<button class="primary" data-abgeben>▶ Jahr simulieren & abgeben</button><button class="secondary" data-haupt>Hauptmenü</button>`}
+        </div>`, el => {
+        G.diagramm.zeichneDauerlinie(el.querySelector('canvas.dauerlinie'), b.zustaende, A.startsMax);
+        const neu = f => { const y = el.scrollTop; f(); klack(); zeichnen(); $('overlayKarte').scrollTop = y; };
+        const kat = g => g === 'mt' ? B.mt : B.lt;
+        el.querySelectorAll('[data-minus]').forEach(x => x.onclick = () => neu(() => { d[x.dataset.g][+x.dataset.minus].k--; }));
+        el.querySelectorAll('[data-plus]').forEach(x => x.onclick = () => neu(() => { d[x.dataset.g][+x.dataset.plus].k++; }));
+        el.querySelectorAll('[data-fu]').forEach(x => x.onclick = () => neu(() => { const l = d[x.dataset.g], i = +x.dataset.fu, an = !l[i].fu; l.forEach(v => { v.fu = false; }); l[i].fu = an; }));
+        el.querySelectorAll('[data-weg]').forEach(x => x.onclick = () => neu(() => { d[x.dataset.g].splice(+x.dataset.weg, 1); }));
+        el.querySelectorAll('[data-neu]').forEach(x => x.onclick = () => neu(() => { d[x.dataset.g].push({ k: Math.min(3, kat(x.dataset.g).length - 1), fu: false }); }));
+        el.querySelectorAll('[data-pv]').forEach(x => x.onclick = () => neu(() => { d.pv = +x.dataset.pv < 0 ? null : +x.dataset.pv; }));
+        el.querySelectorAll('[data-feld]').forEach(x => x.onclick = () => neu(() => { d[x.dataset.feld] = +x.dataset.i; }));
+        const u = el.querySelector('[data-uebernehmen]');
+        if (u) u.onclick = () => { const r = spiel.setzeMaschine('BOOSTER', d); if (r.ok) { klack(2); toast(`Booster umgebaut · ${r.kosten > 0 ? '−' : '+'}${eur(Math.abs(r.kosten))}`); speichern(); hud(); neueWissenMelden(); schliesseOverlay(); } else toast(r.grund, 'warn'); };
+        const rs = el.querySelector('[data-reset]');
+        if (rs) rs.onclick = () => { const r = spiel.maschineZuruecksetzen('BOOSTER'); if (r.ok) { toast(`Planungsbüro-Auslegung eingebaut · ${r.kosten > 0 ? '−' : '+'}${eur(Math.abs(r.kosten))}`); speichern(); hud(); schliesseOverlay(); } };
+        const z = el.querySelector('[data-zu]'); if (z) z.onclick = schliesseOverlay;
+        const h = el.querySelector('[data-haupt]'); if (h) h.onclick = startbildschirm;
+        const a = el.querySelector('[data-abgeben]'); if (a) a.onclick = () => maschinenraumErgebnis(auftrag, d, b, ref, 'booster');
+      }, { blockiert: !endlos });
+    };
+    zeichnen();
+  }
+
+  /** Eigenständiger Auftrag: Verbund oder Booster je nach Seed */
+  function zufallsAuftragOeffnen(seed = Math.floor(Math.random() * 1e9)) {
+    const a = G.maschinenraum.zufallsAuftrag(seed);
+    if (a.art === 'booster') boosterFenster({ art: 'auftrag', seed }); else maschinenraumFenster({ art: 'auftrag', seed });
+  }
+
+  function maschinenraumErgebnis(auftrag, design, b, ref, art = 'verbund') {
     const K = G.maschinenraum.KATALOG, n = G.maschinenraum.note(b, ref.bewertung);
-    const pv = G.profil.verbucheMaschinenraum(profil, { seed: auftrag.seed, note: n.note, gueltig: b.gueltig, fu: design.verdichter.some(v => v.fu), nPlus1Gefordert: auftrag.nPlus1 });
-    profil.wissen = Array.from(new Set([...profil.wissen, 'verdichter', 'fu', 'schaltspiele', 'verfluessiger', 'lcc', 'dauerlinie', ...(auftrag.nPlus1 ? ['redundanz'] : [])]));
+    const booster = art === 'booster';
+    const pv = G.profil.verbucheMaschinenraum(profil, { seed: auftrag.seed, art, note: n.note, gueltig: b.gueltig, pv: booster && design.pv != null,
+      fu: booster ? [...design.mt, ...design.lt].some(v => v.fu) : design.verdichter.some(v => v.fu), nPlus1Gefordert: auftrag.nPlus1 });
+    profil.wissen = Array.from(new Set([...profil.wissen, 'verdichter', 'fu', 'schaltspiele', 'lcc', 'dauerlinie', ...(booster ? ['booster', 'gaskuehler', 'hochdruckventil', 'flashgas', 'kritischer_punkt', ...(design.pv != null ? ['parallelverdichter'] : [])] : ['verfluessiger']), ...(auftrag.nPlus1 ? ['redundanz'] : [])]));
     profilSpeichern();
     const nk = n.note.replace('+', ''), opt = ref.design;
-    overlay(`<div class="eyebrow">MASCHINENRAUM · JAHRESERGEBNIS</div>
+    overlay(`<div class="eyebrow">MASCHINENRAUM · ${booster ? 'CO₂-BOOSTER · ' : ''}JAHRESERGEBNIS</div>
       <h1>${b.gueltig ? '❄️ Ein Jahr Betrieb' : '💥 Das ging schief'}</h1>
       <div class="note"><div class="zahl n${nk}">${n.note}</div><div><b>Note</b><p>${n.text}</p>
         <div style="font-size:12px;color:var(--muted)">Deine Lebenszykluskosten ${eur(b.lcc)} · Optimum ${eur(ref.bewertung.lcc)}</div></div></div>
       <table class="posten">
         <tr><td>Investition</td><td>${eur(b.invest)}</td></tr>
+        ${booster ? `<tr><td>davon Grundausstattung (Sammler, Bypassventil, Sicherheit)</td><td>${eur(G.maschinenraum.BOOSTER.grundausstattung)}</td></tr>` : ''}
         <tr><td>Strom (${G.maschinenraum.ANNAHMEN.jahre} Jahre, SCOP ${zahl(b.scop, 2)})</td><td>${eur(b.energieJahr * G.maschinenraum.ANNAHMEN.jahre)}</td></tr>
         <tr><td>Wartung</td><td>${eur(b.wartung * G.maschinenraum.ANNAHMEN.jahre)}</td></tr>
         ${b.strafe > 0 ? `<tr><td>Risiken (Mangel, Verschleiß, N+1)</td><td class="minus">${eur(b.strafe)}</td></tr>` : ''}
         <tr class="summe"><td>Lebenszykluskosten</td><td>${eur(b.lcc)}</td></tr>
       </table>
-      <div class="meldung"><b>📐 Das Optimum des Planungsbüros</b><span>${opt.verdichter.map(v => verdichterText(v, K)).join(' · ')} · Verflüssiger ${K.verfluessiger[opt.verfluessiger].id}<br>SCOP ${zahl(ref.bewertung.scop, 2)} · Schaltspiele ${zahl(ref.bewertung.startsMax)} /h · Investition ${eur(ref.bewertung.invest)}</span></div>
+      <div class="meldung"><b>📐 Das Optimum des Planungsbüros</b><span>${booster ? boosterText(opt) : `${opt.verdichter.map(v => verdichterText(v, K)).join(' · ')} · Verflüssiger ${K.verfluessiger[opt.verfluessiger].id}`}<br>SCOP ${zahl(ref.bewertung.scop, 2)} · Schaltspiele ${zahl(ref.bewertung.startsMax)} /h · Investition ${eur(ref.bewertung.invest)}</span></div>
       <div class="meldung"><b>${pv.punkte > 0 ? `+${pv.punkte} ⭐ Rangpunkte` : 'Keine Rangpunkte'}</b><span>Rangpunkte gibt es ab Note 2, je Auftrag einmal (oder für eine Verbesserung).</span></div>
       ${pv.aufgestiegen ? `<div class="meldung erfolg"><b>🎉 Aufstieg: ${pv.rangNeu.icon} ${pv.rangNeu.name}</b><span>Glückwunsch!</span></div>` : ''}
       ${pv.neueErfolge.map(e => `<div class="meldung erfolg"><b>${e.icon} ${e.titel}</b><span>${e.text}</span></div>`).join('')}
       <div class="aktionen"><button class="primary" data-nochmal>Nochmal optimieren</button><button class="secondary" data-neu>Neuer Auftrag</button><button class="secondary" data-haupt>Hauptmenü</button></div>`, el => {
-      el.querySelector('[data-nochmal]').onclick = () => maschinenraumFenster({ art: 'auftrag', seed: auftrag.seed }, design);
-      el.querySelector('[data-neu]').onclick = () => maschinenraumFenster({ art: 'auftrag', seed: Math.floor(Math.random() * 1e9) });
+      el.querySelector('[data-nochmal]').onclick = () => (booster ? boosterFenster : maschinenraumFenster)({ art: 'auftrag', seed: auftrag.seed }, design);
+      el.querySelector('[data-neu]').onclick = () => zufallsAuftragOeffnen();
       el.querySelector('[data-haupt]').onclick = startbildschirm;
     }, { blockiert: true });
   }

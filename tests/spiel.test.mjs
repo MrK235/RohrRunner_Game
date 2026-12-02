@@ -512,6 +512,64 @@ test('Maschinenraum-Aufträge: reproduzierbar, Rangpunkte je Auftrag einmal', ()
   assert.equal(P.verbucheMaschinenraum(p, { seed: 78, note: '4', gueltig: true }).punkte, 0, 'erst ab Note 2');
 });
 
+test('CO₂-Booster-Maschinenraum: Physik, Planungsbüro-Optimum, Parallelverdichter', () => {
+  const KP = G.kreisprozess.erstelle(ctx.RohrKreisprozessDaten), MB = G.maschinenraum.erstelleBooster(KP), B = G.maschinenraum.BOOSTER;
+  const a = G.maschinenraum.boosterAuftrag(11), cache = MB.vorberechnen(a);
+  const hI = a.zustaende.findIndex(z => z.hitze), wI = a.zustaende.findIndex(z => z.q_ === 1 && z.tag);
+  // größerer Gaskühler → kühlerer Austritt → niedrigerer Hochdruck
+  assert.ok(cache[4][0][hI].tGK < cache[0][0][hI].tGK && cache[4][0][hI].prozess.pHD <= cache[0][0][hI].prozess.pHD);
+  // Parallelverdichter: im Sommer besserer COP, im Winter kaum Flashgas (läuft nicht)
+  assert.ok(cache[3][3][hI].cop > cache[3][0][hI].cop);
+  assert.equal(cache[3][3][wI].pvAnteil, 0);
+  // Hochdruckventil: im Winter (kleines Druckgefälle) geringere Kapazität je Nennwert
+  assert.ok(cache[3][0][wI].hpvFaktor < cache[3][0][hI].hpvFaktor);
+  // Massenbilanz: MT fördert LT-Gas + MT-Gas + Flashgas über Bypass
+  const e = cache[3][0][hI].e;
+  assert.ok(Math.abs(e.mMTv - (e.mMT + e.mLT + e.mFGBV)) < 1e-12 && Math.abs(e.mGes - (e.mMT + e.mLT + e.mFlash)) < 1e-12);
+  // Optimum des Planungsbüros ist gültig und durch Zufallsauslegungen nicht zu schlagen
+  const ref = MB.referenz(a);
+  assert.ok(ref.bewertung.gueltig && ref.bewertung.transH > 0);
+  assert.equal(G.maschinenraum.note(ref.bewertung, ref.bewertung).note, '1+');
+  const rng = G.referenz.mulberry(7);
+  const zuf = (n, kat) => Array.from({ length: n }, (_, j) => ({ k: Math.floor(rng() * kat.length), fu: j === 0 && rng() < 0.6 }));
+  for (let i = 0; i < 200; i++) {
+    const d = { mt: zuf(2 + Math.floor(rng() * 3), B.mt), lt: zuf(1 + Math.floor(rng() * 3), B.lt), pv: rng() < 0.5 ? null : Math.floor(rng() * B.pv.length), gk: Math.floor(rng() * B.gk.length), hpv: Math.floor(rng() * B.hpv.length) };
+    const b = MB.bewerte(a, d, cache);
+    if (b.gueltig) assert.ok(b.lcc >= ref.bewertung.lcc - 1e-6, 'Optimum schlagen unmöglich');
+  }
+  // zu kleines Hochdruckventil → Leistungsmangel
+  const klein = MB.bewerte(a, { ...ref.design, hpv: 0 }, cache);
+  assert.ok(klein.mangelH > 0 && !klein.gueltig);
+});
+
+test('CO₂-Booster im Endlos-Modus nach dem Umstieg', () => {
+  const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(99));
+  sp.starteBauabschnitt(); referenzUebernehmen(sp.state); sp.geaendert(); sp.quartal();
+  sp.planeUmstieg(true);
+  sp.starteBauabschnitt(); referenzUebernehmen(sp.state); sp.geaendert(); sp.quartal();
+  sp.starteBauabschnitt(); referenzUebernehmen(sp.state); sp.geaendert();
+  assert.ok(sp.state.co2 && sp.mrFrei());
+  assert.equal(sp.setzeMaschine('NK', { verdichter: [{ k: 2, fu: false }, { k: 2, fu: false }], verfluessiger: 1 }).ok, false, 'nach dem Umstieg kein F-Gas-Verbund');
+  const a = sp.mrAuftrag('BOOSTER'), MB = sp.boosterModell(), ref = MB.referenz(a);
+  const d = JSON.parse(JSON.stringify(ref.design)); d.gk = d.gk === 4 ? 3 : d.gk + 1;
+  const g0 = sp.state.geld, r = sp.setzeMaschine('BOOSTER', d);
+  assert.ok(r.ok, r.grund);
+  assert.ok(Math.abs((g0 - sp.state.geld) - (MB.bewerte(a, d).invest - MB.bewerte(a, ref.design).invest)) < 1e-6);
+  const b = sp.quartal();
+  assert.ok(b.posten.some(p => /^Maschinenraum Booster/.test(p.text)), b.posten.map(p => p.text).join(' | '));
+});
+
+test('Booster-Erfolge im Profil', () => {
+  const P = G.profil, p = P.leeresProfil();
+  const r = P.verbucheMaschinenraum(p, { seed: 5, art: 'booster', note: '1', gueltig: true, pv: true, fu: true });
+  assert.ok(p.erfolge.hochdruck_schein && p.erfolge.parallel_profi && !p.erfolge.meisterbrief_booster);
+  assert.equal(r.punkte, P.PUNKTE['1']);
+  P.verbucheMaschinenraum(p, { seed: 6, art: 'booster', note: '1+', gueltig: true, pv: false });
+  assert.ok(p.erfolge.meisterbrief_booster);
+  assert.equal(G.maschinenraum.zufallsAuftrag(10).art, 'booster');
+  assert.notEqual(G.maschinenraum.zufallsAuftrag(13).art, 'booster');
+});
+
 test('Spieleraktionen: verlegen, dimensionieren, rückgängig', () => {
   const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(5));
   sp.starteBauabschnitt();

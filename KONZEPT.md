@@ -1,6 +1,6 @@
 # RohrRunner – Gesamtkonzept
 
-> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.6.0**.
+> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.7.0**.
 >
 > RohrRunner ist ein Knobelspiel für Android (APK über GitHub und PWA), abgeleitet vom Fachprogramm RohrRunner. Es ist ein Spielmodell zum Lernen und Knobeln, keine Auslegung und keine Anleitung für echte Arbeiten an Kälteanlagen.
 
@@ -22,7 +22,7 @@
 | Akt | Modus | Was der Spieler tut | Status |
 | --- | --- | --- | --- |
 | I | **Rohrnetz** | Saugleitungen verlegen und dimensionieren, F-Gas-Verbund bis zum CO₂-Umstieg | ✅ spielbar (Endlos-Modus, Tagesaufgabe) |
-| II | **Maschinenraum** | Verbund bzw. Booster auslegen: Verdichter, Gaskühler, Ventile, Wärmeübertrager, später Schaltschema. **Im Endlos-Markt und eigenständig spielbar.** | ✅ Teil I spielbar (0.6: F-Gas-Verbund), Teil II CO₂-Booster folgt (0.7) |
+| II | **Maschinenraum** | Verbund bzw. Booster auslegen: Verdichter, Gaskühler, Ventile, Wärmeübertrager, später Schaltschema. **Im Endlos-Markt und eigenständig spielbar.** | ✅ spielbar: F-Gas-Verbund (0.6) und CO₂-Booster (0.7) |
 | III | **Inbetriebnahme & Service** | Befüllen, einregeln, Störungen finden, live mit Manometer und log p,h-Diagramm | 💡 geplant |
 
 Die Akte greifen ineinander:
@@ -140,6 +140,22 @@ Kapitel der Kampagne (aktualisiert):
 | Eigenständig | „Maschinenraum-Auftrag“ im Hauptmenü: zufälliger Markt (NK R513A oder TK R448A, < 40 kW), Standort, ggf. N+1-Forderung; Ergebnis mit Auflösung des Optimums, Rangpunkte ab Note 2 je Auftrag einmal |
 | Inhalte | 7 Wissenskarten (Verdichter/Liefergrad, Frequenzumrichter, Schaltspiele, Verflüssigergröße, N+1, Lebenszykluskosten, Jahresdauerlinie), 4 Erfolge (Sachkunde Kälte, Meisterbrief Maschinenraum, Klassisch gestuft, Ausfallsicher) |
 
+### 5.0b Umgesetzt in 0.7.0 (Maschinenraum II, CO₂-Booster)
+
+| Element | Umsetzung |
+| --- | --- |
+| Rack | MT-Gruppe (2–4 Verdichter CT, 1,6–15 m³/h) und LT-Gruppe (1–3 Verdichter CL, 1,2–7 m³/h), je höchstens ein FU; optional ein **Parallelverdichter** CP (2,4–8,6 m³/h) auf Mitteldruck |
+| Kreisprozess | LT fördert in die MT-Saugseite, Mitteldrucksammler 35 bar, Flashgas über FGBV gedrosselt oder vom Parallelverdichter abgesaugt; Hochdruck je Betriebspunkt numerisch auf maximalen COP optimiert; Sauggasdichten aus CoolProp |
+| Gaskühler | 4 Größen (40–160 kW Nennleistung bei 3 K Grädigkeit); Austrittstemperatur t_GK = t_außen + 3 K · Q_ab / Q_nenn, unter 31 °C unterkritisch mit Verflüssigung |
+| Hochdruckventil | 4 Größen (15–80 kW Nennkälteleistung bei 90 bar / 35 °C → 35 bar); Kapazität skaliert mit √(ρ·Δp), deshalb wird das Ventil im **Winter** knapp (geringe Druckdifferenz), nicht am Hitzetag |
+| Parallelverdichter | läuft mit eigenem FU 30–70 Hz; außerhalb des Bereichs übernimmt das FGBV. Spart je nach Jahreszeit ca. 4 % (Winter) bis 10 % (Hitzetag) Strom |
+| Bewertung | wie 0.6: Lebenszykluskosten 10 Jahre gegen das Optimum des Planungsbüros (je Gaskühler und Parallelverdichter-Variante werden MT- und LT-Gruppe getrennt optimiert, dazu das kleinste gültige HPV); zusätzlich Hochdruck- und Druckgastemperaturgrenzen, HPV-Auslastung |
+| Start | Kollegenvorschlag (je Verdichter eine Größe kleiner, Gaskühler eine Nummer kleiner, ohne Parallelverdichter), den man kritisch prüfen muss |
+| Endlos-Markt | nach dem CO₂-Umstieg im Verbund-Fenster („Booster auslegen“), Quartalsabrechnung wie beim F-Gas-Verbund |
+| Eigenständig | Maschinenraum-Auftrag würfelt zu 40 % einen Booster-Markt (MT + LT) |
+| Inhalte | 3 Wissenskarten (Gaskühler, Hochdruckventil, Parallelverdichter), 3 Erfolge (CO₂-Hochdruck-Schein, Meisterbrief Booster, Parallel-Profi) |
+| Annahmen | Katalog, Preise (Grundausstattung 6.000 €, Wartung 220 € je Verdichter und Jahr) und Ventilkennwerte sind fiktiv und plausibel, keine Herstellerdaten |
+
 
 
 ### 5.1 Systemstufen
@@ -233,13 +249,13 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | --- | --- |
 | Planungsnote 1+ bis 6 gegen das Planungsbüro (1+ = billiger als das Büro) | ✅ |
 | Ränge Azubi → Geselle → Kälteanlagenbauer → Meister → Obermeister (Rangpunkte, Tagesaufgabe doppelt) | ✅ |
-| 18 Erfolge, z. B. Ölretter, Meisterstück, Zukunftssicher, F-Gas-frei | ✅ |
-| 27 Wissenskarten | ✅ |
+| 26 Erfolge, z. B. Ölretter, Meisterstück, Zukunftssicher, F-Gas-frei | ✅ |
+| 43 Wissenskarten | ✅ |
 | Notenstatistik im Profil | ✅ |
 | Haptik, Sound, Frost, Öltropfen, pulsierende Warnungen | ✅ |
 | Tagesserie und Emoji-Ergebnis zum Teilen | ✅ |
 | Erfolg „Sachkunde Kälte“ für den ersten gültigen Verbund | ✅ |
-| Zertifikate als Fortschrittstore („CO₂-Hochdruck-Schein“ für den Booster, fiktiv) | 💡 mit 0.7 |
+| Zertifikat „CO₂-Hochdruck-Schein“ (Erfolg für den ersten gültigen Booster, fiktiv) | ✅ 0.7 |
 | Werkstatt/Lager: Komponenten über Rang freischalten | 💡 mit Akt II |
 | Juice für Akt II/III: zitternde Manometer, Abblase-Nebel, Ölschauglas, Lüftergeräusch, transkritisches „Hochklettern“ | 💡 |
 | Ghost/Replay der Planungsbüro-Lösung nach dem Quartal | 💡 klein, jederzeit |
@@ -261,6 +277,7 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | 0.4 | F-Gase-Verordnung: R513A/R448A bis 40 kW je Verbund, Pflicht- und freiwilliger CO₂-Umstieg, Kalender, Füllmenge, CO₂-Tage |
 | 0.5 | Sichtbare Thermodynamik: Kreisprozess aus CoolProp, log p,h-Diagramm, transkritischer Booster mit Hochdruckoptimum, Jahreszeiten, physikalische Effizienzprämie, Offline-Bestenliste |
 | 0.6 | Maschinenraum I: F-Gas-Verbund auslegen (Verdichter, FU, Verflüssiger), Jahresdauerlinie, Lebenszykluskosten gegen das exakte Optimum, im Endlos-Markt und als eigener Auftrag |
+| 0.7 | Maschinenraum II: CO₂-Booster auslegen (MT/LT-Gruppen, Gaskühler, Hochdruckventil, Parallelverdichter), im Endlos-Markt nach dem Umstieg und als eigener Auftrag |
 
 ### 8.2 Nächste Phasen
 
@@ -268,7 +285,6 @@ Reihenfolge nach Abhängigkeit: Jede Phase baut technisch auf der vorherigen auf
 
 | Phase / Version | Inhalt | Spielbares Ergebnis | Baut auf |
 | --- | --- | --- | --- |
-| **2 · 0.7 „Maschinenraum II: CO₂-Booster“** | Gaskühler, HPV, Mitteldruck, FGBV, Parallelverdichter. Der Pflicht-Umstieg wird zum Booster-Auftrag. | Booster-Auslegung inkl. Hitzetag, Zertifikat „CO₂-Hochdruck-Schein“ | 2 |
 | **3 · 0.8 „Inbetriebnahme“** | dynamisches Modell (wenige Bilanzvolumina, PI-Regler), Druckprobe, Evakuieren, Befüllen (Tripelpunkt), Einregeln live, Protokoll | Inbetriebnahme-Modus nach jedem Maschinenraum-Auftrag | 3 |
 | **4 · 0.9 „Service“** | Störungseinsätze als Tagesaufgabe, Ejektor und Wärmerückgewinnung als Endausbau | täglicher Service-Einsatz | 4 |
 | **5 · 1.0 „Kampagne & Release“** | Kampagne (Abschnitt 4) als geführter Einstieg in alle drei Akte, eigener Signaturschlüssel, **APK als GitHub-Release** (kein Store), Fachprüfung der Annahmen (Abschnitt 10) | veröffentlichte 1.0 auf GitHub | 4 |

@@ -145,6 +145,213 @@
     return { bewerte, referenz, regelung, betriebspunkt, vorberechnen };
   }
 
+  // ======================= CO₂-Booster (Maschinenraum II) =======================
+
+  const BOOSTER = {
+    mt: [ // transkritische MT-Verdichter, Hubvolumen bei 50 Hz
+      { id: 'CT 1.6', v: 1.6, preis: 3200 }, { id: 'CT 2.4', v: 2.4, preis: 3700 }, { id: 'CT 3.5', v: 3.5, preis: 4300 }, { id: 'CT 4.8', v: 4.8, preis: 5000 },
+      { id: 'CT 6.5', v: 6.5, preis: 5900 }, { id: 'CT 8.6', v: 8.6, preis: 7000 }, { id: 'CT 11.5', v: 11.5, preis: 8400 }, { id: 'CT 15', v: 15, preis: 10200 }
+    ],
+    lt: [ // LT-Verdichter (Saugseite −35 °C auf MT-Druck)
+      { id: 'CL 1.2', v: 1.2, preis: 2400 }, { id: 'CL 1.8', v: 1.8, preis: 2800 }, { id: 'CL 2.6', v: 2.6, preis: 3300 },
+      { id: 'CL 3.6', v: 3.6, preis: 3900 }, { id: 'CL 5', v: 5, preis: 4600 }, { id: 'CL 7', v: 7, preis: 5500 }
+    ],
+    pv: [ // Parallelverdichter mit Frequenzumrichter (Sammlerdruck → Hochdruck)
+      { id: 'CP 2.4', v: 2.4, preis: 5200 }, { id: 'CP 3.5', v: 3.5, preis: 5900 }, { id: 'CP 4.8', v: 4.8, preis: 6800 },
+      { id: 'CP 6.5', v: 6.5, preis: 7900 }, { id: 'CP 8.6', v: 8.6, preis: 9200 }
+    ],
+    gk: [ // Gaskühler: Nennwärme bei 3 K Abstand zur Außenluft
+      { id: 'GK 40', qNenn: 40, preis: 5600 }, { id: 'GK 60', qNenn: 60, preis: 7200 }, { id: 'GK 85', qNenn: 85, preis: 9000 },
+      { id: 'GK 120', qNenn: 120, preis: 11500 }, { id: 'GK 160', qNenn: 160, preis: 14500 }
+    ],
+    hpv: [ // Hochdruckventil: Nenn-Massenstrom bei 90 bar / 35 °C → 35 bar
+      { id: 'HPV 15', mNenn: 0.15, preis: 900 }, { id: 'HPV 30', mNenn: 0.3, preis: 1300 }, { id: 'HPV 50', mNenn: 0.5, preis: 1800 }, { id: 'HPV 80', mNenn: 0.8, preis: 2400 }
+    ],
+    fu: { preis: 2200, fMin: 30, fMax: 70, verlust: 0.03 },
+    pvLauf: { fMin: 30, fMax: 70 },
+    grundausstattung: 6000,      // Mitteldrucksammler, Bypassventil, Sicherheitsventile, Gaswarnanlage
+    gkAbstandK: 3, wartungJeVerdichter: 220,
+    mt_min: 2, mt_max: 4, lt_min: 1, lt_max: 3
+  };
+
+  function erstelleBooster(KP) {
+    const B = BOOSTER, A = ANNAHMEN;
+    const lambda = pi => Math.max(0.2, 1 - A.schadraum * (Math.pow(pi, 1 / A.polytrope) - 1));
+    const refHpv = { rho: KP.rhoGK(90, 35), dp: 90 - 35 };
+
+    /** Betriebspunkt: Gaskühler-Fixpunkt (Wärmebilanz) und Parallelverdichter-Anteil (Kapazität) */
+    function betriebspunkt(auftrag, z, gk, pv) {
+      const qN = B.gk[gk].qNenn;
+      const opts = { teMT: auftrag.teMT, teMTk: auftrag.teMT + auftrag.dtMT, teLT: auftrag.teLT, teLTk: auftrag.teLT + auftrag.dtLT, qMT: z.q, qLT: z.qLT, tAussen: z.ta, schritt: 1 };
+      let tGK = z.ta + B.gkAbstandK, pvAnteil = pv == null ? 0 : 1, p = null;
+      for (let i = 0; i < 4; i++) {
+        p = KP.booster({ ...opts, tGK, pvAnteil });
+        const waerme = z.q + z.qLT + (p.betrieb.wLT + p.betrieb.wMT + p.betrieb.wPV);
+        tGK = z.ta + B.gkAbstandK * waerme / qN;
+        if (pv != null) { // Parallelverdichter läuft zwischen 30 und 70 Hz; darunter übernimmt das Bypassventil
+          const kap = B.pv[pv].v * lambda(p.pHD / 35) * p.betrieb.rhoPV / 3600, fl = p.betrieb.mFlash;
+          pvAnteil = fl < kap * B.pvLauf.fMin / 50 ? 0 : Math.min(1, kap * B.pvLauf.fMax / 50 / fl);
+        }
+      }
+      p = KP.booster({ ...opts, tGK, pvAnteil });
+      const e = p.betrieb;
+      return { prozess: p, e, tGK, pvAnteil, cop: p.cop,
+        kgJeM3h: { mt: lambda(p.pHD / e.pMT) * e.rhoMT / 3600, lt: lambda(e.pMT / e.pLT) * e.rhoLT / 3600 },
+        hpvFaktor: Math.sqrt(Math.max(0, e.rhoGK * (p.pHD - 35)) / (refHpv.rho * refHpv.dp)) };
+    }
+
+    /** Stufenregelung einer Verdichtergruppe (Mengen in kg/s) – wie im F-Gas-Verbund */
+    function stufe(liste, katalog, kgJeM3h, bedarf, auslegung) {
+      const fu = liste.find(v => v.fu);
+      const fest = liste.filter(v => v !== fu).map(v => ({ v, q: katalog[v.k].v * kgJeM3h })).sort((a, b) => a.q - b.q);
+      const S = [0]; fest.forEach(f => S.push(S[S.length - 1] + f.q));
+      const r = { geliefert: bedarf, defizit: 0, starts: 0, fuLaeuft: false, takt: false };
+      const takte = (x, st) => { const n = 4 * A.startsN0 * x * (1 - x) * st / (0.25 * auslegung); r.starts = Math.max(r.starts, n); r.takt = n > 0.01; };
+      if (bedarf <= 0) return r;
+      if (fu) {
+        const qFu = katalog[fu.k].v * kgJeM3h, mn = qFu * B.fu.fMin / 50, mx = qFu * B.fu.fMax / 50;
+        let k = S.findIndex(x => x + mx >= bedarf);
+        r.fuLaeuft = true;
+        if (k < 0) { k = fest.length; r.defizit = bedarf - (S[k] + mx); r.geliefert = S[k] + mx; return r; }
+        const rest = bedarf - S[k];
+        if (rest >= mn) return r;
+        if (k === 0) { takte(rest / mn, mn); return r; }
+        const unten = S[k - 1] + mx, oben = S[k] + mn; takte((bedarf - unten) / (oben - unten), oben - unten); return r;
+      }
+      if (bedarf > S[S.length - 1]) { r.defizit = bedarf - S[S.length - 1]; r.geliefert = S[S.length - 1]; return r; }
+      const k = S.findIndex(x => x >= bedarf);
+      if (k > 0 && S[k] > bedarf) takte((bedarf - S[k - 1]) / (S[k] - S[k - 1]), S[k] - S[k - 1]);
+      return r;
+    }
+
+    function vorberechnen(auftrag) {
+      return B.gk.map((_, gk) => [null, ...B.pv.map((_, i) => i)].map(pv => auftrag.zustaende.map(z => betriebspunkt(auftrag, z, gk, pv))));
+    }
+    const pvIndex = pv => pv == null ? 0 : pv + 1;
+
+    function bewerte(auftrag, d, cache = vorberechnen(auftrag)) {
+      const bps = cache[d.gk][pvIndex(d.pv)];
+      const nV = d.mt.length + d.lt.length + (d.pv != null ? 1 : 0);
+      const invest = B.grundausstattung + d.mt.reduce((s, v) => s + B.mt[v.k].preis + (v.fu ? B.fu.preis : 0), 0) + d.lt.reduce((s, v) => s + B.lt[v.k].preis + (v.fu ? B.fu.preis : 0), 0)
+        + (d.pv != null ? B.pv[d.pv].preis : 0) + B.gk[d.gk].preis + B.hpv[d.hpv].preis;
+      const sommerI = auftrag.zustaende.findIndex(z => z.q_ === 3 && z.tag && !z.hitze);
+      const ausl = auftrag.zustaende[sommerI >= 0 ? sommerI : 0];
+      const auslBp = bps[sommerI >= 0 ? sommerI : 0];
+      let eKWh = 0, kaelteKWh = 0, defizitKWh = 0, mangelH = 0, startsMax = 0, transH = 0, pMax = 0, t2Max = 0;
+      const zustaende = auftrag.zustaende.map((z, i) => {
+        const bp = bps[i], e = bp.e;
+        const lt = stufe(d.lt, B.lt, bp.kgJeM3h.lt, e.mLT, auslBp.e.mLT || 1e-6);
+        const mt = stufe(d.mt, B.mt, bp.kgJeM3h.mt, e.mMTv, auslBp.e.mMTv);
+        const hpvKap = B.hpv[d.hpv].mNenn * bp.hpvFaktor;
+        const q = z.q + z.qLT;
+        const anteilMT = Math.min(1, mt.geliefert / e.mMTv, hpvKap / e.mGes), anteilLT = Math.min(anteilMT, e.mLT > 0 ? lt.geliefert / e.mLT : 1);
+        const geliefert = z.q * anteilMT + z.qLT * anteilLT, defizit = q - geliefert;
+        const zuschlag = (mt.fuLaeuft ? B.fu.verlust : 0) + (lt.fuLaeuft ? B.fu.verlust * e.wLT / (e.wLT + e.wMT + e.wPV) : 0) + ((mt.takt || lt.takt) ? A.taktverlust : 0);
+        const ekw = (e.wLT * anteilLT + (e.wMT + e.wPV) * anteilMT) * (1 + zuschlag);
+        eKWh += ekw * z.h; kaelteKWh += geliefert * z.h; defizitKWh += defizit * z.h; if (defizit > 0.01) mangelH += z.h;
+        startsMax = Math.max(startsMax, mt.starts, lt.starts);
+        if (bp.prozess.transkritisch) transH += z.h;
+        pMax = Math.max(pMax, bp.prozess.pHD); t2Max = Math.max(t2Max, bp.prozess.t2);
+        return { ...z, q, qMT: z.q, tGK: bp.tGK, pHD: bp.prozess.pHD, cop: bp.cop, transkritisch: bp.prozess.transkritisch, pvAnteil: bp.pvAnteil,
+          kapazitaet: defizit > 0.01 ? geliefert : Math.max(q, maxLeistung(d, bp, z)), geliefert, defizit, starts: Math.max(mt.starts, lt.starts), eKW: ekw, hpvLast: e.mGes / hpvKap };
+      });
+      // N+1: ohne den größten MT-Verdichter im Sommer-Tagbetrieb
+      const mtKap = d.mt.map(v => B.mt[v.k].v * auslBp.kgJeM3h.mt * (v.fu ? B.fu.fMax / 50 : 1));
+      const nPlus1 = d.mt.length > 1 && (mtKap.reduce((a, b) => a + b, 0) - Math.max(...mtKap)) >= A.nPlus1Anteil * auslBp.e.mMTv;
+      const energieJahr = eKWh * A.strompreis, wartung = nV * B.wartungJeVerdichter;
+      const strafe = defizitKWh * A.mangelStrafe * A.jahre + Math.max(0, startsMax - A.startsMax) * A.schaltStrafe + (auftrag.nPlus1 && !nPlus1 ? 5000 : 0);
+      const lcc = invest + A.jahre * (energieJahr + wartung) + strafe;
+      const ltOk = auftrag.qLT > 0 ? d.lt.length >= B.lt_min : true;
+      const gueltig = d.mt.length >= B.mt_min && ltOk && defizitKWh < 1 && startsMax <= A.startsMax && (!auftrag.nPlus1 || nPlus1);
+      return { invest, eKWh, energieJahr, wartung, scop: kaelteKWh / eKWh, startsMax, mangelH, defizitKWh, nPlus1, lcc, strafe, gueltig, zustaende, n: nV, transH, pMax, t2Max };
+    }
+
+    /** größte lieferbare Kälte in einem Zustand (für die Dauerlinie) */
+    function maxLeistung(d, bp, z) {
+      const e = bp.e;
+      const mtMax = d.mt.reduce((s, v) => s + B.mt[v.k].v * bp.kgJeM3h.mt * (v.fu ? B.fu.fMax / 50 : 1), 0);
+      const ltMax = d.lt.reduce((s, v) => s + B.lt[v.k].v * bp.kgJeM3h.lt * (v.fu ? B.fu.fMax / 50 : 1), 0);
+      const hpvKap = B.hpv[d.hpv].mNenn * bp.hpvFaktor;
+      const f = Math.min(mtMax / e.mMTv, hpvKap / e.mGes, e.mLT > 0 ? ltMax / e.mLT : Infinity);
+      return (z.q + z.qLT) * f;
+    }
+
+    /** Planungsbüro: für jede Kombination aus Gaskühler und Parallelverdichter die günstigsten Verdichtergruppen und das kleinste passende Hochdruckventil */
+    function referenz(auftrag) {
+      const cache = vorberechnen(auftrag);
+      const kombis = (n, lo, hi) => { const out = []; const rek = (st, l) => { if (l.length >= lo) out.push(l.slice()); if (l.length === hi) return; for (let k = st; k < n; k++) { l.push(k); rek(k, l); l.pop(); } }; rek(0, []); return out; };
+      const mitFu = k => { const v = [k.map(x => ({ k: x, fu: false }))]; for (const g of new Set(k)) { let s = false; v.push(k.map(x => { const fu = !s && x === g; if (fu) s = true; return { k: x, fu }; })); } return v; };
+      const mtListen = kombis(B.mt.length, B.mt_min, B.mt_max).flatMap(mitFu);
+      const ltListen = auftrag.qLT > 0 ? kombis(B.lt.length, B.lt_min, B.lt_max).flatMap(mitFu) : [[]];
+      let best = null;
+      for (let gk = 0; gk < B.gk.length; gk++) for (const pv of [null, ...B.pv.map((_, i) => i)]) {
+        const bps = cache[gk][pvIndex(pv)];
+        const sI = Math.max(0, auftrag.zustaende.findIndex(z => z.q_ === 3 && z.tag && !z.hitze)), aus = bps[sI];
+        // Gruppen getrennt optimieren: Investition + 10 Jahre (Wartung + Zusatzenergie aus FU/Takten), ohne Mangel und mit erlaubter Taktung
+        const gruppe = (listen, katalog, key, menge, wAnteil) => {
+          let g = null;
+          for (const l of listen) {
+            let ok = true, zus = 0, inv = l.reduce((s, v) => s + katalog[v.k].preis + (v.fu ? B.fu.preis : 0), 0);
+            for (let i = 0; i < bps.length && ok; i++) {
+              const r = stufe(l, katalog, bps[i].kgJeM3h[key], menge(bps[i].e), menge(aus.e) || 1e-6);
+              if (r.defizit > 1e-9 || r.starts > A.startsMax) ok = false;
+              zus += ((r.fuLaeuft ? B.fu.verlust : 0) + (r.takt ? A.taktverlust : 0)) * wAnteil(bps[i].e) * auftrag.zustaende[i].h * A.strompreis;
+            }
+            if (key === 'mt' && auftrag.nPlus1) {
+              const kap = l.map(v => katalog[v.k].v * aus.kgJeM3h.mt * (v.fu ? B.fu.fMax / 50 : 1));
+              if (!(l.length > 1 && kap.reduce((a, b) => a + b, 0) - Math.max(...kap) >= A.nPlus1Anteil * aus.e.mMTv)) ok = false;
+            }
+            const wert = inv + A.jahre * (zus + l.length * B.wartungJeVerdichter);
+            if (ok && (!g || wert < g.wert)) g = { wert, l };
+          }
+          return g;
+        };
+        const mt = gruppe(mtListen, B.mt, 'mt', e => e.mMTv, e => e.wMT + e.wPV);
+        const lt = auftrag.qLT > 0 ? gruppe(ltListen, B.lt, 'lt', e => e.mLT, e => e.wLT) : { wert: 0, l: [] };
+        if (!mt || !lt) continue;
+        const hpv = B.hpv.findIndex(h => bps.every(bp => h.mNenn * bp.hpvFaktor >= bp.e.mGes));
+        if (hpv < 0) continue;
+        const d = { mt: mt.l, lt: lt.l, pv, gk, hpv };
+        const b = bewerte(auftrag, d, cache);
+        if (b.gueltig && (!best || b.lcc < best.b.lcc)) best = { d, b };
+      }
+      return { design: JSON.parse(JSON.stringify(best.d)), bewertung: best.b, cache };
+    }
+
+    return { bewerte, referenz, vorberechnen, betriebspunkt, stufe };
+  }
+
+  /** CO₂-Booster-Auftrag (eigenständig) */
+  function boosterAuftrag(seed) {
+    const rng = G.referenz.mulberry((seed ^ 0x5bd1e995) >>> 0);
+    const ort = STANDORTE[Math.floor(rng() * STANDORTE.length)];
+    const qMT = Math.round((35 + rng() * 55) * 2) / 2, qLT = Math.round((6 + rng() * 26) * 2) / 2;
+    const a = { seed, art: 'booster', medium: 'R744', teMT: -10, teLT: -35, dtMT: Math.round((0.8 + rng() * 0.8) * 10) / 10, dtLT: Math.round((0.8 + rng() * 0.8) * 10) / 10,
+      qTag: qMT, qNacht: Math.round(qMT * (0.5 + rng() * 0.2) * 2) / 2, qLT, qLTNacht: Math.round(qLT * (0.75 + rng() * 0.15) * 2) / 2, ort, nPlus1: rng() < 0.5,
+      markt: ['Vollsortimenter', 'Großmarkt', 'Verbrauchermarkt', 'Logistik-Frischelager'][Math.floor(rng() * 4)] };
+    a.zustaende = boosterProfil(a);
+    return a;
+  }
+
+  function boosterProfil(a) {
+    const mt = lastprofil({ qTag: a.qTag, qNacht: a.qNacht, tVersatz: a.ort.versatz });
+    const lt = lastprofil({ qTag: a.qLT, qNacht: a.qLTNacht, tVersatz: a.ort.versatz });
+    return mt.map((z, i) => ({ ...z, qLT: lt[i].q }));
+  }
+
+  /** Booster-Auftrag aus dem Endlos-Markt (nach dem Umstieg auf CO₂) */
+  function boosterAusMarkt(state, dtMT, dtLT) {
+    const nk = state.kuehlstellen.filter(k => k.kreis === 'NK'), tk = state.kuehlstellen.filter(k => k.kreis === 'TK');
+    const s = (l, f) => l.reduce((x, k) => x + k.kW * (f ? k.nachtFaktor : 1), 0);
+    const a = { art: 'booster', medium: 'R744', teMT: -10, teLT: -35, dtMT: Math.min(2, Math.max(0, dtMT || 0)), dtLT: Math.min(2, Math.max(0, dtLT || 0)),
+      qTag: s(nk), qNacht: s(nk, true), qLT: s(tk), qLTNacht: s(tk, true), ort: { name: 'dein Markt', versatz: 0 }, nPlus1: false, markt: 'Dein Supermarkt' };
+    a.zustaende = boosterProfil(a);
+    return a;
+  }
+
+  /** Eigenständiger Auftrag: zwei von fünf sind CO₂-Booster */
+  function zufallsAuftrag(seed) { return (seed % 5) < 2 ? boosterAuftrag(seed) : auftrag(seed); }
+
   /** Note aus dem Verhältnis zu den Lebenszykluskosten des Optimums */
   function note(b, ref) {
     if (!b.gueltig) {
@@ -187,5 +394,5 @@
     return a;
   }
 
-  G.maschinenraum = { KATALOG, ANNAHMEN, STANDORTE, lastprofil, erstelle, note, auftrag, auftragAusMarkt };
+  G.maschinenraum = { KATALOG, BOOSTER, ANNAHMEN, STANDORTE, lastprofil, erstelle, erstelleBooster, note, auftrag, auftragAusMarkt, boosterAuftrag, boosterAusMarkt, zufallsAuftrag };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

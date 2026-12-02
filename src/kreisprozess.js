@@ -68,35 +68,46 @@
      * Hochdruckventil entspannt in den Mitteldrucksammler (35 bar), Flashgas über das
      * Bypassventil zur MT-Saugseite. Transkritisch wird der Hochdruck auf maximale Leistungszahl optimiert.
      */
-    function booster({ teMT, teMTk, teLT, teLTk, qMT, qLT, tAussen, pHD = null }) {
+    /**
+     * Optionen: tGK = Gaskühler-/Verflüssigeraustritt (sonst Außenluft + 3 K), pvAnteil = Anteil des Flashgases,
+     * den ein Parallelverdichter direkt ab Sammlerdruck verdichtet (Rest über das Bypassventil), schritt = Suchschritt Hochdruck.
+     */
+    function booster({ teMT, teMTk, teLT, teLTk, qMT, qLT, tAussen, pHD = null, tGK: tGKVorgabe = null, pvAnteil = 0, schritt = 0.5 }) {
       const m = M.R744, R = m.sammler;
-      const tGK = tAussen + GASKUEHLER.abstandK;
+      const tGK = tGKVorgabe != null ? tGKVorgabe : tAussen + GASKUEHLER.abstandK;
       const subkritisch = tGK <= GASKUEHLER.subkritischBisC;
       const auswerten = p => {
-        let hGK, tKond = null;
+        let hGK, tKond = null, rhoGK;
         if (subkritisch) {
           tKond = Math.max(GASKUEHLER.minKondC, tGK);
           p = satDruck(tKond); // Verflüssigungsdruck aus der Siedelinie
-          hGK = bilin(m.gk.p, m.gk.t, m.gk.h, p, tKond - GASKUEHLER.unterkuehlungK);
-        } else hGK = bilin(m.gk.p, m.gk.t, m.gk.h, p, tGK);
+          hGK = bilin(m.gk.p, m.gk.t, m.gk.h, p, tKond - GASKUEHLER.unterkuehlungK); rhoGK = bilin(m.gk.p, m.gk.t, m.gk.rho, p, tKond - GASKUEHLER.unterkuehlungK);
+        } else { hGK = bilin(m.gk.p, m.gk.t, m.gk.h, p, tGK); rhoGK = bilin(m.gk.p, m.gk.t, m.gk.rho, p, tGK); }
         const x = Math.min(1, Math.max(0, (hGK - R.hl) / (R.hv - R.hl)));
         const pMT = pSat(m, teMT), pLT = pSat(m, teLT);
         const h1LT = lin(m.te, m.h1, teLT), h5LT = lin(m.te, m.h5, teLTk), h5MT = lin(m.te, m.h5, teMTk), h1MT = lin(m.te, m.h1, teMT);
         const h2LT = bilin(m.te, m.p2, m.h2, teLT, pMT), t2LT = bilin(m.te, m.p2, m.t2, teLT, pMT);
         const mLT = qLT > 0 ? qLT / (h5LT - R.hl) : 0, mMT = qMT / (h5MT - R.hl);
         const mGes = (mLT + mMT) / (1 - x), mFlash = mGes * x;
-        const hMix = (mMT * h1MT + mLT * h2LT + mFlash * R.hv) / mGes;
+        // Flashgas: Anteil pvAnteil verdichtet der Parallelverdichter ab Sammlerdruck, der Rest geht über das Bypassventil zur MT-Saugseite
+        const mPV = mFlash * Math.min(1, Math.max(0, pvAnteil)), mFGBV = mFlash - mPV, mMTv = mMT + mLT + mFGBV;
+        const hMix = (mMT * h1MT + mLT * h2LT + mFGBV * R.hv) / mMTv;
         // MT-Verdichter: Eintrittsüberhitzung aus der Mischenthalpie bestimmen, dann Verdichtung
         const ueh = uebVonH(teMT, hMix);
         const h2MT = trilin(teMT, ueh, p), t2MT = trilin(teMT, ueh, p, 't2');
-        const wLT = mLT * (h2LT - h1LT), wMT = mGes * (h2MT - hMix);
-        return { p, hGK, x, pMT, pLT, h1LT, h5LT, h5MT, h1MT, h2LT, t2LT, hMix, h2MT, t2MT, mLT, mMT, mGes, mFlash, wLT, wMT, tKond, ueh,
-          cop: (qMT + qLT) / (wLT + wMT) };
+        // Parallelverdichter: Sammlerdampf (Taupunkt ≈ 0 °C bei 35 bar) auf Hochdruck
+        const h2PV = mPV > 0 ? trilin(0, 0, p) : null, t2PV = mPV > 0 ? trilin(0, 0, p, 't2') : null;
+        const wLT = mLT * (h2LT - h1LT), wMT = mMTv * (h2MT - hMix), wPV = mPV > 0 ? mPV * (h2PV - R.hv) : 0;
+        // Dichten am Verdichtereintritt (für Hubvolumen × Liefergrad)
+        const rhoLT = lin(m.te, m.rho1, teLT), rhoMT = rhoMt(teMT, ueh), rhoPV = rhoMt(0, 0);
+        return { p, hGK, x, pMT, pLT, h1LT, h5LT, h5MT, h1MT, h2LT, t2LT, hMix, h2MT, t2MT, h2PV, t2PV, mLT, mMT, mGes, mFlash, mPV, mFGBV, mMTv,
+          wLT, wMT, wPV, rhoLT, rhoMT, rhoPV, rhoGK, tKond, ueh, cop: (qMT + qLT) / (wLT + wMT + wPV) };
       };
       const satDruck = t => { // Siededruck aus der Glocke (Spalte 1 = Siedelinie)
         const g = m.glocke; let i = 0; while (i < g.length - 2 && g[i + 1][0] <= t) i++;
         const [t0, p0] = g[i], [t1, p1] = g[i + 1]; return p0 + (p1 - p0) * (t - t0) / (t1 - t0);
       };
+      const rhoMt = (te, ueh) => bilin(m.mt.te, m.mt.ueh, m.mt.rho, te, ueh);
       const uebVonH = (te, h) => {
         const [i, f] = index(m.mt.te, te);
         const reihe = m.mt.hEin[i].map((v, k) => f ? v + (m.mt.hEin[i + 1][k] - v) * f : v);
@@ -115,7 +126,7 @@
       else if (pHD != null) e = auswerten(pHD);
       else {
         let best = null;
-        for (let p = 74; p <= 120; p += 0.5) { const r = auswerten(p); if (r.h2MT != null && Number.isFinite(r.cop) && (!best || r.cop > best.cop)) best = r; }
+        for (let p = 74; p <= 120; p += schritt) { const r = auswerten(p); if (r.h2MT != null && Number.isFinite(r.cop) && (!best || r.cop > best.cop)) best = r; }
         e = best; pOpt = best.p;
       }
       const punkte = [
@@ -132,20 +143,25 @@
         { nr: 11, name: 'MT-Saugleitung am Verbund', p: e.pMT, h: e.h1MT },
         { nr: 12, name: 'LT-Verdampfereintritt', p: pSat(m, teLTk), h: R.hl },
         { nr: 13, name: 'LT-Verdampferaustritt', p: pSat(m, teLTk), h: e.h5LT },
-        { nr: 14, name: 'Flashgas nach Bypassventil', p: e.pMT, h: R.hv }
+        { nr: 14, name: 'Flashgas nach Bypassventil', p: e.pMT, h: R.hv },
+        { nr: 15, name: 'Parallelverdichter-Druckgas', p: e.p, h: e.h2PV, weg: !(e.mPV > 0) }
       ];
       const linien = [
         [12, 13, 'LT-Verdampfer'], [13, 1, 'LT-Saugleitung'], [1, 2, 'LT-Verdichter'], [2, 3, 'Mischung'],
         [9, 10, 'MT-Verdampfer'], [10, 11, 'MT-Saugleitung'], [11, 3, 'Mischung'], [14, 3, 'Mischung'],
         [3, 4, 'MT-Verdichter'], [4, 5, subkritisch ? 'Verflüssiger' : 'Gaskühler'], [5, 6, 'Hochdruckventil'],
-        [6, 7, 'Sammler'], [6, 8, 'Sammler'], [7, 9, 'Expansion MT'], [7, 12, 'Expansion LT'], [8, 14, 'Flashgas-Bypass']
+        [6, 7, 'Sammler'], [6, 8, 'Sammler'], [7, 9, 'Expansion MT'], [7, 12, 'Expansion LT'],
+        ...(e.mFGBV > 1e-9 ? [[8, 14, 'Flashgas-Bypass']] : []), ...(e.mPV > 0 ? [[8, 15, 'Parallelverdichter'], [15, 4, 'Mischung']] : [])
       ];
+      if (!(e.mFGBV > 1e-9)) punkte.find(x => x.nr === 14).weg = true;
       if (!(qLT > 0)) { [1, 2, 12, 13].forEach(n => { punkte.find(x => x.nr === n).weg = true; }); }
-      return { art: 'booster', medium: 'R744', tAussen, tGK, tKond: e.tKond, pHD: e.p, pOpt, t2: e.t2MT, t2LT: e.t2LT, flash: e.x, cop: e.cop,
-        transkritisch: !subkritisch, punkte: punkte.filter(x => !x.weg), linien: linien.filter(l => !(qLT > 0) ? ![1, 2, 12, 13].some(n => l[0] === n || l[1] === n) : true), mFlash: e.mFlash };
+      const sichtbar = new Set(punkte.filter(x => !x.weg).map(x => x.nr));
+      return { art: 'booster', medium: 'R744', tAussen, tGK, tKond: e.tKond, pHD: e.p, pOpt, t2: e.t2MT, t2LT: e.t2LT, flash: e.x, cop: e.cop, betrieb: e,
+        transkritisch: !subkritisch, punkte: punkte.filter(x => !x.weg), linien: linien.filter(l => sichtbar.has(l[0]) && sichtbar.has(l[1])), mFlash: e.mFlash };
     }
 
-    return { verbund, booster, glocke: medium => M[medium].glocke, kritisch: medium => M[medium].tKrit != null ? { t: M[medium].tKrit, p: M[medium].pKrit } : null, pSat: (medium, t) => pSat(M[medium], t), tSatVonP: (medium, p) => tSatVonP(M[medium], p) };
+    const rhoGK = (p, t) => bilin(M.R744.gk.p, M.R744.gk.t, M.R744.gk.rho, p, t);
+    return { verbund, booster, rhoGK, glocke: medium => M[medium].glocke, kritisch: medium => M[medium].tKrit != null ? { t: M[medium].tKrit, p: M[medium].pKrit } : null, pSat: (medium, t) => pSat(M[medium], t), tSatVonP: (medium, p) => tSatVonP(M[medium], p) };
   }
 
   /** Außentemperatur eines Quartals (Hitzewelle überschreibt) */

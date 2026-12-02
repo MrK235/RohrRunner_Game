@@ -105,35 +105,35 @@ function medium(f) {
       out.h2.push(zh); out.t2.push(zt);
     });
     // Gaskühler- bzw. Verflüssigeraustritt: h(p, t)
-    out.gk = { p: [], t: [], h: [] };
+    out.gk = { p: [], t: [], h: [], rho: [] };
     for (let p = 40; p <= 130; p++) out.gk.p.push(p);
     for (let t = 0; t <= 50; t++) out.gk.t.push(t);
     for (const p of out.gk.p) {
-      const zeile = [];
+      const zeile = [], dichte = [];
       for (const t of out.gk.t) {
         let T = t + K;
         if (p * BAR < pKrit) { const ts = tSatDew(f, p * BAR); if (Math.abs(T - ts) < 0.05) T = ts - 0.05; }
-        try { zeile.push(r4(H(f, p * BAR, T))); } catch { zeile.push(null); }
+        try { zeile.push(r4(H(f, p * BAR, T))); dichte.push(r4(D.state(f, 'D', 'P', p * BAR, 'T', T))); } catch { zeile.push(null); dichte.push(null); }
       }
-      out.gk.h.push(zeile);
+      out.gk.h.push(zeile); out.gk.rho.push(dichte);
     }
     // MT-Verdichter im Booster: Ansauggas ist eine Mischung aus MT-Sauggas, LT-Druckgas und Flashgas.
     // Deshalb Verdichtung über (Verdampfung, Eintrittsüberhitzung, Enddruck).
-    out.mt = { te: [], ueh: [], p2: [], hEin: [], h2: [], t2: [] };
+    out.mt = { te: [], ueh: [], p2: [], hEin: [], rho: [], h2: [], t2: [] };
     for (let te = -25; te <= 0; te++) out.mt.te.push(te);
     for (let u = 0; u <= 60; u += 5) out.mt.ueh.push(u);
     for (let p = 35; p <= 130; p++) out.mt.p2.push(p);
     for (const te of out.mt.te) {
       process.stderr.write(':');
-      const pS = D.saturationAtTemperature(f, te + K).dewPressurePa, hE = [], hz = [], tz = [];
+      const pS = D.saturationAtTemperature(f, te + K).dewPressurePa, hE = [], rz = [], hz = [], tz = [];
       for (const u of out.mt.ueh) {
         const tEin = te + K + Math.max(0.2, u);
-        hE.push(r4(H(f, pS, tEin)));
+        hE.push(r4(H(f, pS, tEin))); rz.push(r4(D.state(f, 'D', 'P', pS, 'T', tEin)));
         const zh = [], zt = [];
         for (const p2 of out.mt.p2) { const v = verdichtung(f, pS, tEin, p2 * BAR, pKrit); zh.push(r4(v?.h2)); zt.push(r4(v?.t2)); }
         hz.push(zh); tz.push(zt);
       }
-      out.mt.hEin.push(hE); out.mt.h2.push(hz); out.mt.t2.push(tz);
+      out.mt.hEin.push(hE); out.mt.rho.push(rz); out.mt.h2.push(hz); out.mt.t2.push(tz);
     }
     // Mitteldrucksammler (Receiver) bei 35 bar
     const pMr = 35 * BAR, tMr = tSatDew(f, pMr);
