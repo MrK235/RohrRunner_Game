@@ -14,7 +14,7 @@ rm -rf "$B"; mkdir -p "$B/gen" "$B/classes" "$B/assets/www/src" "$B/assets/www/d
 # 1. Web-Dateien als Assets bündeln (ohne Tests, Tools, Service Worker)
 cp "$ROOT/index.html" "$B/assets/www/"
 cp "$ROOT"/src/*.js "$ROOT"/src/style.css "$B/assets/www/src/"
-cp "$ROOT/data/physik.js" "$B/assets/www/data/"
+cp "$ROOT"/data/*.js "$B/assets/www/data/"
 cp "$ROOT/icons/icon.svg" "$B/assets/www/icons/"
 sed -i '/rel="manifest"/d' "$B/assets/www/index.html"
 

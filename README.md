@@ -3,11 +3,11 @@
 Knobelspiel für Android (APK und PWA) auf Basis von [RohrRunner](https://github.com/MrK235/RohrRunner).
 Du bist Kälteanlagenbauer. Ein Supermarkt wächst Bauabschnitt für Bauabschnitt, und du verlegst die Saugleitungen vom Verbund zu jeder Kühlstelle. Zu dünn heißt, die Ware wird warm. Zu dick heißt teuer, und in der Steigleitung bleibt das Öl liegen. Ziel: das perfekte Netz, besser als das Planungsbüro.
 
-Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **0.4.0**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
+Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **0.5.0**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
 
 ## Android-APK
 
-Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.4.0.apk`](dist/RohrRunner-0.4.0.apk) (Android 7.0+, ca. 84 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
+Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.5.0.apk`](dist/RohrRunner-0.5.0.apk) (Android 7.0+, ca. 84 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
 
 Die APK ist eine schlanke Hülle (WebView) um dieselben Dateien wie die Web-Version, mit nativer Vibration, Teilen-Dialog und Zurück-Taste. Sie ist mit dem **Debug-Schlüssel** `android/debug.keystore` signiert (Passwort `android`, öffentlich bekannt). Das reicht zum Installieren und Testen, für den Play Store braucht es einen eigenen Release-Schlüssel.
 
@@ -40,6 +40,9 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 | **Pflicht-Umstieg auf CO₂-Booster**, sobald ein Verbund 40 kW erreicht (oder freiwillig früher): komplett neues Netz in K65-Hochdruckkupfer (Zoll), MT- und LT-Stufe | natürliches Kältemittel, hohe Drücke, dichtes Sauggas, viel kleinere Rohre |
 | **Spielkalender** ab Q1/2027, steigende HFKW-Preise, Wartungsverbot GWP ≥ 750 ab 2032 | HFKW-Phase-down |
 | **Füllmenge, t CO₂e, Leckage und Dichtheitskontrollen** in der Quartalsabrechnung | Pflichten nach CO₂-Äquivalent |
+| **log p,h-Diagramm** je Verbund (kW-Anzeige antippen), Jahreszeiten Winter bis Hitzetag, COP, Druckgastemperatur, CO₂-Booster transkritisch mit optimiertem Hochdruck | Kreisprozess aus CoolProp-Tabellen |
+| **Effizienzprämie aus dem Kreisprozess**: Stromersparnis durch Saugdruckanhebung bei geringem Saugverlust | gleitende Verflüssigung, Saisoneinfluss |
+| **Offline-Bestenliste** (Top 10) und Tagesaufgaben-Verlauf im Profil | kein Server, kein Konto |
 | **Kosten = Differenz der Materialwerte** | Tauschen kostet nur den Unterschied, Rückbau schreibt den Wert gut |
 | **≤ 20 m/s** | Strömungsgeräusch im Verkaufsraum |
 | **Brandschutzwand der Technikzentrale**, Wände, Stützen | Abschottungen und Kernbohrungen kosten |
@@ -62,6 +65,10 @@ R513A (NK, −10 °C) und R448A (TK, −35 °C) in metrischem Kupfer, R744 (MT �
 
 Das ist ein Spielmodell und keine Auslegung. Für echte Anlagen gilt RohrRunner selbst, und auch dort nur als Vorbemessung.
 
+## Kreisprozess
+
+`data/kreisprozess.js` entsteht mit `node tools/generate-kreisprozess.mjs` (parallel je Kältemittel über `MEDIUM=…`, R448A zusätzlich über `TV_VON`/`TV_BIS`, danach `tools/merge-kreisprozess.mjs`): Nassdampfglocke, Sauggaszustände, Verdichtung mit isentropem Gütegrad 0,65 (Intervallsuche über Druck und Temperatur, auch für die zeotropen Gemische), CO₂-Gaskühlerzustände bis 130 bar und MT-Verdichtung mit variabler Eintrittsüberhitzung. `src/kreisprozess.js` bilanziert daraus den F-Gas-Verbund und den CO₂-Booster (Mitteldrucksammler 35 bar, Flashgas-Bypass, Hochdruck transkritisch auf maximalen COP optimiert).
+
 ## Code
 
 | Datei | Inhalt |
@@ -72,7 +79,8 @@ Das ist ein Spielmodell und keine Auslegung. Für echte Anlagen gilt RohrRunner 
 | `src/welt.js` | Markt, Ausbaustufen, Kühlstellentypen, Ereignisse |
 | `src/wissen.js` | Wissenskarten |
 | `src/spiel.js` | Spielablauf, Transaktionen, Quartalsabrechnung, Noten, Tagesaufgabe |
-| `src/profil.js` | Ränge, Punkte, Erfolge, Notenstatistik, Tagesserie |
+| `src/profil.js` | Ränge, Punkte, Erfolge, Notenstatistik, Tagesserie, Offline-Bestenliste |
+| `src/kreisprozess.js` / `src/diagramm.js` | Kreisprozessmodell (F-Gas-Verbund, CO₂-Booster), log p,h-Diagramm |
 | `android/` | Manifest, Ressourcen und `MainActivity` (WebView-Hülle) |
 | `src/render.js` / `src/main.js` | Canvas-Darstellung, Touch-Eingabe, Oberfläche |
 

@@ -5,7 +5,7 @@ import { createContext, runInContext } from 'node:vm';
 
 const root = new URL('../', import.meta.url);
 const ctx = createContext({ console, Math, JSON });
-for (const f of ['data/physik.js', 'src/physik.js', 'src/netz.js', 'src/referenz.js', 'src/welt.js', 'src/wissen.js', 'src/profil.js', 'src/spiel.js'])
+for (const f of ['data/physik.js', 'data/kreisprozess.js', 'src/physik.js', 'src/kreisprozess.js', 'src/netz.js', 'src/referenz.js', 'src/welt.js', 'src/wissen.js', 'src/profil.js', 'src/spiel.js'])
   runInContext(readFileSync(new URL(f, root), 'utf8'), ctx, { filename: f });
 const G = ctx.RRGame;
 const physik = G.erstellePhysik(ctx.RohrPhysikDaten);
@@ -376,6 +376,60 @@ test('Tagesaufgabe: jeder dritte Tag ist ein CO₂-Markt', () => {
   assert.equal(N.medium(a.state, 'NK'), 'R744');
   assert.equal(b.starteDaily(fgas).co2, false);
   assert.equal(N.medium(b.state, 'NK'), 'R513A');
+});
+
+test('Kreisprozess: COP, Druckgas und transkritischer CO₂-Booster aus CoolProp-Tabellen', () => {
+  const KP = G.kreisprozess.erstelle(ctx.RohrKreisprozessDaten);
+  // F-Gas-Verbund: wärmer draußen → höhere Verflüssigung → kleinerer COP, heißeres Druckgas
+  const w = KP.verbund('R513A', { teVerbund: -10, teKuehlstelle: -8, tAussen: 3 });
+  const h = KP.verbund('R513A', { teVerbund: -10, teKuehlstelle: -8, tAussen: 34 });
+  assert.ok(w.cop > 3.5 && w.cop < 5, `Winter-COP ${w.cop}`);
+  assert.ok(h.cop < w.cop && h.t2 > w.t2 && h.pHD > w.pHD);
+  assert.equal(w.tc, 25, 'Mindestverflüssigung 25 °C');
+  // Saugverlust: tieferer Saugdruck am Verbund → schlechterer COP
+  const tief = KP.verbund('R513A', { teVerbund: -12, teKuehlstelle: -8, tAussen: 19 }), hoch = KP.verbund('R513A', { teVerbund: -10, teKuehlstelle: -8, tAussen: 19 });
+  assert.ok(tief.cop < hoch.cop);
+  assert.ok((hoch.cop / tief.cop - 1) > 0.03 && (hoch.cop / tief.cop - 1) < 0.12, 'etwa 3–5 % je Kelvin');
+  // Energiebilanz: Kälte im Verdampfer + Verdichterarbeit = Wärme im Verflüssiger (bis auf die Saugleitungsüberhitzung)
+  const P = n => w.punkte.find(x => x.nr === n);
+  assert.ok(Math.abs((P(2).h - P(3).h) - ((P(5).h - P(4).h) + (P(2).h - P(1).h) + (P(1).h - P(5).h))) < 1e-6);
+  // CO₂-Booster
+  const b3 = KP.booster({ teMT: -10, teMTk: -8, teLT: -35, teLTk: -33, qMT: 40, qLT: 12, tAussen: 3 });
+  const b34 = KP.booster({ teMT: -10, teMTk: -8, teLT: -35, teLTk: -33, qMT: 40, qLT: 12, tAussen: 34 });
+  assert.equal(b3.transkritisch, false);
+  assert.equal(b34.transkritisch, true);
+  assert.ok(b34.pHD > 80 && b34.pHD < 110, `optimaler Hochdruck ${b34.pHD} bar`);
+  assert.ok(b34.flash > b3.flash && b34.cop < b3.cop && b34.t2 > 100);
+  for (const p of [80, 90, 110]) assert.ok(KP.booster({ teMT: -10, teMTk: -8, teLT: -35, teLTk: -33, qMT: 40, qLT: 12, tAussen: 34, pHD: p }).cop <= b34.cop + 1e-9, `Optimum schlägt ${p} bar`);
+  const k = KP.kritisch('R744');
+  assert.ok(Math.abs(k.t - 30.98) < 0.1 && Math.abs(k.p - 73.77) < 0.1);
+});
+
+test('Effizienzprämie und Jahreszeiten kommen aus dem Kreisprozess', () => {
+  const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(5));
+  sp.starteBauabschnitt(); referenzUebernehmen(sp.state); sp.geaendert();
+  const winter = sp.energie(G.kreisprozess.JAHRESZEITEN[0]), sommer = sp.energie(G.kreisprozess.JAHRESZEITEN[2]);
+  assert.ok(winter[0].cop > sommer[0].cop, 'Sommer kostet mehr Strom');
+  assert.ok(winter[0].Eopt <= winter[0].E);
+  const b = sp.quartal();
+  assert.ok(b.posten.some(p => /Effizienzprämie NK .*COP/.test(p.text)));
+  assert.equal(G.kreisprozess.aussentemperatur({ welle: 3, lastFaktor: 1 }).name, 'Sommer');
+  assert.equal(G.kreisprozess.aussentemperatur({ welle: 3, lastFaktor: 1.12 }).name, 'Hitzewelle');
+});
+
+test('Offline-Bestenliste: Top 10, sortiert, je Spiel ein Eintrag', () => {
+  const P = G.profil, p = P.leeresProfil();
+  const spiel = (seed, welle, geld) => ({ modus: 'endlos', seed, welle, geld, noten: [{ note: '1' }, { note: '2' }], co2: welle > 9 });
+  assert.equal(P.eintragen(p, spiel(1, 5, 1000)), 1);
+  assert.equal(P.eintragen(p, spiel(2, 12, 500)), 1);
+  assert.equal(P.eintragen(p, spiel(1, 8, 2000)), 2, 'gleiches Spiel wird ersetzt, nicht doppelt');
+  assert.equal(p.bestenliste.length, 2);
+  assert.equal(p.bestenliste[0].welle, 12);
+  assert.equal(p.bestenliste[1].schnitt, 1.5);
+  for (let i = 0; i < 12; i++) P.eintragen(p, spiel(100 + i, 3 + i, 0));
+  assert.equal(p.bestenliste.length, 10);
+  assert.equal(P.eintragen(p, { modus: 'daily', welle: 30 }), 0, 'Tagesaufgaben nicht in die Endlos-Liste');
+  assert.equal(P.normalisiere({ bestenliste: [{ welle: 3 }, null, { welle: 'x' }] }).bestenliste.length, 1);
 });
 
 test('Spieleraktionen: verlegen, dimensionieren, rückgängig', () => {

@@ -12,8 +12,6 @@
     stromPreis: 0.30,         // €/kWh
     stundenQuartal: 2190,
     auslastung: 0.7,
-    cop: { NK: 2.8, TK: 1.6 },
-    energieJeK: 0.03,         // +3 % Verdichterenergie je K Saugverlust
     warenverlust: 300,
     verdichterschaden: 600,
     geraeusch: 80,
@@ -58,6 +56,7 @@
 
   function erstelle(physik, gespeichert) {
     const N = G.netz;
+    const kp = () => G.kpModell || (G.kpModell = G.kreisprozess.erstelle(root.RohrKreisprozessDaten));
     let state = gespeichert || G.welt.neuesSpiel(Math.floor(Math.random() * 1e9));
     let undo = [];
     let cache = null;
@@ -252,9 +251,30 @@
       });
     }
 
-    function energieKosten(kreis, a) {
-      const O = OEKONOMIE;
-      return a.verbundenKW * O.auslastung * O.stundenQuartal / O.cop[kreis] * O.stromPreis;
+    /**
+     * Energie aus dem Kreisprozess (CoolProp-Tabellen): Stromkosten je Quartal bei der Außentemperatur
+     * der Jahreszeit, und dieselben Kosten, wenn der Verbund den Saugdruck um die eingesparten Kelvin
+     * anheben könnte (Δt unter der Grenze von 2 K). Die Differenz ist die Effizienzprämie.
+     * Liefert [{kreise:['NK'], name, E, Eopt, cop, prozess}] – beim CO₂-Booster ein Eintrag für MT+LT.
+     */
+    function energie(a, saison = G.kreisprozess.aussentemperatur(state)) {
+      const O = OEKONOMIE, GR = physik.GRENZEN, KP = kp(), f = O.auslastung * O.stundenQuartal * O.stromPreis;
+      const ta = saison.tAussen, te = k => physik.kreisInfo(N.tabelle(state, k)).evaporationC;
+      const dt = k => a.kreise[k] ? a.kreise[k].schlechtesterK : 0;
+      const anhebung = k => Math.max(0, GR.saugVerlustK - dt(k));
+      const q = k => a.kreise[k] ? a.kreise[k].verbundenKW : 0;
+      if (state.co2) {
+        const lauf = (heben) => KP.booster({ teMT: te('NK') + (heben ? anhebung('NK') : 0), teMTk: te('NK') + (heben ? GR.saugVerlustK : dt('NK')),
+          teLT: te('TK') + (heben ? anhebung('TK') : 0), teLTk: te('TK') + (heben ? GR.saugVerlustK : dt('TK')), qMT: Math.max(0.1, q('NK')), qLT: q('TK'), tAussen: ta });
+        const p = lauf(false), p2 = lauf(true), Q = q('NK') + q('TK');
+        return [{ kreise: ['NK', 'TK'], name: 'Booster', E: Q * f / p.cop, Eopt: Q * f / p2.cop, cop: p.cop, prozess: p, saison }];
+      }
+      return ['NK', 'TK'].filter(k => state.verbunde[k] && q(k) > 0).map(k => {
+        const med = N.medium(state, k);
+        const p = KP.verbund(med, { teVerbund: te(k), teKuehlstelle: te(k) + dt(k), tAussen: ta });
+        const p2 = KP.verbund(med, { teVerbund: te(k) + anhebung(k), teKuehlstelle: te(k) + GR.saugVerlustK, tAussen: ta });
+        return { kreise: [k], name: k, E: q(k) * f / p.cop, Eopt: q(k) * f / p2.cop, cop: p.cop, prozess: p, saison };
+      });
     }
 
     /** Wertet ein Quartal Betrieb aus und bucht alles. */
@@ -266,11 +286,6 @@
       posten.push({ text: `Wartungsvertrag (${verbunden} Kühlstellen)`, betrag: verbunden * O.wartungJeKuehlstelle });
       for (const e of kreise) {
         const warm = e.probleme.filter(p => p.art === 'warm' || p.art === 'offen');
-        const E = energieKosten(e.kreis, e);
-        if (!warm.length && e.verbundenKW > 0) {
-          const ersparnis = Math.max(0, GR.saugVerlustK - e.schlechtesterK) * O.energieJeK * E;
-          posten.push({ text: `Effizienzprämie ${e.kreis} (Δt ${fmtK(e.schlechtesterK)} statt ${fmtK(GR.saugVerlustK)})`, betrag: Math.round(ersparnis) });
-        }
         if (warm.length) {
           posten.push({ text: `Warenverlust ${e.kreis}: ${warm.map(p => p.ks.name).join(', ')}`, betrag: -O.warenverlust * warm.length });
           reklamation++;
@@ -282,6 +297,15 @@
         const tot = e.probleme.filter(p => p.art === 'totleitung' || p.art === 'lose');
         if (tot.length) { posten.push({ text: `Totleitungen ${e.kreis}: Öl sammelt sich`, betrag: -O.totleitung * Math.min(3, tot.length) }); wissen('totleitung'); }
       }
+      // Effizienzprämie aus dem Kreisprozess (Jahreszeit, Saugdruckanhebung durch geringen Saugverlust)
+      const saison = G.kreisprozess.aussentemperatur(state), en = energie(a, saison);
+      for (const x of en) {
+        const warm = x.kreise.some(k => a.kreise[k]?.probleme.some(p => p.art === 'warm' || p.art === 'offen'));
+        const name = x.name === 'Booster' ? 'Booster' : x.name;
+        if (!warm) posten.push({ text: `Effizienzprämie ${name} (${saison.icon} ${saison.tAussen} °C, COP ${x.cop.toFixed(2).replace('.', ',')}, Saugdruck +${fmtK(Math.max(0, ...x.kreise.map(k => GR.saugVerlustK - (a.kreise[k]?.schlechtesterK || 0))))})`, betrag: Math.round(Math.max(0, x.E - x.Eopt)) });
+      }
+      if (en.some(x => x.prozess.transkritisch)) wissen('kritischer_punkt');
+      wissen('cop');
       const { jahr } = kalender(state.welle);
       for (const e of kreise) {
         if (!e.verbundenKW) continue;
@@ -323,6 +347,7 @@
         lastFaktor: state.lastFaktor || 1,
         hatTK: !!state.verbunde.TK && Object.values(a.kreise.TK?.kuehlstellen || {}).some(k => k.verbunden),
         hatCO2: !!state.co2,
+        transkritisch: !!state.co2 && G.kreisprozess.aussentemperatur(state).tAussen + G.kreisprozess.GASKUEHLER.abstandK > G.kreisprozess.GASKUEHLER.subkritischBisC,
         tCO2e: ['NK', 'TK'].filter(k => state.verbunde[k]).reduce((sum, k) => sum + N.fuellmenge(state, k, physik).tCO2e, 0)
       };
     }
@@ -370,6 +395,9 @@
       physik, analyse, geaendert, materialwert, verlege, entferneStrecke, dimensioniereStrecke, setzeSteig, rueckgaengig,
       starteBauabschnitt, quartal, streckeVon, starteDaily, tagesErgebnis, neuStarten, planeUmstieg, trasseUebernehmen,
       kalender: () => kalender(state.welle),
+      energie: saison => energie(analyse(), saison),
+      kreisprozess: kp,
+      lerne: id => wissen(id),
       kannNeuStarten: () => !!state.startSnap && state.phase === 'bau',
       kannRueckgaengig: () => undo.length > 0,
       neueWissen: () => neueWissen.splice(0),

@@ -29,6 +29,7 @@
     { id: 'zukunftssicher', icon: '🌱', titel: 'Zukunftssicher', text: 'Freiwillig auf CO₂ umgestiegen, bevor die F-Gase-Verordnung es verlangt hat.', test: (p, b, s) => s.co2Freiwillig && b.stat.hatCO2 },
     { id: 'umstieg', icon: '♻️', titel: 'Umstieg gemeistert', text: 'Das erste Quartal nach dem Umbau auf CO₂ ohne Reklamation.', test: (p, b, s) => s.modus !== 'daily' && s.co2 && s.co2Seit === s.welle && !b.reklamation },
     { id: 'fgas_frei', icon: '🌍', titel: 'F-Gas-frei', text: 'Ein störungsfreies Quartal mit CO₂ und mindestens 12 Kühlstellen.', test: (p, b) => b.stat.hatCO2 && b.stoerungsfrei && b.stat.anzahlKs >= 12 },
+    { id: 'hitzefest', icon: '🔥', titel: 'Hitzefest', text: 'Ein Hitze-Quartal mit transkritischem CO₂-Booster ohne Reklamation.', test: (p, b) => b.stat.hatCO2 && b.stat.transkritisch && !b.reklamation },
     { id: 'wissen10', icon: '📚', titel: 'Wissensdurst', text: '10 Wissenskarten gesammelt.', test: (p) => p.wissen.length >= 10 },
     { id: 'wissen_alle', icon: '🎓', titel: 'Bibliothekar', text: 'Alle Wissenskarten gesammelt.', test: (p) => G.wissen && p.wissen.length >= G.wissen.KARTEN.length },
     { id: 'tagesaufgabe', icon: '📅', titel: 'Tagesaufgabe', text: 'Erste Tagesaufgabe gelöst.', test: (p, b, s) => s.modus === 'daily' && b.note.note !== '6' && b.note.note !== '5' },
@@ -38,7 +39,7 @@
   function leeresProfil() {
     return { version: 1, punkte: 0, quartale: 0, spiele: 0, besteWelle: 0, bestesGeld: 0, serieEins: 0,
       noten: Object.fromEntries(NOTEN.map(n => [n, 0])), erfolge: {}, wissen: [],
-      daily: { ergebnisse: {}, serie: 0, letzterTag: null }, anleitungGesehen: false };
+      daily: { ergebnisse: {}, serie: 0, letzterTag: null }, bestenliste: [], anleitungGesehen: false };
   }
 
   function normalisiere(p) {
@@ -49,6 +50,7 @@
     if (p.erfolge && typeof p.erfolge === 'object') neu.erfolge = { ...p.erfolge };
     if (Array.isArray(p.wissen)) neu.wissen = p.wissen.slice();
     if (p.daily && typeof p.daily === 'object') neu.daily = { ergebnisse: { ...(p.daily.ergebnisse || {}) }, serie: p.daily.serie || 0, letzterTag: p.daily.letzterTag || null };
+    if (Array.isArray(p.bestenliste)) neu.bestenliste = p.bestenliste.filter(e => e && Number.isFinite(e.welle)).slice(0, 10);
     neu.anleitungGesehen = !!p.anleitungGesehen;
     return neu;
   }
@@ -103,8 +105,27 @@
     return { punkte, neueErfolge: neu, rangAlt, rangNeu: rang(p.punkte), aufgestiegen: rang(p.punkte).index > rangAlt.index };
   }
 
-  /** Spielende: Spielzähler und Rekord. */
-  function spielEnde(p, s) { p.spiele++; p.besteWelle = Math.max(p.besteWelle, s.welle); p.bestesGeld = Math.max(p.bestesGeld, Math.round(s.geld)); }
+  /** Notenschnitt eines Spiels (1+ zählt als 0,7) */
+  function notenSchnitt(noten) {
+    const wert = { '1+': 0.7, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6 };
+    const l = (noten || []).map(n => wert[n.note]).filter(Number.isFinite);
+    return l.length ? l.reduce((a, b) => a + b, 0) / l.length : null;
+  }
+
+  /** Trägt ein beendetes oder abgebrochenes Endlos-Spiel in die Offline-Bestenliste ein (Top 10). Gibt den Platz zurück (1–10) oder 0. */
+  function eintragen(p, s, grund) {
+    if (!s || s.modus === 'daily' || !(s.welle >= 1)) return 0;
+    const e = { datum: new Date().toISOString().slice(0, 10), welle: s.welle, geld: Math.round(s.geld), schnitt: notenSchnitt(s.noten), co2: !!s.co2, grund: grund || 'ende', seed: s.seed };
+    const liste = (p.bestenliste || []).filter(x => !(x.seed === e.seed && x.welle <= e.welle));
+    liste.push(e);
+    liste.sort((a, b) => b.welle - a.welle || b.geld - a.geld || (a.schnitt ?? 9) - (b.schnitt ?? 9));
+    p.bestenliste = liste.slice(0, 10);
+    const platz = p.bestenliste.indexOf(e) + 1;
+    return platz;
+  }
+
+  /** Spielende: Spielzähler, Rekord und Bestenliste. */
+  function spielEnde(p, s) { p.spiele++; p.besteWelle = Math.max(p.besteWelle, s.welle); p.bestesGeld = Math.max(p.bestesGeld, Math.round(s.geld)); return eintragen(p, s, 'ende'); }
 
   /** Wissenskarten nachträglich als Erfolge prüfen (z. B. nach einer neuen Karte). */
   function pruefeWissen(p) {
@@ -120,5 +141,5 @@
 
   function heute(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
-  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, spielEnde, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
+  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, spielEnde, eintragen, notenSchnitt, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

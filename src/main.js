@@ -113,9 +113,9 @@
     const grenze = G.GRENZEN.fgasGrenzeKW;
     $('statVerbund').innerHTML = ['NK', 'TK'].filter(k => s.verbunde[k]).map(k => {
       const kw = N.verbundLeistung(s, k), f = N.fuellmenge(s, k, physik);
-      if (!f.medium.fgas) return `<span class="kw co2" title="CO₂-Booster, GWP 1">${kreisName(k)} ${G.welt.fmt(kw)} kW · GWP 1</span>`;
+      if (!f.medium.fgas) return `<span class="kw co2" data-kreis="${k}" title="CO₂-Booster, GWP 1">📈 ${kreisName(k)} ${G.welt.fmt(kw)} kW · GWP 1</span>`;
       const anteil = kw / grenze;
-      return `<span class="kw ${anteil >= 0.8 ? 'warn' : ''}" title="F-Gase-Verordnung: ab ${grenze} kW je Verbund nur GWP < 150"><i style="width:${Math.min(100, anteil * 100).toFixed(0)}%"></i>${k} ${G.welt.fmt(kw)}/${grenze} kW · ${G.welt.fmt(f.tCO2e)} t CO₂e</span>`;
+      return `<span class="kw ${anteil >= 0.8 ? 'warn' : ''}" data-kreis="${k}" title="F-Gase-Verordnung: ab ${grenze} kW je Verbund nur GWP < 150"><i style="width:${Math.min(100, anteil * 100).toFixed(0)}%"></i>📈 ${k} ${G.welt.fmt(kw)}/${grenze} kW · ${G.welt.fmt(f.tCO2e)} t CO₂e</span>`;
     }).join('') + (s.umstiegGeplant ? '<span class="kw co2">♻️ CO₂-Umstieg beantragt</span>' : '');
     if (groessenSchluessel !== tkVon(kreisAktiv)) groessenLeiste();
     const mat = spiel.materialwert();
@@ -157,7 +157,7 @@
         <button class="${hatSpiel ? 'secondary' : 'primary'}" data-neu>Neues Endlos-Spiel</button>
         <button class="secondary" data-daily>📅 Tagesaufgabe${tag ? ` · heute Note ${tag.note}` : ''}${profil.daily.serie > 0 ? ` · 🔥 ${profil.daily.serie}` : ''}</button>
         <div class="raster">
-          <button class="secondary" data-profil>🏆 Profil</button>
+          <button class="secondary" data-profil>🏆 Profil & Bestenliste</button>
           <button class="secondary" data-wissen>📚 Wissen</button>
           <button class="secondary" data-anleitung>❓ Anleitung</button>
           <button class="secondary" data-einstellungen>⚙ Einstellungen</button>
@@ -191,6 +191,7 @@
       <div class="meldung"><b>Die drei Regeln</b><span>① Je Kühlstelle höchstens ${fmtK(G.GRENZEN.saugVerlustK)} Saugverlust. ② Nur in den senkrechten Steigleitungen: nachts mindestens ${G.GRENZEN.vMinSteigMS} m/s (bei CO₂ weniger), sonst bleibt das Öl liegen (Nachtabdeckung halbiert die Last). ③ Über ${G.GRENZEN.vMaxMS} m/s pfeift das Rohr.</span></div>
       <div class="meldung"><b>Geld, Note & Rang</b><span>Jeder Bauabschnitt bringt eine Auftragssumme, was du einsparst, ist dein Gewinn. Die Note vergleicht dein Netz mit dem Planungsbüro und bringt Rangpunkte. Drei Reklamationen oder ein Minus auf dem Konto und der Vertrag ist weg.</span></div>
       <div class="meldung"><b>📅 Tagesaufgabe</b><span>Jeden Tag ein Markt, der für alle gleich ist. Nach der Abgabe siehst du Note und Ergebnis zum Teilen. Unbegrenzt viele Versuche, das beste Ergebnis zählt. Tage in Folge geben eine Serie.</span></div>
+      <div class="meldung"><b>📈 Kreisprozess</b><span>Tippe oben auf die kW-Anzeige eines Verbunds: Das log p,h-Diagramm zeigt den Kältekreislauf deines Marktes je Jahreszeit, mit Leistungszahl, Druckgastemperatur und deiner Saugleitung (gelb). Weniger Saugverlust heißt höherer Saugdruck, besserer COP und mehr Effizienzprämie.</span></div>
       <div class="meldung"><b>⚖️ F-Gase-Verordnung</b><span>Pluskühlung läuft mit R513A, Tiefkühlung mit R448A, aber nur bis ${G.GRENZEN.fgasGrenzeKW} kW je Verbund (Balken oben). Wird ein Verbund größer, ist der Umstieg auf einen CO₂-Booster Pflicht: neues Netz in K65-Hochdruckkupfer, viel kleinere Rohre. Wer früher freiwillig umsteigt, spart sich Kältemittelkosten und Dichtheitskontrollen.</span></div>
       <p style="font-size:12px;color:var(--muted)">Physik: ${physik.quelle}, R513A/R448A in Kupfer (cupromed/cuprofrio), CO₂ in K65, gerade Rohre (cupromed/cuprofrio) mit Zuschlägen für Bögen, T-Stücke und Ölsäcke. Spielmodell, keine Auslegung.</p>
       <div class="aktionen"><button class="primary" data-ok>Alles klar</button></div>`, el => {
@@ -219,6 +220,10 @@
       </div>
       <h2>Meine Noten</h2>
       <div class="hist">${G.profil.NOTEN.map(n => `<div><span>${profil.noten[n] || 0}</span><i class="n${n.replace('+', '')}" style="height:${Math.max(3, Math.round((profil.noten[n] || 0) / max * 64))}px"></i><b>${n}</b></div>`).join('')}</div>
+      <h2>🏆 Bestenliste (Endlos)</h2>
+      ${profil.bestenliste.length ? `<table class="posten bestenliste"><tr><td><b>#</b></td><td><b>Bauabschnitt</b></td><td><b>Konto</b></td><td><b>Ø Note</b></td></tr>${profil.bestenliste.map((x, i) => `<tr><td>${i + 1}</td><td>${x.welle}${x.co2 ? ' 🫧' : ''}${x.grund === 'abgebrochen' ? ' <small>(abgebrochen)</small>' : ''}<br><small>${x.datum.split('-').reverse().join('.')}</small></td><td>${eur(x.geld)}</td><td>${x.schnitt == null ? '–' : x.schnitt.toFixed(1).replace('.', ',')}</td></tr>`).join('')}</table>` : '<p>Noch kein Spiel beendet. Ein Spiel kommt in die Liste, wenn es endet oder du ein neues beginnst.</p>'}
+      <h2>📅 Tagesaufgaben</h2>
+      ${Object.keys(profil.daily.ergebnisse).length ? `<table class="posten">${Object.entries(profil.daily.ergebnisse).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 14).map(([d, x]) => `<tr><td>${d.split('-').reverse().join('.')}</td><td>Note ${x.note} · ${Math.round(x.ratio * 100)} %</td></tr>`).join('')}</table>` : '<p>Noch keine Tagesaufgabe gelöst.</p>'}
       <h2>Erfolge ${frei} / ${erfolge.length}</h2>
       ${erfolge.map(e => profil.erfolge[e.id] ? `<div class="meldung erfolg"><b>${e.icon} ${e.titel}</b><span>${e.text}</span></div>` : `<div class="meldung gesperrt"><b>🔒 ${e.titel}</b><span>${e.text}</span></div>`).join('')}
       <div class="aktionen"><button class="primary" data-ok>Zurück</button></div>`, el => { el.querySelector('[data-ok]').onclick = inStart ? startbildschirm : menue; }, { blockiert: true });
@@ -232,7 +237,7 @@
         <button class="secondary" data-reset>🗑 Profil und Spielstände löschen</button>
         <button class="primary" data-ok>Zurück</button>
       </div>
-      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.4.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
+      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.5.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
       const neu = () => { sichern(EINSTELLUNG, einstellungen); einstellungsSeite(zurueck); };
       el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; neu(); };
       el.querySelector('[data-haptik]').onclick = () => { einstellungen.haptik = !einstellungen.haptik; neu(); };
@@ -269,6 +274,8 @@
 
   // ---------- Endlos-Modus ----------
   function neuesEndlos() {
+    const alt = laden(SPEICHER);
+    if (alt && alt.version === 1 && alt.phase !== 'ende' && alt.welle > 1) { G.profil.eintragen(profil, alt, 'abgebrochen'); profilSpeichern(); }
     modus = 'endlos'; inStart = false;
     spiel = G.spiel.erstelle(physik);
     spiel.state.wissen = profil.wissen.slice();
@@ -296,7 +303,7 @@
     const neu = spiel.neueWissen();
     syncWissen();
     overlay(`
-      <div class="eyebrow">BAUABSCHNITT ${b.welle} · ${b.kalender.q}. QUARTAL ${b.kalender.jahr}</div>
+      <div class="eyebrow">BAUABSCHNITT ${b.welle} · ${b.kalender.q}. QUARTAL ${b.kalender.jahr} · ${G.kreisprozess.aussentemperatur(spiel.state).icon} ${G.kreisprozess.aussentemperatur(spiel.state).name.toUpperCase()} ${G.kreisprozess.aussentemperatur(spiel.state).tAussen} °C</div>
       <h1>${b.welle === 1 ? 'Neuer Auftrag!' : b.umstieg ? (b.umstieg.freiwillig ? '♻️ Umstieg auf CO₂' : '🚫 Pflicht-Umstieg auf CO₂') : 'Neue Bauphase'}</h1>
       ${b.meld.map(m => `<div class="meldung"><b>${m.titel}</b><span>${m.text}</span></div>`).join('')}
       <table class="posten"><tr><td>Auftragssumme (inkl. Material)</td><td class="plus">+${eur(b.auftrag)}</td></tr>
@@ -393,7 +400,7 @@
     if (modus === 'daily') { tagesAbschluss(); return; }
     const b = spiel.quartal();
     const pv = G.profil.verbuche(profil, b, spiel.state, spiel.state.wissen);
-    if (b.ende) G.profil.spielEnde(profil, spiel.state);
+    const platz = b.ende ? G.profil.spielEnde(profil, spiel.state) : 0;
     profilSpeichern();
     speichern();
     const neu = spiel.neueWissen();
@@ -412,7 +419,7 @@
       ${pv.neueErfolge.map(e => `<div class="meldung erfolg"><b>🏅 ${e.titel}</b><span>${e.text}</span></div>`).join('')}
       ${b.reklamationNeu > 0 ? `<div class="meldung"><b>⚠ Reklamation!</b><span>${spiel.state.reklamationen} von ${G.spiel.OEKONOMIE.maxReklamationen}. Ein störungsfreies Quartal baut eine ab.</span></div>` : b.reklamationNeu < 0 ? '<div class="meldung"><b>🤝 Vertrauen zurückgewonnen</b><span>Eine Reklamation ist gestrichen.</span></div>' : ''}
       ${neu.map(id => wissensKarte(id)).join('')}
-      ${b.ende ? `<div class="meldung"><b>${b.ende}</b><span>Du hast ${spiel.state.welle} Bauabschnitte geschafft.${spiel.state.welle >= profil.besteWelle ? ' 🏆 Rekord!' : ''}</span></div>` : ''}
+      ${b.ende ? `<div class="meldung"><b>${b.ende}</b><span>Du hast ${spiel.state.welle} Bauabschnitte geschafft.${platz ? ` 🏆 Platz ${platz} in deiner Bestenliste.` : ''}</span></div>` : ''}
       <div class="aktionen">${b.ende ? '<button class="primary" data-neu>Neues Spiel</button><button class="secondary" data-haupt>Hauptmenü</button>' : '<button class="primary" data-weiter>Nächster Bauabschnitt ▶</button>'}</div>`, el => {
       const w = el.querySelector('[data-weiter]'); if (w) w.onclick = naechsterAbschnitt;
       const n = el.querySelector('[data-neu]'); if (n) n.onclick = neuesEndlos;
@@ -449,7 +456,6 @@
     const st0 = spiel.state, e = spiel.analyse().kreise[kreis], GR = G.GRENZEN, O = G.spiel.OEKONOMIE;
     const v = st0.verbunde[kreis], tk = tkVon(kreis), info = physik.kreisInfo(tk);
     const st = e.steig.find(x => x.ref === v);
-    const energie = e.verbundenKW * O.auslastung * O.stundenQuartal / O.cop[kreis] * O.stromPreis;
     const f = N.fuellmenge(st0, kreis, physik), kw = N.verbundLeistung(st0, kreis), kal = spiel.kalender();
     const pj = G.spiel.pruefungenProJahr(f.tCO2e, f.medium.fgas), preisKg = G.spiel.kaeltemittelPreis(N.medium(st0, kreis), kal.jahr);
     const co2 = !f.medium.fgas;
@@ -460,11 +466,14 @@
         <dt>Angeschlossen / gesamt</dt><dd>${zahl(e.verbundenKW)} / ${zahl(e.lastKW)} kW</dd>
         <dt>Verdampfung am ${co2 ? 'Booster' : 'Verbund'}</dt><dd>${info.evaporationC} °C (${zahl(info.saugdruckBar)} bar)</dd>
         <dt>Ungünstigster Saugverlust</dt><dd class="${klasse(e.schlechtesterK, GR.saugVerlustK)}">${fmtK(e.schlechtesterK)}</dd>
-        <dt>Stromkosten je Quartal (ca.)</dt><dd>${eur(energie)}</dd>
-        <dt>… je 1 K Saugverlust</dt><dd>+${eur(energie * O.energieJeK)}</dd>
         ${st ? `<dt>Steigleitung ${GR.steigVerbundM} m</dt><dd>${N.steigLabel(physik, tk, st.gi, st.gi2)}</dd>
         <dt>… Gas tags / nachts</dt><dd class="${klasse(st.vNacht, st.vMin, true)}">${zahl(st.v)} / ${zahl(st.vNacht)} m/s (min. ${zahl(st.vMin)})</dd>` : ''}
       </dl>
+      <h4>📈 Kreisprozess im log p,h-Diagramm</h4>
+      <div class="saison-wahl">${[...G.kreisprozess.JAHRESZEITEN, { ...G.kreisprozess.HITZE, name: 'Hitzetag' }].map((x, i) => `<button class="saison" data-i="${i}">${x.icon} ${x.name}<small>${x.tAussen} °C</small></button>`).join('')}</div>
+      <canvas class="logph"></canvas>
+      <dl class="werte" data-kp></dl>
+      <p class="legende" data-legende></p>
       <h4>${co2 ? '🫧 Kältemittel CO₂ (R744)' : '⚖️ F-Gase-Verordnung'}</h4>
       <dl class="werte">
         <dt>Kältemittel / GWP</dt><dd>${f.medium.name} / ${f.medium.gwp}</dd>
@@ -480,6 +489,32 @@
       <button class="secondary breit" data-steig>⬆ Steigleitung bearbeiten</button>`);
     const el = $('sheetInhalt');
     el.querySelector('[data-steig]').onclick = () => steigFenster(v);
+    const saisons = [...G.kreisprozess.JAHRESZEITEN, { ...G.kreisprozess.HITZE, name: 'Hitzetag' }];
+    const aktuell = G.kreisprozess.aussentemperatur(st0);
+    let wahl = Math.max(0, saisons.findIndex(x => x.tAussen === aktuell.tAussen));
+    const zeigeKP = () => {
+      el.querySelectorAll('.saison').forEach((b, i) => b.classList.toggle('aktiv', i === wahl));
+      const x = spiel.energie(saisons[wahl]).find(z => z.kreise.includes(kreis));
+      if (!x) { el.querySelector('[data-kp]').innerHTML = '<dt>Noch keine Kühlstelle angeschlossen</dt><dd></dd>'; return; }
+      const pr = x.prozess, KP = spiel.kreisprozess(), med = pr.medium;
+      G.diagramm.zeichne(el.querySelector('canvas.logph'), { glocke: KP.glocke(med), kritisch: KP.kritisch(med), prozess: pr });
+      const dT = e.schlechtesterK, booster = pr.art === 'booster';
+      el.querySelector('[data-kp]').innerHTML = `
+        <dt>Leistungszahl (COP)${booster ? ' MT + LT' : ''}</dt><dd class="${pr.cop >= 3 ? 'gut' : pr.cop >= 2 ? 'knapp' : 'schlecht'}">${zahl(pr.cop, 2)}</dd>
+        <dt>${booster ? (pr.transkritisch ? 'Gaskühleraustritt / Hochdruck' : 'Verflüssigung / Hochdruck') : 'Verflüssigung / Hochdruck'}</dt><dd>${booster ? `${zahl(pr.transkritisch ? pr.tGK : pr.tKond, 0)} °C` : `${zahl(pr.tc, 0)} °C`} / ${zahl(pr.pHD, 1)} bar${pr.pOpt ? ' (Optimum)' : ''}</dd>
+        <dt>Druckgastemperatur</dt><dd class="${pr.t2 > 130 ? 'schlecht' : pr.t2 > 110 ? 'knapp' : ''}">${zahl(pr.t2, 0)} °C${booster && pr.t2LT ? ` (LT ${zahl(pr.t2LT, 0)} °C)` : ''}</dd>
+        ${booster ? `<dt>Betrieb</dt><dd class="${pr.transkritisch ? 'knapp' : 'gut'}">${pr.transkritisch ? 'transkritisch' : 'unterkritisch'} · Flashgas ${zahl(pr.flash * 100, 0)} %</dd>` : ''}
+        <dt>Saugleitung (gelb im Diagramm)</dt><dd>${fmtK(dT)} Verlust</dd>
+        <dt>Stromkosten je Quartal</dt><dd>${eur(x.E)}</dd>
+        <dt>… mit Saugdruckanhebung</dt><dd class="gut">${eur(x.Eopt)} (Prämie ${eur(Math.max(0, x.E - x.Eopt))})</dd>`;
+      el.querySelector('[data-legende]').textContent = pr.punkte.map(pt => `${pt.nr} ${pt.name}`).join(' · ');
+      spiel.lerne('logph'); spiel.lerne('druckgas');
+      if (booster) spiel.lerne('flashgas');
+      if (pr.transkritisch) spiel.lerne('kritischer_punkt');
+      neueWissenMelden();
+    };
+    el.querySelectorAll('.saison').forEach((b, i) => b.onclick = () => { wahl = i; zeigeKP(); klack(); });
+    requestAnimationFrame(zeigeKP);
     const u = el.querySelector('[data-umstieg]');
     if (u) u.onclick = () => {
       if (st0.umstiegGeplant) { spiel.planeUmstieg(false); toast('CO₂-Umstieg zurückgenommen.'); messeVerbund(kreis); hud(); speichern(); return; }
@@ -762,6 +797,7 @@
     $('btnQuartal').onclick = quartalStarten;
     $('btnMenu').onclick = () => spiel && !inStart ? menue() : startbildschirm();
     $('btnHinweise').onclick = () => spiel && !inStart && hinweisListe();
+    $('statVerbund').onclick = ev => { const c = ev.target.closest('[data-kreis]'); if (c && spiel && !inStart && !sim) { klack(); messeVerbund(c.dataset.kreis); } };
     const mitteCanvas = () => { const r = canvas.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
     $('zIn').onclick = () => renderer.zoomUm(1.4, ...mitteCanvas());
     $('zOut').onclick = () => renderer.zoomUm(1 / 1.4, ...mitteCanvas());

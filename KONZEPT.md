@@ -1,8 +1,8 @@
 # RohrRunner – Gesamtkonzept
 
-> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.4.0**.
+> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.5.0**.
 >
-> RohrRunner ist ein Knobelspiel für Android (APK und PWA), abgeleitet vom Fachprogramm RohrRunner. Es ist ein Spielmodell zum Lernen und Knobeln, keine Auslegung und keine Anleitung für echte Arbeiten an Kälteanlagen.
+> RohrRunner ist ein Knobelspiel für Android (APK über GitHub und PWA), abgeleitet vom Fachprogramm RohrRunner. Es ist ein Spielmodell zum Lernen und Knobeln, keine Auslegung und keine Anleitung für echte Arbeiten an Kälteanlagen.
 
 ---
 
@@ -11,7 +11,9 @@
 - **Perfektionismus statt Hektik:** Man plant in Ruhe, sieht das Ergebnis im Betrieb und will es beim nächsten Mal besser machen. Die Note wird am Planungsbüro gemessen.
 - **Echte Kältetechnik als Spielregel:** Druckverlust in Kelvin, Ölrückführung, F-Gase-Verordnung und CO₂ sind keine Dekoration. Sie erzeugen die Zielkonflikte, aus denen die Knobelei entsteht. Die Physik stammt aus der RohrRunner-Engine (CoolProp).
 - **Ein Markt, eine Karriere:** Derselbe Supermarkt wächst vom ersten Kühlregal bis zum CO₂-Booster mit Wärmerückgewinnung. Fehler von früher wirken später nach.
-- **Lernen nebenbei:** Wissenskarten, Messwerte und Erklärungen machen das Spiel auch für Azubis und Berufsschulen brauchbar, ohne dass es nach Unterricht schmeckt.
+- **Spielspaß zuerst, aber immer technisch korrekt:** Es soll sich nie nach Arbeit anfühlen. Was das Spiel zeigt und rechnet, muss trotzdem stimmen: echte Stoffwerte, echte Zusammenhänge, keine erfundene Physik. Wo vereinfacht wird, ist es eine benannte Spielannahme (Abschnitt 3.5).
+- **Lernen nebenbei:** Wissenskarten, Messwerte und Erklärungen machen das Spiel auch für Azubis brauchbar, ohne dass es nach Unterricht schmeckt.
+- **Kostenlos und offline:** kein Geld, keine Werbung, kein Server. Ranglisten und Fortschritt liegen auf dem Gerät.
 
 ---
 
@@ -20,7 +22,7 @@
 | Akt | Modus | Was der Spieler tut | Status |
 | --- | --- | --- | --- |
 | I | **Rohrnetz** | Saugleitungen verlegen und dimensionieren, F-Gas-Verbund bis zum CO₂-Umstieg | ✅ spielbar (Endlos-Modus, Tagesaufgabe) |
-| II | **Maschinenraum** | Verbund bzw. Booster auslegen: Verdichter, Gaskühler, Ventile, Wärmeübertrager, später Schaltschema | 💡 geplant |
+| II | **Maschinenraum** | Verbund bzw. Booster auslegen: Verdichter, Gaskühler, Ventile, Wärmeübertrager, später Schaltschema. **Im Endlos-Markt und eigenständig spielbar.** | 🔨 Grundlage da (0.5: Kreisprozess, log p,h-Diagramm) |
 | III | **Inbetriebnahme & Service** | Befüllen, einregeln, Störungen finden, live mit Manometer und log p,h-Diagramm | 💡 geplant |
 
 Die Akte greifen ineinander:
@@ -76,10 +78,22 @@ Dazu kommt die Geometrie: das kürzeste rechtwinklige Netz mit klug gesetzten T-
 | Tagesaufgabe | jeder dritte Tag ein CO₂-Markt |
 | Kaskade | **nur Lernthema** (Wissenskarte), nicht baubar |
 
+### 3.4b Kreisprozess und Jahreszeiten (umgesetzt in 0.5.0)
+
+| Element | Umsetzung |
+| --- | --- |
+| log p,h-Diagramm | im Verbund-Fenster (kW-Anzeige antippen): Nassdampfglocke, kritischer Punkt, Kreisprozess mit nummerierten Punkten, Saugleitung gelb hervorgehoben |
+| Stoffwerte | vorberechnet aus CoolProp (`tools/generate-kreisprozess.mjs`): Glocke, Sauggaszustände, Verdichtung mit isentropem Gütegrad 0,65, CO₂-Gaskühler bis 130 bar, Mitteldrucksammler 35 bar |
+| F-Gas-Verbund | gleitende Verflüssigung (Außenluft + 10 K, mindestens 25 °C), 3 K Unterkühlung, 10 K Überhitzung am Verdichter, 5 K am Verdampfer |
+| CO₂-Booster | LT-Verdichter auf MT-Druck, Mischung mit Flashgas, MT-Verdichter mit tatsächlicher Eintrittsüberhitzung; unterkritisch bis 26 °C Gaskühleraustritt, darüber transkritisch mit **numerisch optimiertem Hochdruck** |
+| Jahreszeiten | Quartal = Jahreszeit (Winter 3 °C, Frühling 13 °C, Sommer 19 °C, Herbst 9 °C), Hitzewelle 34 °C |
+| Effizienzprämie | physikalisch: Stromkosten mit tatsächlichem Saugdruck minus Stromkosten bei Saugdruckanhebung um die eingesparten Kelvin (statt 3-%-Faustregel) |
+| Offline-Bestenliste | Top 10 der Endlos-Spiele (Bauabschnitt, Kontostand, Notenschnitt), Verlauf der Tagesaufgaben |
+
 ### 3.5 Bekannte Schwächen von Akt I
 
 - Das Wartungsverbot 2032 wird im Endlos-Modus selten erlebt, weil der Umstieg meist schon 2029 kommt.
-- Die Füllmenge, die Leckrate von 2,5 %/Quartal, die Prüfintervalle, die Kältemittelpreise und die CO₂-Mindestgeschwindigkeit in Steigleitungen sind Spielannahmen. Vor einem Einsatz als Lernmittel müssen sie fachlich und gegen den Verordnungstext geprüft werden (Abschnitt 10).
+- Die Füllmenge, die Leckrate von 2,5 %/Quartal, die Prüfintervalle, die Kältemittelpreise, die CO₂-Mindestgeschwindigkeit in Steigleitungen, die Jahreszeiten-Temperaturen, der Gütegrad 0,65 und die festen Überhitzungen/Unterkühlungen sind Spielannahmen. Vor einem Einsatz als Lernmittel müssen sie fachlich und gegen den Verordnungstext geprüft werden (Abschnitt 10).
 - Die Flüssigkeitsleitung ist nicht modelliert.
 - Die Fläche wächst nur bis zur letzten Ausbaustufe (Bauabschnitt 12). Ist sie voll, kommen nur noch Lasterhöhungen und Umbauten. Ab wann das Spiel dadurch unlösbar oder eintönig wird, ist noch nicht gemessen.
 
@@ -211,8 +225,9 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | Werkstatt/Lager: Komponenten über Rang freischalten | 💡 mit Akt II |
 | Juice für Akt II/III: zitternde Manometer, Abblase-Nebel, Ölschauglas, Lüftergeräusch, transkritisches „Hochklettern“ | 💡 |
 | Ghost/Replay der Planungsbüro-Lösung nach dem Quartal | 💡 klein, jederzeit |
-| Kosmetik ohne Pay-to-win (Rohr-Skins, Isolierfarben) | 💭 optional |
-| Globale Histogramme und Ranglisten | 💭 braucht ein Backend, offen (Abschnitt 11) |
+| Kosmetik (Rohr-Skins, Isolierfarben) als Belohnung, nie gegen Geld | 💭 optional |
+| Offline-Bestenliste (Top 10) und Tagesaufgaben-Verlauf | ✅ |
+| Globale Ranglisten | ❌ bewusst nicht (offline, kein Server) |
 
 ---
 
@@ -226,6 +241,7 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | 0.2 | Tagesaufgabe, Profil (Ränge, Erfolge), Zoom, Android-APK |
 | 0.3 | Kosten als Differenz, Steigleitung als Bauteil, Doppelsteigleitung, Neustart, Notenkalibrierung |
 | 0.4 | F-Gase-Verordnung: R513A/R448A bis 40 kW je Verbund, Pflicht- und freiwilliger CO₂-Umstieg, Kalender, Füllmenge, CO₂-Tage |
+| 0.5 | Sichtbare Thermodynamik: Kreisprozess aus CoolProp, log p,h-Diagramm, transkritischer Booster mit Hochdruckoptimum, Jahreszeiten, physikalische Effizienzprämie, Offline-Bestenliste |
 
 ### 8.2 Nächste Phasen
 
@@ -233,13 +249,12 @@ Reihenfolge nach Abhängigkeit: Jede Phase baut technisch auf der vorherigen auf
 
 | Phase / Version | Inhalt | Spielbares Ergebnis | Baut auf |
 | --- | --- | --- | --- |
-| **1 · 0.5 „Sichtbare Thermodynamik“** | Stoffdaten inkl. transkritischem R744 aus CoolProp, Kreisprozessmodell, **log p,h-Diagramm** als Bauteil, Außentemperatur im Kalender (Jahreszeiten) | Verbund-Fenster zeigt den Kreisprozess des eigenen Marktes, beim Booster das Hochklettern im Sommer. Der Saugleitungsverlust wird im Diagramm sichtbar. | 0.4 |
-| **2 · 0.6 „Maschinenraum I“** | Verbund auslegen (R513A/R448A): Verdichterstufung gegen das Lastprofil, Verflüssiger, Jahressimulation, Note. **Gekoppelt an den Endlos-Markt:** Wächst die Last, muss der Verbund mitwachsen. | Zweiter Bildschirm im Endlos-Modus, Zertifikat „Sachkunde Kälte“ | 1 |
-| **3 · 0.7 „Maschinenraum II: CO₂-Booster“** | Gaskühler, HPV, Mitteldruck, FGBV, Parallelverdichter. Der Pflicht-Umstieg wird zum Booster-Auftrag. | Booster-Auslegung inkl. Hitzetag, Zertifikat „CO₂-Hochdruck-Schein“ | 2 |
-| **4 · 0.8 „Inbetriebnahme“** | dynamisches Modell (wenige Bilanzvolumina, PI-Regler), Druckprobe, Evakuieren, Befüllen (Tripelpunkt), Einregeln live, Protokoll | Inbetriebnahme-Modus nach jedem Maschinenraum-Auftrag | 3 |
-| **5 · 0.9 „Service“** | Störungseinsätze als Tagesaufgabe, Ejektor und Wärmerückgewinnung als Endausbau | täglicher Service-Einsatz | 4 |
-| **6 · 1.0 „Kampagne & Release“** | Kampagne (Abschnitt 4) als geführter Einstieg in alle drei Akte, Release-Schlüssel, Store-Eintrag, Fachprüfung der Annahmen (Abschnitt 10) | veröffentlichungsreife Version | 5 |
-| optional | Schaltschema-Puzzle (Expertenmodus), Ghost/Replay, Glykol-Kapitel, Monteur-Run, Kosmetik, Online-Ranglisten | nach Bedarf | – |
+| **1 · 0.6 „Maschinenraum I“** | Verbund auslegen (R513A/R448A): Verdichterstufung gegen das Lastprofil, Verflüssiger, Jahressimulation, Note. **Im Endlos-Markt** (wächst die Last, muss der Verbund mitwachsen) **und eigenständig** als „Maschinenraum-Auftrag“ (auch als Tagesaufgabe) | zweiter Bildschirm im Endlos-Modus plus eigener Menüpunkt, Zertifikat „Sachkunde Kälte“ | 0.5 |
+| **2 · 0.7 „Maschinenraum II: CO₂-Booster“** | Gaskühler, HPV, Mitteldruck, FGBV, Parallelverdichter. Der Pflicht-Umstieg wird zum Booster-Auftrag. | Booster-Auslegung inkl. Hitzetag, Zertifikat „CO₂-Hochdruck-Schein“ | 2 |
+| **3 · 0.8 „Inbetriebnahme“** | dynamisches Modell (wenige Bilanzvolumina, PI-Regler), Druckprobe, Evakuieren, Befüllen (Tripelpunkt), Einregeln live, Protokoll | Inbetriebnahme-Modus nach jedem Maschinenraum-Auftrag | 3 |
+| **4 · 0.9 „Service“** | Störungseinsätze als Tagesaufgabe, Ejektor und Wärmerückgewinnung als Endausbau | täglicher Service-Einsatz | 4 |
+| **5 · 1.0 „Kampagne & Release“** | Kampagne (Abschnitt 4) als geführter Einstieg in alle drei Akte, eigener Signaturschlüssel, **APK als GitHub-Release** (kein Store), Fachprüfung der Annahmen (Abschnitt 10) | veröffentlichte 1.0 auf GitHub | 4 |
+| optional | Schaltschema-Puzzle (Expertenmodus), Ghost/Replay, Glykol-Kapitel, Monteur-Run, Kosmetik | nach Bedarf | – |
 
 Das Schaltschema-Puzzle ist bewusst optional und nach hinten gerückt. Es ist sehr aufwendig in der Bedienung auf dem Handy, und die Kältetechnik lässt sich zuerst über die Auslegung (Phasen 2–3) spielbar machen.
 
@@ -253,10 +268,10 @@ Das Schaltschema-Puzzle ist bewusst optional und nach hinten gerückt. Es ist se
 | Physik | vorberechnete Tabellen aus der RohrRunner-Engine (`tools/generate-physik.mjs`, parallel + `merge-physik.mjs`): R513A-NK, R448A-TK (Kupfer), R744-NK/TK (K65) |
 | Referenz | Planungsbüro: Steinerbaum-Heuristik + Dimensionierung je Bauabschnitt |
 | Tests | `npm test` (node:test), Logik vollständig ohne Browser testbar |
-| Ab Phase 1 | eigene CoolProp-Tabellen für Kreisprozesse inkl. transkritischem CO₂ (RohrRunner rechnet R744 nur unterkritisch) |
+| Kreisprozess | eigene CoolProp-Tabellen inkl. transkritischem CO₂ (`data/kreisprozess.js`, parallel erzeugbar), Modell in `src/kreisprozess.js`, Diagramm in `src/diagramm.js` |
 | Ab Phase 2 | Verdichterpolynome, Wärmeübertrager als Approach-/ε-NTU-Modell, Jahressimulation |
 | Ab Phase 4 | dynamische Simulation mit 10–20 Hz, deterministisch über Seed |
-| Release | eigener Release-Schlüssel statt Debug-Schlüssel; für den Play Store ggf. Gradle/Android-SDK in einer Umgebung, in der Google-Downloads erlaubt sind |
+| Release | APK als GitHub-Release, signiert mit eigenem Schlüssel (der Debug-Schlüssel ist öffentlich). Kein Store. |
 
 ---
 
@@ -291,11 +306,13 @@ Quellen: [EUR-Lex 2024/573](https://eur-lex.europa.eu/eli/reg/2024/573/oj/eng), 
 | 40-kW-Grenze | je Verbund |
 | Kaskade | nur Lernthema |
 | Daten | fiktive Komponenten, Physik aus RohrRunner/CoolProp |
+| Maschinenraum | im Endlos-Markt **und** eigenständig spielbar |
+| Zielgruppe | Spielspaß, aber immer technisch korrekt, darf sich nie nach Arbeit anfühlen |
+| Ranglisten | offline auf dem Gerät |
+| Geld | keins: kostenlos, ohne Werbung, ohne Käufe |
+| Vertrieb | kein Store, APK über GitHub |
 
 ### 11.2 Offen
 
-1. **Kopplung Akt II:** nur im Endlos-Markt oder auch eigenständig (Kampagne, Tagesaufgabe)? Vorschlag: beides, der Endlos-Markt als Hauptweg.
-2. **Zielgruppe:** reiner Spielspaß oder bewusst Lernmittel (dann Lehrer-Modus mit festen Aufgaben und Fachprüfung der Annahmen)?
-3. **Online-Funktionen:** globale Histogramme und Ranglisten brauchen ein Backend. Ja oder bewusst offline?
-4. **Monetarisierung:** kostenlos, Einmalkauf oder Kosmetik?
-5. **Name im Store:** „RohrRunner“ oder ein eigener Spielname?
+1. **Name:** „RohrRunner“ oder ein eigener Spielname?
+2. **GitHub-Release:** wann die erste APK als Release veröffentlicht wird (vor 1.0 als Vorabversion?) und ob das Repository dafür öffentlich wird
