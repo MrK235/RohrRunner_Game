@@ -125,5 +125,61 @@
     }
   }
 
-  G.diagramm = { zeichne, zeichneDauerlinie, FARBEN };
+  /**
+   * Trendschreiber: zeichneTrend(canvas, { x: [min, max], y: [min, max], log, xText, yText, linien: [{ punkte: [[x, y]], farbe, breite, stufe }],
+   *   baender: [{ y0, y1, farbe }], marken: [{ y, farbe, text }], y2: { bereich: [min, max], text, linien } })
+   */
+  function zeichneTrend(canvas, o) {
+    const dpr = Math.min(3, root.devicePixelRatio || 1);
+    const W = canvas.clientWidth || 320, H = canvas.clientHeight || 180;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = FARBEN.hinter; ctx.fillRect(0, 0, W, H);
+    const rand = { l: 40, r: o.y2 ? 34 : 10, o: 10, u: 22 };
+    const [x0, x1] = o.x, [y0, y1] = o.y;
+    const f = v => o.log ? Math.log10(Math.max(v, 1e-6)) : v;
+    const X = x => rand.l + (x - x0) / (x1 - x0 || 1) * (W - rand.l - rand.r);
+    const Y = y => H - rand.u - (f(y) - f(y0)) / (f(y1) - f(y0) || 1) * (H - rand.o - rand.u);
+    ctx.font = '10px system-ui'; ctx.lineWidth = 1;
+    for (const b of o.baender || []) { ctx.fillStyle = b.farbe; const a = Y(Math.min(y1, b.y1)), c = Y(Math.max(y0, b.y0)); ctx.fillRect(rand.l, a, W - rand.l - rand.r, c - a); }
+    // Raster y
+    ctx.strokeStyle = FARBEN.raster; ctx.fillStyle = FARBEN.achse; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    const ticks = [];
+    if (o.log) { for (let e = Math.floor(f(y0)); e <= Math.ceil(f(y1)); e++) ticks.push(10 ** e); }
+    else { const span = y1 - y0, st = [0.5, 1, 2, 5, 10, 20, 50, 100].find(s => span / s <= 6) || 200; for (let v = Math.ceil(y0 / st) * st; v <= y1 + 1e-9; v += st) ticks.push(+v.toFixed(3)); }
+    for (const t of ticks) { if (t < y0 - 1e-9 || t > y1 + 1e-9) continue; ctx.beginPath(); ctx.moveTo(rand.l, Y(t)); ctx.lineTo(W - rand.r, Y(t)); ctx.stroke(); ctx.fillText(t >= 1000 ? `${t / 1000}k` : `${t}`.replace('.', ','), rand.l - 4, Y(t)); }
+    // Raster x
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const xs = x1 - x0, xst = [1, 2, 5, 10, 15, 30, 60, 120, 240].find(s => xs / s <= 6) || 480;
+    for (let v = Math.ceil(x0 / xst) * xst; v <= x1 + 1e-9; v += xst) { ctx.beginPath(); ctx.moveTo(X(v), rand.o); ctx.lineTo(X(v), H - rand.u); ctx.stroke(); ctx.fillText(`${+v.toFixed(2)}`.replace('.', ','), X(v), H - rand.u + 4); }
+    ctx.textAlign = 'right'; ctx.fillText(o.xText || '', W - rand.r, H - 11);
+    ctx.save(); ctx.translate(9, rand.o + (H - rand.o - rand.u) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText(o.yText || '', 0, 0); ctx.restore();
+    for (const m of o.marken || []) {
+      ctx.strokeStyle = m.farbe; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(rand.l, Y(m.y)); ctx.lineTo(W - rand.r, Y(m.y)); ctx.stroke(); ctx.setLineDash([]);
+      if (m.text) { ctx.fillStyle = m.farbe; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText(m.text, rand.l + 4, Y(m.y) - 1); }
+    }
+    const linie = (l, Yf) => {
+      if (!l.punkte.length) return;
+      ctx.strokeStyle = l.farbe; ctx.lineWidth = l.breite || 2; ctx.beginPath();
+      l.punkte.forEach(([x, y], i) => {
+        const px = X(x), py = Yf(y);
+        if (i === 0) ctx.moveTo(px, py); else if (l.stufe) { ctx.lineTo(px, Yf(l.punkte[i - 1][1])); ctx.lineTo(px, py); } else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    };
+    ctx.save(); ctx.beginPath(); ctx.rect(rand.l, rand.o - 2, W - rand.l - rand.r, H - rand.o - rand.u + 4); ctx.clip();
+    if (o.y2) {
+      const [a, b] = o.y2.bereich, Y2 = y => H - rand.u - (y - a) / (b - a || 1) * (H - rand.o - rand.u);
+      for (const l of o.y2.linien) linie(l, Y2);
+      ctx.restore(); ctx.save();
+      ctx.fillStyle = FARBEN.achse; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(`${b}`, W - rand.r + 4, Y2(b)); ctx.fillText(`${a}`, W - rand.r + 4, Y2(a)); ctx.fillText(o.y2.text || '', W - rand.r + 2, rand.o + (H - rand.o - rand.u) / 2);
+      ctx.beginPath(); ctx.rect(rand.l, rand.o - 2, W - rand.l - rand.r, H - rand.o - rand.u + 4); ctx.clip();
+    }
+    for (const l of o.linien || []) linie(l, Y);
+    ctx.restore();
+  }
+
+  G.diagramm = { zeichne, zeichneDauerlinie, zeichneTrend, FARBEN };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

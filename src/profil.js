@@ -37,6 +37,12 @@
     { id: 'hochdruck_schein', icon: '🪪', titel: 'CO₂-Hochdruck-Schein', text: 'Ersten CO₂-Booster gültig ausgelegt.', mr: true, test: (p, e) => e.art === 'booster' && e.gueltig },
     { id: 'meisterbrief_booster', icon: '🥇', titel: 'Meisterbrief CO₂-Booster', text: 'Beim CO₂-Booster das Optimum gefunden.', mr: true, test: (p, e) => e.art === 'booster' && e.note === '1+' },
     { id: 'parallel_profi', icon: '🔀', titel: 'Parallelverdichter-Profi', text: 'Booster mit Parallelverdichter und Note 1 oder besser.', mr: true, test: (p, e) => e.art === 'booster' && e.pv && e.gueltig && notenRang(e.note) <= notenRang('1') },
+    { id: 'inbetriebnehmer', icon: '🔑', titel: 'Inbetriebnehmer', text: 'Erste Inbetriebnahme mit mindestens Note 4 abgenommen.', ibn: true, test: (p, e) => notenRang(e.note) <= notenRang('4') },
+    { id: 'leckjaeger', icon: '🫧', titel: 'Leckjäger', text: 'Ein Leck mit nicht mehr Halteprüfungen gefunden, als das Halbierungsverfahren braucht.', ibn: true, test: (p, e) => e.leckGefunden && e.halte <= Math.ceil(Math.log2(e.straenge + 1)) },
+    { id: 'tripelpunkt', icon: '🧊', titel: 'Über dem Tripelpunkt', text: 'CO₂-Booster ohne Fehler befüllt.', ibn: true, test: (p, e) => e.co2 && e.punkte.fuellung >= 85 },
+    { id: 'trocken', icon: '💧', titel: 'Knochentrocken', text: 'Evakuieren mit mindestens 90 Punkten.', ibn: true, test: (p, e) => e.punkte.vakuum >= 90 },
+    { id: 'regelkuenstler', icon: '🎛️', titel: 'Regelkünstler', text: 'Einregeln mit mindestens 95 Punkten.', ibn: true, test: (p, e) => e.punkte.einregeln >= 95 },
+    { id: 'abnahme_1plus', icon: '📋', titel: 'Abnahme ohne Mängel', text: 'Inbetriebnahme mit Note 1+.', ibn: true, test: (p, e) => e.note === '1+' },
     { id: 'wissen10', icon: '📚', titel: 'Wissensdurst', text: '10 Wissenskarten gesammelt.', test: (p) => p.wissen.length >= 10 },
     { id: 'wissen_alle', icon: '🎓', titel: 'Bibliothekar', text: 'Alle Wissenskarten gesammelt.', test: (p) => G.wissen && p.wissen.length >= G.wissen.KARTEN.length },
     { id: 'tagesaufgabe', icon: '📅', titel: 'Tagesaufgabe', text: 'Erste Tagesaufgabe gelöst.', test: (p, b, s) => s.modus === 'daily' && b.note.note !== '6' && b.note.note !== '5' },
@@ -58,6 +64,7 @@
     if (Array.isArray(p.wissen)) neu.wissen = p.wissen.slice();
     if (p.daily && typeof p.daily === 'object') neu.daily = { ergebnisse: { ...(p.daily.ergebnisse || {}) }, serie: p.daily.serie || 0, letzterTag: p.daily.letzterTag || null };
     if (p.maschinenraum && typeof p.maschinenraum === 'object') neu.maschinenraum = { ...p.maschinenraum };
+    if (p.inbetriebnahme && typeof p.inbetriebnahme === 'object') neu.inbetriebnahme = { ...p.inbetriebnahme };
     if (Array.isArray(p.bestenliste)) neu.bestenliste = p.bestenliste.filter(e => e && Number.isFinite(e.welle)).slice(0, 10);
     neu.anleitungGesehen = !!p.anleitungGesehen;
     return neu;
@@ -133,6 +140,23 @@
     return { punkte, neueErfolge: neu, rangNeu: rang(p.punkte), aufgestiegen: rang(p.punkte).index > rangAlt.index };
   }
 
+  /** Inbetriebnahme verbuchen: Rangpunkte ab Note 2, je Einsatz einmal (bzw. die Verbesserung), Erfolge */
+  function verbucheInbetriebnahme(p, e) {
+    const rangAlt = rang(p.punkte);
+    p.inbetriebnahme ||= {};
+    const alt = p.inbetriebnahme[e.seed];
+    const wert = n => notenRang(n) <= notenRang('2') ? PUNKTE[n] : 0;
+    const punkte = Math.max(0, wert(e.note) - (alt ? wert(alt) : 0));
+    if (!alt || notenRang(e.note) < notenRang(alt)) p.inbetriebnahme[e.seed] = e.note;
+    p.punkte += punkte;
+    const neu = [];
+    for (const x of ERFOLGE) {
+      if (!x.ibn || p.erfolge[x.id]) continue;
+      if (x.test(p, e)) { p.erfolge[x.id] = new Date().toISOString().slice(0, 10); neu.push(x); }
+    }
+    return { punkte, neueErfolge: neu, rangNeu: rang(p.punkte), aufgestiegen: rang(p.punkte).index > rangAlt.index };
+  }
+
   /** Notenschnitt eines Spiels (1+ zählt als 0,7) */
   function notenSchnitt(noten) {
     const wert = { '1+': 0.7, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6 };
@@ -169,5 +193,5 @@
 
   function heute(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
-  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, verbucheMaschinenraum, spielEnde, eintragen, notenSchnitt, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
+  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, verbucheMaschinenraum, verbucheInbetriebnahme, spielEnde, eintragen, notenSchnitt, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

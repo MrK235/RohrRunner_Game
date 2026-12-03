@@ -156,6 +156,7 @@
         ${hatSpiel ? `<button class="primary" data-weiter>▶ Weiterspielen · Bauabschnitt ${saved.welle}</button>` : ''}
         <button class="${hatSpiel ? 'secondary' : 'primary'}" data-neu>Neues Endlos-Spiel</button>
         <button class="secondary" data-mr>⚙️ Maschinenraum-Auftrag</button>
+        <button class="secondary" data-ibn>🔑 Inbetriebnahme-Einsatz</button>
         <button class="secondary" data-daily>📅 Tagesaufgabe${tag ? ` · heute Note ${tag.note}` : ''}${profil.daily.serie > 0 ? ` · 🔥 ${profil.daily.serie}` : ''}</button>
         <div class="raster">
           <button class="secondary" data-profil>🏆 Profil & Bestenliste</button>
@@ -168,6 +169,7 @@
       el.querySelector('[data-neu]').onclick = () => hatSpiel ? bestaetige('Neues Endlos-Spiel?', 'Der gespeicherte Markt geht verloren.', neuesEndlos, startbildschirm) : neuesEndlos();
       el.querySelector('[data-daily]').onclick = () => dailyStarten(false);
       el.querySelector('[data-mr]').onclick = () => { overlay('<div class="eyebrow">MASCHINENRAUM</div><h1>📐 Auftrag wird vorbereitet …</h1><p>Das Planungsbüro rechnet die beste Lösung aus.</p>', null, { blockiert: true }); setTimeout(() => zufallsAuftragOeffnen(), 30); };
+      el.querySelector('[data-ibn]').onclick = () => ibnZufall();
       el.querySelector('[data-profil]').onclick = profilSeite;
       el.querySelector('[data-wissen]').onclick = () => wissenSammlung(startbildschirm);
       el.querySelector('[data-anleitung]').onclick = () => anleitung(startbildschirm);
@@ -240,7 +242,7 @@
         <button class="secondary" data-reset>🗑 Profil und Spielstände löschen</button>
         <button class="primary" data-ok>Zurück</button>
       </div>
-      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.7.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
+      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.8.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
       const neu = () => { sichern(EINSTELLUNG, einstellungen); einstellungsSeite(zurueck); };
       el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; neu(); };
       el.querySelector('[data-haptik]').onclick = () => { einstellungen.haptik = !einstellungen.haptik; neu(); };
@@ -491,12 +493,15 @@
       ${st0.altTrasse ? '<button class="secondary breit" data-trasse>📐 Alte Trasse übernehmen (kleinste K65-Größe)</button>' : ''}
       ${!co2 && endlos ? (spiel.mrFrei() ? `<button class="primary breit" data-mr>⚙️ Maschinenraum: Verbund auslegen${spiel.maschine(kreis).eigen ? ' (eigene Auslegung)' : ''}</button>` : '<p class="hinweis-klein">⚙️ Der Maschinenraum öffnet ab Bauabschnitt 3.</p>') : ''}
       ${co2 && endlos ? (spiel.mrFrei() ? `<button class="primary breit" data-booster>🫧 Maschinenraum: CO₂-Booster auslegen${spiel.maschine('BOOSTER').eigen ? ' (eigene Auslegung)' : ''}</button>` : '<p class="hinweis-klein">⚙️ Der Maschinenraum öffnet ab Bauabschnitt 3.</p>') : ''}
+      ${endlos && spiel.ibnOffen(co2 ? 'BOOSTER' : kreis) ? '<button class="primary breit" data-ibn>🔑 Inbetriebnahme machen (Prämie bis 1.200 €)</button>' : ''}
       <button class="secondary breit" data-steig>⬆ Steigleitung bearbeiten</button>`);
     const el = $('sheetInhalt');
     const mrKnopf = el.querySelector('[data-mr]');
     if (mrKnopf) mrKnopf.onclick = () => { klack(); maschinenraumFenster({ art: 'endlos', kreis }); };
     const boKnopf = el.querySelector('[data-booster]');
     if (boKnopf) boKnopf.onclick = () => { klack(); overlay('<div class="eyebrow">MASCHINENRAUM</div><h1>📐 Planungsbüro rechnet …</h1>', null, { blockiert: true }); setTimeout(() => boosterFenster({ art: 'endlos' }), 30); };
+    const ibKnopf = el.querySelector('[data-ibn]');
+    if (ibKnopf) ibKnopf.onclick = () => { klack(); schliesseSheet(); overlay('<div class="eyebrow">INBETRIEBNAHME</div><h1>🔑 Einsatz wird vorbereitet …</h1>', null, { blockiert: true }); setTimeout(() => { const sl = co2 ? 'BOOSTER' : kreis, x = spiel.eingebaut(sl); ibnStarten({ ...x, seed: (spiel.state.welle * 7919 + (sl === 'TK' ? 3 : sl === 'BOOSTER' ? 5 : 1)) >>> 0, endlos: sl }); }, 30); };
     el.querySelector('[data-steig]').onclick = () => steigFenster(v);
     const saisons = [...G.kreisprozess.JAHRESZEITEN, { ...G.kreisprozess.HITZE, name: 'Hitzetag' }];
     const aktuell = G.kreisprozess.aussentemperatur(st0);
@@ -821,10 +826,495 @@
       <div class="meldung"><b>${pv.punkte > 0 ? `+${pv.punkte} ⭐ Rangpunkte` : 'Keine Rangpunkte'}</b><span>Rangpunkte gibt es ab Note 2, je Auftrag einmal (oder für eine Verbesserung).</span></div>
       ${pv.aufgestiegen ? `<div class="meldung erfolg"><b>🎉 Aufstieg: ${pv.rangNeu.icon} ${pv.rangNeu.name}</b><span>Glückwunsch!</span></div>` : ''}
       ${pv.neueErfolge.map(e => `<div class="meldung erfolg"><b>${e.icon} ${e.titel}</b><span>${e.text}</span></div>`).join('')}
-      <div class="aktionen"><button class="primary" data-nochmal>Nochmal optimieren</button><button class="secondary" data-neu>Neuer Auftrag</button><button class="secondary" data-haupt>Hauptmenü</button></div>`, el => {
+      <div class="aktionen">${b.gueltig ? '<button class="primary" data-ibn>🔑 Diese Anlage in Betrieb nehmen</button>' : ''}<button class="${b.gueltig ? 'secondary' : 'primary'}" data-nochmal>Nochmal optimieren</button><button class="secondary" data-neu>Neuer Auftrag</button><button class="secondary" data-haupt>Hauptmenü</button></div>`, el => {
       el.querySelector('[data-nochmal]').onclick = () => (booster ? boosterFenster : maschinenraumFenster)({ art: 'auftrag', seed: auftrag.seed }, design);
       el.querySelector('[data-neu]').onclick = () => zufallsAuftragOeffnen();
       el.querySelector('[data-haupt]').onclick = startbildschirm;
+      const ib = el.querySelector('[data-ibn]'); if (ib) ib.onclick = () => { klack(); ibnStarten({ auftrag, design, seed: auftrag.seed, endlos: null }); };
+    }, { blockiert: true });
+  }
+
+  // ---------- Inbetriebnahme (Akt III) ----------
+  const ibnModell = () => G.ibnModell || (G.ibnModell = G.inbetriebnahme.erstelle(G.kpModell || (G.kpModell = G.kreisprozess.erstelle(root.RohrKreisprozessDaten))));
+  let ibn = null, ibnTakt = 0;
+  const STATIONEN = [
+    { id: 'druckprobe', icon: '🧪', titel: 'Dichtheitsprüfung', text: 'Abdrücken, 24 Stunden halten, Leck finden.' },
+    { id: 'vakuum', icon: '🌀', titel: 'Evakuieren', text: 'Luft und Feuchte raus, unter 1 mbar.' },
+    { id: 'fuellung', icon: '🧴', titel: 'Befüllen', text: 'Kältemittel einfüllen, Sammlerstand 30–50 %.' },
+    { id: 'einregeln', icon: '🎛️', titel: 'Einregeln', text: 'Verbundregler und Expansionsventil einstellen.' }
+  ];
+  const zeitText = min => min >= 60 ? `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, '0')} min` : `${Math.round(min)} min`;
+  const mbarText = p => zahl(p, p >= 100 ? 0 : p >= 10 ? 1 : p >= 1 ? 2 : 3);
+  const stopTakt = () => { clearInterval(ibnTakt); ibnTakt = 0; };
+
+  /** quelle: { auftrag, design, seed, endlos: Schlüssel 'NK'|'TK'|'BOOSTER' oder null } */
+  function ibnStarten(quelle) {
+    const I = ibnModell();
+    ibn = { I, e: I.einsatz(quelle.auftrag, quelle.design, quelle.seed), quelle, punkte: {}, daten: {}, wissen: [], gezeigt: [] };
+    ibnUebersicht();
+  }
+  function ibnZufall(seed = Math.floor(Math.random() * 1e9)) {
+    overlay('<div class="eyebrow">INBETRIEBNAHME</div><h1>🔑 Einsatz wird vorbereitet …</h1><p>Das Planungsbüro hat die Anlage ausgelegt, die Monteure haben sie aufgebaut. Jetzt bist du dran.</p>', null, { blockiert: true });
+    setTimeout(() => {
+      const a = G.maschinenraum.zufallsAuftrag(seed), M = a.art === 'booster' ? mbModell() : mrModell();
+      ibnStarten({ auftrag: a, design: M.referenz(a).design, seed, endlos: null });
+    }, 30);
+  }
+  const ibnLerne = (...ids) => ids.filter(Boolean).forEach(i => { if (!ibn.wissen.includes(i)) ibn.wissen.push(i); });
+
+  function ibnUebersicht() {
+    stopTakt();
+    const { e } = ibn, naechste = STATIONEN.findIndex(s => ibn.punkte[s.id] == null);
+    overlay(`<div class="eyebrow">INBETRIEBNAHME · ${e.art === 'booster' ? 'CO₂-BOOSTER R744' : `${e.kreis}-VERBUND ${e.medium}`}</div>
+      <h1>🔑 Anlage in Betrieb nehmen</h1>
+      <div class="meldung"><b>${e.markt} · ${e.ort.name}</b><span>${e.straenge.length - 1} Kühlstellen · ${zahl(e.q)} kW${e.art === 'booster' && e.auftrag.qLT ? ` + LT ${zahl(e.auftrag.qLT)} kW` : ''} · Anlagenvolumen ≈ ${e.volumen} l<br>Verdichter: ${e.regel.stufen.map(s => s.id + (s.fu ? ' + FU' : '')).join(' · ')}</span></div>
+      ${STATIONEN.map((s, i) => `<div class="meldung station${i === naechste ? ' aktiv' : ''}${naechste >= 0 && i > naechste ? ' gesperrt' : ''}"><b>${ibn.punkte[s.id] != null ? '✅' : s.icon} ${i + 1}. ${s.titel}${ibn.punkte[s.id] != null ? ` · ${ibn.punkte[s.id]} Punkte` : ''}</b><span>${s.text}</span></div>`).join('')}
+      <div class="aktionen">${naechste >= 0 ? `<button class="primary" data-los>▶ ${STATIONEN[naechste].icon} ${STATIONEN[naechste].titel}</button>` : '<button class="primary" data-protokoll>📋 Protokoll & Abnahme</button>'}
+        <button class="secondary" data-ende>${ibn.quelle.endlos ? 'Zurück zum Markt' : 'Hauptmenü'}</button></div>`, el => {
+      const l = el.querySelector('[data-los]');
+      if (l) l.onclick = () => { klack(); ({ druckprobe: ibnDruckprobe, vakuum: ibnVakuum, fuellung: ibnFuellung, einregeln: ibnEinregeln })[STATIONEN[naechste].id](); };
+      const p = el.querySelector('[data-protokoll]'); if (p) p.onclick = ibnProtokoll;
+      el.querySelector('[data-ende]').onclick = () => {
+        const raus = () => { const endlos = ibn.quelle.endlos; ibn = null; if (endlos) schliesseOverlay(); else startbildschirm(); };
+        if (Object.keys(ibn.punkte).length && naechste >= 0) bestaetige('Inbetriebnahme abbrechen?', 'Der Fortschritt dieses Einsatzes geht verloren.', raus, ibnUebersicht); else raus();
+      };
+    }, { blockiert: true });
+  }
+
+  /** Ergebniskarte einer Station mit den dabei gelernten Wissenskarten */
+  function ibnStationFertig(id, r, zeilen, karten) {
+    stopTakt();
+    ibn.punkte[id] = r.punkte; klack(2); vibriere(30);
+    ibnLerne(...karten);
+    const neu = karten.filter(k => k && !profil.wissen.includes(k) && !ibn.gezeigt.includes(k));
+    ibn.gezeigt.push(...neu);
+    const s = STATIONEN.find(x => x.id === id);
+    overlay(`<div class="eyebrow">${s.icon} ${s.titel.toUpperCase()} · ERGEBNIS</div>
+      <h1>${r.punkte >= 85 ? '✅' : r.punkte >= 50 ? '🟡' : '❌'} ${r.punkte} von 100 Punkten</h1>
+      <dl class="werte">${zeilen.map(([a, b, k]) => `<dt>${a}</dt><dd class="${k || ''}">${b}</dd>`).join('')}</dl>
+      ${(r.fehler || []).length ? r.fehler.map(f => `<div class="meldung warnung"><b>⚠️ Fehler</b><span>${f}</span></div>`).join('') : '<div class="meldung erfolg"><b>Sauber gearbeitet</b><span>Keine Fehler.</span></div>'}
+      ${neu.length ? `<div class="eyebrow" style="margin-top:10px">NEUES WISSEN</div>${neu.map(k => wissensKarte(k)).join('')}` : ''}
+      <div class="aktionen"><button class="primary" data-weiter>Weiter</button></div>`, el => { el.querySelector('[data-weiter]').onclick = ibnUebersicht; }, { blockiert: true });
+  }
+
+  // ----- 1 Dichtheitsprüfung -----
+  function ibnDruckprobe() {
+    const { e, I } = ibn, A = G.inbetriebnahme.ANNAHMEN;
+    const z = { gas: null, sauerstoff: false, pTest: null, entscheidung: null, minuten: 0, gefunden: false, geschlossen: [], log: [], halte: 0, offen: null, geprueft: {} };
+    ibn.daten.druckprobe = z;
+    const kopf = '<div class="eyebrow">1 · DICHTHEITSPRÜFUNG</div>';
+    const gasWahl = () => overlay(`${kopf}<h1>🧪 Womit abdrücken?</h1>
+      <p>Die Leitungen sind verlegt und hart gelötet. Bevor Kältemittel hineinkommt, muss das Netz dicht sein. Womit füllst du es für die Druckprobe?</p>
+      <div class="aktionen">
+        <button class="secondary" data-gas="stickstoff">🟦 Stickstoff, trocken</button>
+        <button class="secondary" data-gas="formiergas">🟩 Formiergas 95/5 (Stickstoff + 5 % Wasserstoff)</button>
+        <button class="secondary" data-gas="luft">⬜ Druckluft vom Baustellenkompressor</button>
+        <button class="secondary" data-gas="sauerstoff">🟥 Sauerstoff aus der Schweißflasche</button>
+      </div>`, el => el.querySelectorAll('[data-gas]').forEach(b => b.onclick = () => {
+        klack(); const g = b.dataset.gas;
+        if (g === 'sauerstoff') {
+          z.sauerstoff = true; vibriere(80);
+          overlay(`${kopf}<h1>🛑 Halt – Lebensgefahr!</h1><p>Sauerstoff unter Druck reagiert mit Öl- und Fettresten in der Anlage explosionsartig. Druckproben macht man <b>nie</b> mit Sauerstoff, auch nicht mit Druckluft (Feuchte und Öl), sondern mit trockenem Stickstoff.</p><div class="aktionen"><button class="primary" data-ok>Andere Flasche holen</button></div>`, x => { x.querySelector('[data-ok]').onclick = gasWahl; }, { blockiert: true });
+          return;
+        }
+        z.gas = g; if (g === 'formiergas') z.minuten += A.formiergasMin;
+        druckWahl();
+      }), { blockiert: true });
+
+    const psMax = Math.max(...e.schilder.filter(s => !/rohr/i.test(s.name)).map(s => s.ps));
+    let p = Math.round(psMax * 0.75);
+    const druckWahl = () => overlay(`${kopf}<h1>🔧 Prüfdruck einstellen</h1>
+      <p>Höher prüfen zeigt kleine Lecks deutlicher. Aber kein Bauteil darf über seinen zulässigen Druck PS kommen. Die Typenschilder auf der Saugseite:</p>
+      <table class="posten">${e.schilder.map(s => `<tr><td>${s.name}</td><td>PS ${s.ps} bar</td></tr>`).join('')}</table>
+      <div class="regler"><label>Prüfdruck</label><input type="range" min="2" max="${psMax + 10}" step="0.5" value="${p}" data-p><b data-pw>${zahl(p, 1)} bar</b></div>
+      <div class="aktionen"><button class="primary" data-ab>Abdrücken und 24 Stunden halten</button></div>`, el => {
+      const r = el.querySelector('[data-p]');
+      r.oninput = () => { p = +r.value; el.querySelector('[data-pw]').textContent = `${zahl(p, 1)} bar`; };
+      el.querySelector('[data-ab]').onclick = () => {
+        klack(2);
+        const sv = e.schilder.find(s => /Sicherheitsventil/.test(s.name)).ps;
+        z.pTest = p;
+        if (p > sv) { toast(`💨 Das Sicherheitsventil bläst bei ${sv} bar ab!`, 'warn'); vibriere(60); }
+        else if (p > e.psMin) { toast(`💥 Überlastet: Ein Bauteil ist nur für ${e.psMin} bar zugelassen!`, 'warn'); vibriere(60); }
+        halte(Math.min(p, sv));
+      };
+    }, { blockiert: true });
+
+    const halte = pEff => {
+      const h = I.haltezeit(e, pEff);
+      z.pEff = pEff; z.halteErgebnis = h;
+      let rechner = false;
+      const zeichnen = () => overlay(`${kopf}<h1>⏱ 24 Stunden später</h1>
+        <div class="raster">
+          <div class="meldung"><span>Gestern ${String(8).padStart(2, '0')}:00</span><b>${zahl(h.pStart, 2)} bar</b><span>Rohr ${h.tStart} °C</span></div>
+          <div class="meldung"><span>Heute 08:00</span><b>${zahl(h.pEnde, 2)} bar</b><span>Rohr ${h.tEnde} °C</span></div>
+        </div>
+        <p>Das Manometer zeigt ${h.pEnde < h.pStart ? `<b>${zahl(h.pStart - h.pEnde, 2)} bar weniger</b>` : h.pEnde > h.pStart ? `${zahl(h.pEnde - h.pStart, 2)} bar mehr` : 'keine Änderung'}. Ist das Netz dicht?</p>
+        ${rechner ? `<div class="meldung"><b>🧮 Gasgesetz: p/T = konstant (absolut!)</b><span>(${zahl(h.pStart, 2)} + 1,013) bar × (273,15 + ${h.tEnde}) K ÷ (273,15 + ${h.tStart}) K − 1,013 = <b>${zahl(h.erwartet, 2)} bar</b> wären bei dichtem Netz zu erwarten. Gemessen: ${zahl(h.pEnde, 2)} bar.</span></div>` : '<button class="secondary breit" data-rechner>🧮 Temperatur einrechnen</button>'}
+        <div class="aktionen"><button class="primary" data-dicht>✔ Dicht – weiter</button><button class="secondary" data-suchen>🔍 Undicht – Leck suchen</button></div>`, el => {
+        const rb = el.querySelector('[data-rechner]'); if (rb) rb.onclick = () => { klack(); rechner = true; zeichnen(); };
+        el.querySelector('[data-dicht]').onclick = () => { z.entscheidung = 'dicht'; fertig(); };
+        el.querySelector('[data-suchen]').onclick = () => { z.entscheidung = 'suchen'; suche(); };
+      }, { blockiert: true });
+      zeichnen();
+    };
+
+    const suche = () => {
+      const formier = z.gas === 'formiergas';
+      const zeichnen = () => {
+        const y = $('overlayKarte').scrollTop;
+        overlay(`${kopf}<h1>🔍 Lecksuche</h1>
+          <p class="hinweis-klein">Kugelhähne an den Strängen schließen (sie halten dann ihren Druck), eine Stunde warten und am Manometer am Verbund ablesen. Oder Lötstellen einzeln ${formier ? 'mit dem Wasserstoff-Schnüffler absuchen (1 min)' : `mit Lecksuchspray einsprühen (${A.sprayMin} min)`}.</p>
+          <div class="meldung"><b>⏱ ${zeitText(z.minuten)} gesucht</b><span>${z.log.length ? z.log.slice(-3).join('<br>') : 'Noch keine Prüfung.'}</span></div>
+          ${e.straenge.map((st, i) => `<div class="strang${z.offen === i ? ' offen' : ''}">
+            <div class="strang-kopf"><button class="strang-name" data-strang="${i}">${z.offen === i ? '▾' : '▸'} ${st.name}</button>${i === 0 ? '<span class="hinweis-klein">mit Manometer</span>' : `<button class="hahn${z.geschlossen.includes(i) ? ' zu' : ''}" data-hahn="${i}">${z.geschlossen.includes(i) ? '🔒 zu' : '🔓 offen'}</button>`}</div>
+            ${z.offen === i ? `<div class="stellen">${st.stellen.map((n, j) => { const k = `${i}-${j}`, g = z.geprueft[k]; return `<button class="stelle${g === 'leck' ? ' leck' : g ? ' ok' : ''}" data-stelle="${k}">${g === 'leck' ? '🫧' : g ? '✓' : formier ? '📡' : '💧'} ${n}</button>`; }).join('')}</div>` : ''}
+          </div>`).join('')}
+          <div class="aktionen">
+            ${z.gefunden ? '<button class="primary" data-loeten>🔥 Nachlöten und nachprüfen</button>' : `<button class="primary" data-halte>⏱ 1 h Halteprüfung (${z.geschlossen.length} Hähne zu)</button><button class="secondary" data-abbruch>Doch dicht – Suche beenden</button>`}
+          </div>`, el => {
+          el.querySelectorAll('[data-strang]').forEach(b => b.onclick = () => { klack(); z.offen = z.offen === +b.dataset.strang ? null : +b.dataset.strang; zeichnen(); });
+          el.querySelectorAll('[data-hahn]').forEach(b => b.onclick = () => { klack(); const i = +b.dataset.hahn; z.geschlossen = z.geschlossen.includes(i) ? z.geschlossen.filter(x => x !== i) : [...z.geschlossen, i]; zeichnen(); });
+          el.querySelectorAll('[data-stelle]').forEach(b => b.onclick = () => {
+            const k = b.dataset.stelle; if (z.geprueft[k] || z.gefunden) return;
+            const [i, j] = k.split('-').map(Number);
+            z.minuten += formier ? A.schnueffelMin : A.sprayMin;
+            const leck = e.leck && e.leck.s === i && e.leck.j === j;
+            z.geprueft[k] = leck ? 'leck' : 'ok';
+            if (leck) { z.gefunden = true; vibriere(50); klack(2); z.log.push(`🫧 ${formier ? 'Der Schnüffler piept' : 'Bläschen'} an „${e.straenge[i].stellen[j]}“ (${e.straenge[i].name})!`); }
+            else klack();
+            zeichnen();
+          });
+          const h = el.querySelector('[data-halte]');
+          if (h) h.onclick = () => {
+            klack(); z.minuten += A.halteMin; z.halte++;
+            const faellt = I.halteAbschnitt(e, z.geschlossen);
+            const dp = faellt ? Math.max(0.02, (z.pEff + 1.013) * e.leck.anteil / 24) : 0;
+            const zu = z.geschlossen.length ? z.geschlossen.map(i => e.straenge[i].name).join(', ') : 'keine';
+            z.log.push(`Prüfung ${z.halte} (zu: ${zu}): ${faellt ? `<b>Druck fällt</b> um ${zahl(dp, 2)} bar` : 'Druck hält'}`);
+            zeichnen();
+          };
+          const ab = el.querySelector('[data-abbruch]'); if (ab) ab.onclick = () => fertig();
+          const l = el.querySelector('[data-loeten]'); if (l) l.onclick = () => { klack(2); z.minuten += A.reparaturMin + A.halteMin; fertig(); };
+        }, { blockiert: true });
+        $('overlayKarte').scrollTop = y;
+      };
+      zeichnen();
+    };
+
+    const fertig = () => {
+      const r = I.bewerteDruckprobe(e, z);
+      e.leckUebersehen = r.leckUebersehen;
+      e.luftFeuchte = z.gas === 'luft' ? 40 : 0;
+      const zeilen = [['Prüfgas', { stickstoff: 'Stickstoff', formiergas: 'Formiergas 95/5', luft: 'Druckluft' }[z.gas], z.gas === 'luft' ? 'schlecht' : 'gut'],
+        ['Prüfdruck', `${zahl(z.pTest, 1)} bar (kleinstes PS ${e.psMin} bar)`, z.pTest > e.psMin ? 'schlecht' : z.pTest >= 0.9 * e.psMin ? 'gut' : 'knapp'],
+        ['Haltezeit 24 h', `${zahl(z.halteErgebnis.pStart, 2)} → ${zahl(z.halteErgebnis.pEnde, 2)} bar (${z.halteErgebnis.tStart} → ${z.halteErgebnis.tEnde} °C)`],
+        ['Ergebnis', e.leck ? (z.gefunden ? `Leck gefunden: ${e.straenge[e.leck.s].stellen[e.leck.j]}, ${e.straenge[e.leck.s].name}` : 'Leck übersehen') : 'dicht', e.leck && !z.gefunden ? 'schlecht' : 'gut']];
+      if (z.entscheidung === 'suchen') zeilen.push(['Suchzeit', `${zeitText(z.minuten)}${e.leck ? ` (Ziel ≈ ${zeitText(r.zielMin)})` : ''}`]);
+      ibnStationFertig('druckprobe', r, zeilen, ['druckprobe', z.entscheidung === 'suchen' || e.leck ? 'lecksuche' : null]);
+    };
+    gasWahl();
+  }
+
+  // ----- 2 Evakuieren -----
+  function ibnVakuum() {
+    const { e, I } = ibn, A = G.inbetriebnahme.ANNAHMEN;
+    const setup = { pumpe: 'klein', schlauch: 'normal', kerneRaus: false, zweiseitig: false };
+    const kopf = '<div class="eyebrow">2 · EVAKUIEREN</div>';
+    const wahl = (feld, opts) => `<div class="groessen">${opts.map(([v, t, k]) => `<button class="groesse${setup[feld] === v ? ' aktiv' : ''}" data-f="${feld}" data-v="${v}">${t}<small>${k}</small></button>`).join('')}</div>`;
+    const vorbereiten = () => overlay(`${kopf}<h1>🌀 Vakuumpumpe anschließen</h1>
+      <p>Luft und Feuchte müssen raus, bevor Kältemittel hineinkommt. Ziel: unter <b>${A.zielMbar} mbar</b> am Vakuummeter an der Anlage, danach ein Haltetest. Wie baust du auf?</p>
+      <h2>Pumpe</h2>${wahl('pumpe', [['klein', '2,5 m³/h', 'liegt im Auto'], ['gross', '10 m³/h', '+5 min holen']])}
+      <h2>Schläuche</h2>${wahl('schlauch', [['normal', 'Füllschlauch ¼″', '1,5 m'], ['vakuum', 'Vakuumschlauch ⅜″', '1 m, dick']])}
+      <h2>Ventileinsätze (Schrader)</h2>${wahl('kerneRaus', [[false, 'drin lassen', 'sofort'], [true, 'ausbauen', `+${A.kerneMin} min`]])}
+      <h2>Anschluss</h2>${wahl('zweiseitig', [[false, 'nur Saugseite', 'sofort'], [true, 'Saug- und Hochdruckseite', `+${A.zweiseitigMin} min`]])}
+      <div class="aktionen"><button class="primary" data-los>▶ Pumpe starten</button></div>`, el => {
+      el.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { klack(); const v = b.dataset.v; setup[b.dataset.f] = v === 'true' ? true : v === 'false' ? false : v; vorbereiten(); });
+      el.querySelector('[data-los]').onclick = () => { klack(2); z = I.evakuierStart(e, setup); pumpen(); };
+    }, { blockiert: true });
+
+    let z = null, laeuft = false;
+    const pw = () => I.pWasser(z.heizAb != null && z.t >= z.heizAb ? A.heizTemp : e.tRaum);
+    const chart = cv => {
+      const xMax = Math.max(60, Math.ceil(z.t * 1.15 / 30) * 30);
+      G.diagramm.zeichneTrend(cv, { x: [0, xMax], y: [0.1, 1100], log: true, xText: 'min', yText: 'mbar',
+        marken: [{ y: A.zielMbar, farbe: '#2fd19a', text: `Ziel ${A.zielMbar} mbar` }, { y: pw(), farbe: '#38bfe0', text: `Wasserdampfdruck bei ${z.heizAb != null && z.t >= z.heizAb ? A.heizTemp : e.tRaum} °C` }],
+        linien: [{ punkte: z.verlauf, farbe: '#ffd08a', breite: 2.5 }] });
+    };
+    const pumpen = () => {
+      overlay(`${kopf}<h1>🌀 Evakuieren</h1>
+        <canvas class="trend"></canvas>
+        <div class="raster"><div class="meldung"><span>Vakuummeter</span><b data-p></b></div><div class="meldung"><span>Zeit</span><b data-t></b></div></div>
+        <p class="hinweis-klein" data-hinweis></p>
+        <div class="aktionen">
+          <button class="primary" data-lauf></button>
+          <button class="secondary" data-heiz>🔥 Anlage beheizen (Abtauheizungen, Heizlüfter)</button>
+          <button class="secondary" data-halt>🔒 Absperren & Haltetest (30 min)</button>
+        </div>`, el => {
+        const cv = el.querySelector('canvas.trend');
+        const anzeigen = () => {
+          chart(cv);
+          el.querySelector('[data-p]').textContent = `${mbarText(z.p)} mbar`;
+          el.querySelector('[data-t]').textContent = zeitText(z.t);
+          el.querySelector('[data-lauf]').textContent = laeuft ? '⏸ Pause' : '▶ Pumpen';
+          const h = el.querySelector('[data-heiz]'); h.disabled = z.heizAb != null; if (z.heizAb != null) h.textContent = z.t < z.heizAb ? '🔥 Heizung wird aufgebaut …' : `🔥 Anlage auf ${A.heizTemp} °C beheizt`;
+          el.querySelector('[data-hinweis]').textContent = z.p <= A.zielMbar ? '✓ Ziel erreicht. Jetzt absperren und prüfen, ob der Druck stehen bleibt.' : Math.abs(z.p - pw()) / pw() < 0.03 ? 'Der Druck bleibt stehen …' : '';
+        };
+        const takt = () => {
+          I.evakuiere(e, z, 5);
+          if (z.t > 24 * 60) { stopTakt(); laeuft = false; z.fehler.push('Nach 24 Stunden abgebrochen. Die Ausrüstung war zu schwach.'); return fertig(); }
+          anzeigen();
+        };
+        el.querySelector('[data-lauf]').onclick = () => { klack(); laeuft = !laeuft; stopTakt(); if (laeuft) ibnTakt = setInterval(takt, 110); anzeigen(); };
+        el.querySelector('[data-heiz]').onclick = () => { klack(); I.heizen(z); anzeigen(); };
+        el.querySelector('[data-halt]').onclick = () => { klack(2); stopTakt(); laeuft = false; haltetest(); };
+        anzeigen();
+      }, { blockiert: true });
+    };
+    const haltetest = () => {
+      const t = I.haltetest(e, z);
+      overlay(`${kopf}<h1>🔒 Haltetest</h1>
+        <p>Pumpe abgesperrt bei <b>${mbarText(t.p0)} mbar</b>. Nach 30 Minuten zeigt das Vakuummeter <b>${mbarText(t.pEnde)} mbar</b>.</p>
+        <canvas class="trend"></canvas>
+        <div class="aktionen">
+          <button class="primary" data-w="fertig">✔ Trocken und dicht – befüllen</button>
+          <button class="secondary" data-w="weiter">💧 Feuchte – weiter evakuieren</button>
+          <button class="secondary" data-w="nachziehen">🔧 Schlauchanschlüsse nachziehen</button>
+          <button class="secondary" data-w="leck">🔍 Anlage undicht – Leck suchen</button>
+        </div>`, el => {
+        const yMax = Math.max(2, t.pEnde * 1.2, A.zielMbar * 2.2);
+        G.diagramm.zeichneTrend(el.querySelector('canvas.trend'), { x: [0, 30], y: [0, Math.ceil(yMax)], xText: 'min', yText: 'mbar',
+          marken: [{ y: t.p0 + A.anstiegGrenze, farbe: '#f0a634', text: '+1 mbar' }], linien: [{ punkte: t.verlauf, farbe: '#ffd08a', breite: 2.5 }] });
+        el.querySelectorAll('[data-w]').forEach(b => b.onclick = () => {
+          const r = I.entscheideVakuum(e, z, t, b.dataset.w);
+          toast(r.text, r.ok ? '' : 'warn', null); klack();
+          if (r.fertig) fertig(); else pumpen();
+        });
+      }, { blockiert: true });
+    };
+    const fertig = () => {
+      const r = I.bewerteVakuum(e, z);
+      ibnStationFertig('vakuum', r, [
+        ['Ausrüstung', `${setup.pumpe === 'gross' ? '10' : '2,5'} m³/h · ${setup.schlauch === 'vakuum' ? '⅜″' : '¼″'} · Einsätze ${setup.kerneRaus ? 'ausgebaut' : 'drin'} · ${setup.zweiseitig ? 'beidseitig' : 'einseitig'}`],
+        ['Dauer', `${zeitText(r.minuten)} (Ziel ≈ ${zeitText(r.zielMin)})`, r.minuten <= r.zielMin * 1.2 ? 'gut' : 'knapp'],
+        ['Haltetests', `${z.haltetests}`],
+        ['Freies Wasser in der Anlage', e.wasserFrei + (e.luftFeuchte || 0) > 0 ? `${e.wasserFrei + (e.luftFeuchte || 0)} g${e.luftFeuchte ? ' (davon 40 g aus der Druckluft)' : ''}` : 'keins']
+      ], ['evakuieren', 'feuchte']);
+    };
+    vorbereiten();
+  }
+
+  // ----- 3 Befüllen -----
+  function ibnFuellung() {
+    const { e, I } = ibn, A = G.inbetriebnahme.ANNAHMEN;
+    const z = I.fuellStart(e), log = [];
+    let phase = 'fluessig', anschluss = 'fluessig';
+    const co2 = e.medium === 'R744', name = G.KAELTEMITTEL && G.KAELTEMITTEL[e.medium] ? G.KAELTEMITTEL[e.medium].name : e.medium;
+    const kopf = '<div class="eyebrow">3 · BEFÜLLEN</div>';
+    const zeichnen = () => {
+      const y = $('overlayKarte').scrollTop;
+      const p = I.druckStillstand(e, z), L = z.anzeige;
+      overlay(`${kopf}<h1>🧴 ${name} einfüllen</h1>
+        <div class="meldung"><b>Planungswert ≈ ${e.fuellPlan} kg</b><span>Schätzung des Planungsbüros (±15 %). Der Sammler fasst ${e.sammlerKg} kg. Ziel: Sammlerstand <b>${A.sammlerZiel[0]}–${A.sammlerZiel[1]} %</b> im Betrieb.${co2 ? ' Achte auf den Druck: CO₂ hat einen Tripelpunkt.' : e.medium === 'R448A' ? ' R448A ist ein Gemisch mit Temperaturgleit.' : ''}</span></div>
+        <div class="raster">
+          <div class="meldung"><span>⚖️ Waage</span><b>${zahl(z.kg, 0)} kg</b></div>
+          <div class="meldung"><span>⏱ Zeit</span><b>${zeitText(z.t)}</b></div>
+          <div class="meldung"><span>${z.laeuft ? '🛢️ Sammlerstand (Anzeige)' : '🔘 Druck im Stillstand'}</span><b>${z.laeuft ? `${zahl(L, 0)} %` : `${zahl(p, 1)} bar abs.`}</b>${z.laeuft ? `<div class="balken sammler"><i style="width:${Math.round(L)}%"></i></div>` : ''}</div>
+          <div class="meldung"><span>👁 Schauglas</span><b>${!z.laeuft ? '–' : L < 10 ? '🫧 Blasen' : 'klar'}</b></div>
+        </div>
+        <h2>Flasche</h2><div class="groessen"><button class="groesse${phase === 'gas' ? ' aktiv' : ''}" data-ph="gas">gasförmig<small>Ventil oben, langsam</small></button><button class="groesse${phase === 'fluessig' ? ' aktiv' : ''}" data-ph="fluessig">flüssig<small>Steigrohr, schnell</small></button></div>
+        <h2>Anschluss</h2><div class="groessen"><button class="groesse${anschluss === 'fluessig' ? ' aktiv' : ''}" data-an="fluessig">Sammler / Flüssigkeitsseite</button><button class="groesse${anschluss === 'saug' ? ' aktiv' : ''}" data-an="saug">Saugseite</button></div>
+        <div class="raster" style="margin-top:8px">
+          <button class="secondary" data-kg="1">+1 kg</button><button class="secondary" data-kg="5">+5 kg</button>
+          <button class="secondary" data-kg="-2">−2 kg absaugen</button><button class="secondary" data-warte>⏱ 5 min warten</button>
+        </div>
+        <div class="meldung"><span>${log.slice(-3).join('<br>') || 'Anlage evakuiert, Waage tariert.'}</span></div>
+        <div class="aktionen">${z.laeuft ? '' : '<button class="primary" data-start>▶ Verbund starten</button>'}<button class="${z.laeuft ? 'primary' : 'secondary'}" data-fertig>✔ Füllung abschließen</button></div>`, el => {
+        el.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => { klack(); phase = b.dataset.ph; zeichnen(); });
+        el.querySelectorAll('[data-an]').forEach(b => b.onclick = () => { klack(); anschluss = b.dataset.an; zeichnen(); });
+        el.querySelectorAll('[data-kg]').forEach(b => b.onclick = () => {
+          klack(); const kg = +b.dataset.kg;
+          const r = I.fuelle(e, z, { phase, anschluss, kg: phase === 'gas' && kg > 0 ? Math.min(kg, 1) : kg });
+          (r.meld || []).forEach(m => log.push(m));
+          if (r.meld && r.meld.length && /❄️|⚗️|🔨/.test(r.meld[0])) { vibriere(80); toast(r.meld[0].slice(0, 60) + ' …', 'warn'); }
+          zeichnen();
+        });
+        el.querySelector('[data-warte]').onclick = () => { klack(); I.warte(e, z); zeichnen(); };
+        const s = el.querySelector('[data-start]');
+        if (s) s.onclick = () => { klack(2); const r = I.starte(e, z); log.push(r.meld); if (!r.ok) toast(r.meld, 'warn'); zeichnen(); };
+        el.querySelector('[data-fertig]').onclick = () => {
+          if (!z.laeuft) return bestaetige('Ohne Probelauf abschließen?', 'Ob die Füllmenge passt, zeigt erst der laufende Verbund.', fertig, zeichnen);
+          fertig();
+        };
+      }, { blockiert: true });
+      $('overlayKarte').scrollTop = y;
+    };
+    const fertig = () => {
+      const r = I.bewerteFuellung(e, z), f = I.fgasPflichten(e, z.kg);
+      ibn.daten.fuellung = { kg: z.kg, ...f };
+      ibnStationFertig('fuellung', r, [
+        ['Füllmenge', `${zahl(z.kg, 0)} kg ${name}`],
+        ['Sammlerstand im Betrieb', `${zahl(r.sammler, 0)} %`, r.sammler >= A.sammlerZiel[0] && r.sammler <= A.sammlerZiel[1] ? 'gut' : 'schlecht'],
+        ['Bewertung', r.text],
+        ['Dauer', `${zeitText(z.t)} (Ziel ≈ ${zeitText(r.zielMin)})`],
+        ['CO₂-Äquivalent', `${zahl(f.tCO2e, 1)} t (GWP ${f.gwp})`],
+        ['Dichtheitskontrolle', f.intervall ? `alle ${f.intervall} Monate (F-Gase-Verordnung)` : co2 ? 'keine F-Gas-Pflicht (natürliches Kältemittel)' : 'nicht nötig']
+      ], [co2 ? 'tripelpunkt' : e.medium === 'R448A' ? 'zeotrop' : null, 'sammler']);
+    };
+    zeichnen();
+  }
+
+  // ----- 4 Einregeln -----
+  function ibnEinregeln() {
+    const { e, I } = ibn;
+    overlay('<div class="eyebrow">4 · EINREGELN</div><h1>🎛️ Planungsbüro rechnet …</h1><p>Es probiert die Reglereinstellungen durch, damit du ein Ziel hast.</p>', null, { blockiert: true });
+    setTimeout(() => {
+      const refS = ibn.refSaug || (ibn.refSaug = I.saugdruckReferenz(e));
+      const refU = ibn.refUeber || (ibn.refUeber = I.ueberhitzungReferenz(e));
+      const booster = e.art === 'booster', hatFU = e.regel.stufen.some(s => s.fu);
+      const ps = I.werkseinstellung(e), pu = { sp: 6, kp: 12, tn: 15 }, hd = [90, 90, 90];
+      const best = { saug: null, ueber: null };
+      let tab = 'saug', letzteS = null, letzteU = null, hdWahl = 0;
+      const tabs = [['saug', '🧭 Saugdruck'], ['ueber', '🌡️ Überhitzung'], ...(booster ? [['hd', '📈 Hochdruck']] : [])];
+      const stepper = (obj, key, titel, schritt, min, max, einheit, n = 1) => `<div class="stepper"><span>${titel}</span><button data-s="${key}" data-d="${-schritt}" ${obj[key] <= min ? 'disabled' : ''}>−</button><b>${zahl(obj[key], n)} ${einheit}</b><button data-s="${key}" data-d="${schritt}" ${obj[key] >= max ? 'disabled' : ''}>+</button></div>`;
+      const grenzen = { saug: { sp: [e.teV - 6, e.teV + 6], nz: [0.5, 4], delay: [10, 300], kp: [5, 100], tn: [10, 600] }, ueber: { sp: [1, 12], kp: [0.5, 20], tn: [10, 300] } };
+      const punkteSaug = r => I.bewerteSaugdruck(r, refS), punkteUeber = r => I.bewerteUeberhitzung(r, refU);
+      const hdBewertung = () => booster ? I.bewerteHochdruck(e, hd) : null;
+      const gesamtPunkte = () => {
+        const s = best.saug != null ? best.saug : punkteSaug(I.saugdruckSim(e, ps));
+        const u = best.ueber != null ? best.ueber : punkteUeber(I.ueberhitzungSim(e, pu));
+        const l = [s, u, ...(booster ? [hdBewertung().wert] : [])];
+        return { s, u, h: booster ? l[2] : null, punkte: Math.round(l.reduce((a, b) => a + b, 0) / l.length) };
+      };
+      const zeichnen = () => {
+        const y = $('overlayKarte').scrollTop;
+        let inhalt = '';
+        if (tab === 'saug') {
+          inhalt = `<p class="hinweis-klein">Der Verbundregler hält den Saugdruck (als Verdampfungstemperatur t₀). Außerhalb der neutralen Zone schaltet er nach der Verzögerung eine Stufe zu oder ab${hatFU ? ', dazwischen regelt der Frequenzumrichter per PI-Regler' : ''}. Höherer Sollwert spart Strom, aber die Kühlstellen müssen ihre Temperatur halten.</p>
+            ${stepper(ps, 'sp', 'Sollwert t₀', 0.5, ...grenzen.saug.sp, '°C')}${stepper(ps, 'nz', 'Neutrale Zone ±', 0.5, ...grenzen.saug.nz, 'K')}${stepper(ps, 'delay', 'Stufenverzögerung', 10, ...grenzen.saug.delay, 's', 0)}
+            ${hatFU ? `${stepper(ps, 'kp', 'FU Verstärkung Kp', 5, ...grenzen.saug.kp, '%/K', 0)}${stepper(ps, 'tn', 'FU Nachstellzeit Tn', 10, ...grenzen.saug.tn, 's', 0)}` : '<p class="hinweis-klein">Kein Frequenzumrichter: nur Stufenschaltung.</p>'}
+            <button class="primary breit" data-lauf>▶ 24-Stunden-Probelauf</button>
+            ${letzteS ? `<canvas class="trend"></canvas><p class="hinweis-klein">Gelb: t₀ · Band: neutrale Zone · Grün (rechte Achse): laufende Verdichter</p>
+            <dl class="werte">
+              <dt>Strom</dt><dd>${zahl(letzteS.energie, 0)} kWh/Tag</dd>
+              <dt>Verdichterstarts</dt><dd class="${letzteS.startsMaxH > 8 ? 'schlecht' : 'gut'}">${letzteS.starts.reduce((a, b) => a + b, 0)} · max. ${letzteS.startsMaxH} /h (Grenze 8)</dd>
+              <dt>Ware zu warm</dt><dd class="${letzteS.ware > 0.5 ? 'schlecht' : 'gut'}">${zahl(letzteS.ware, 1)} K·h</dd>
+              <dt>Niederdruckstörungen</dt><dd class="${letzteS.lp ? 'schlecht' : 'gut'}">${letzteS.lp}</dd>
+              <dt>Regelabweichung (RMS)</dt><dd>${zahl(letzteS.rms, 2)} K</dd>
+              <dt>Betriebskosten</dt><dd><b>${eur(Math.round(letzteS.kosten))} /Tag</b></dd>
+              <dt>Ziel (Planungsbüro)</dt><dd>≈ ${eur(Math.round(refS.ergebnis.kosten))} /Tag</dd>
+              <dt>Punkte (bester Lauf)</dt><dd>${punkteSaug(letzteS)} (${best.saug})</dd>
+            </dl>` : '<p class="hinweis-klein">Werkseinstellung des Reglers – passt selten. Starte einen Probelauf.</p>'}`;
+        } else if (tab === 'ueber') {
+          inhalt = `<p class="hinweis-klein">Das elektronische Expansionsventil einer Kühlstelle hält die Überhitzung am Verdampferaustritt. Wenig Überhitzung nutzt den Verdampfer besser aus. Unter der minimalen stabilen Überhitzung wird das Signal unruhig, dann droht Flüssigkeit am Verdichter.</p>
+            ${stepper(pu, 'sp', 'Sollwert Überhitzung', 0.5, ...grenzen.ueber.sp, 'K')}${stepper(pu, 'kp', 'Verstärkung Kp', 0.5, ...grenzen.ueber.kp, '%/K')}${stepper(pu, 'tn', 'Nachstellzeit Tn', 10, ...grenzen.ueber.tn, 's', 0)}
+            <button class="primary breit" data-lauf>▶ 2-Stunden-Probelauf (mit Abtauende)</button>
+            ${letzteU ? `<canvas class="trend"></canvas><p class="hinweis-klein">Gelb: Überhitzung · Grün (rechte Achse): Ventilöffnung</p>
+            <dl class="werte">
+              <dt>Mittlere Überhitzung</dt><dd>${zahl(letzteU.mittel, 1)} K</dd>
+              <dt>Schwankung (σ)</dt><dd class="${letzteU.std > 1.5 ? 'knapp' : 'gut'}">${zahl(letzteU.std, 2)} K</dd>
+              <dt>Flüssigkeit am Austritt</dt><dd class="${letzteU.nassEreignisse ? 'schlecht' : 'gut'}">${letzteU.nassEreignisse}× (${zahl(letzteU.nass, 0)} s)</dd>
+              <dt>Punkte (bester Lauf)</dt><dd>${punkteUeber(letzteU)} (${best.ueber})</dd>
+            </dl>` : '<p class="hinweis-klein">Werkseinstellung: 6 K, Kp 12 %/K, Tn 15 s.</p>'}`;
+        } else {
+          const b = hdBewertung(), pkt = b.punkte[hdWahl];
+          inhalt = `<p class="hinweis-klein">Über dem kritischen Punkt (31 °C) gibt es keine Verflüssigung mehr. Hochdruck und Gaskühleraustritt sind unabhängig, und der Regler braucht eine Kennlinie: Welcher Hochdruck bei welcher Austrittstemperatur? Zu niedrig bricht die Kälteleistung ein, zu hoch kostet Verdichterarbeit.</p>
+            ${b.punkte.map((x, i) => `<div class="stepper${i === hdWahl ? ' aktiv' : ''}" data-hdw="${i}"><span>Gaskühler ${x.tGK} °C</span><button data-hd="${i}" data-d="-1" ${hd[i] <= 74 ? 'disabled' : ''}>−</button><b>${hd[i]} bar</b><button data-hd="${i}" data-d="1" ${hd[i] >= 120 ? 'disabled' : ''}>+</button><small>COP ${zahl(x.cop, 2)}</small></div>`).join('')}
+            <canvas class="logph"></canvas>
+            <dl class="werte"><dt>Gaskühler ${pkt.tGK} °C, ${pkt.p} bar</dt><dd>COP ${zahl(pkt.cop, 2)} · Flashgas ${zahl(pkt.prozess.flash * 100, 0)} %</dd>
+              <dt>Punkte Kennlinie</dt><dd>${b.wert}</dd></dl>`;
+        }
+        const g = gesamtPunkte();
+        overlay(`<div class="eyebrow">4 · EINREGELN · ${g.punkte} PUNKTE</div><h1>🎛️ Einregeln</h1>
+          <div class="groessen tabs">${tabs.map(([k, t]) => `<button class="groesse${tab === k ? ' aktiv' : ''}" data-tab="${k}">${t}</button>`).join('')}</div>
+          ${inhalt}
+          <div class="aktionen"><button class="secondary" data-fertig>✔ Einregeln abschließen</button></div>`, el => {
+          el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { klack(); tab = b.dataset.tab; zeichnen(); });
+          el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+            klack(); const o = tab === 'saug' ? ps : pu, k = b.dataset.s, [mi, ma] = grenzen[tab][k];
+            o[k] = Math.round(Math.min(ma, Math.max(mi, o[k] + +b.dataset.d)) * 10) / 10; zeichnen();
+          });
+          el.querySelectorAll('[data-hd]').forEach(b => b.onclick = ev => { ev.stopPropagation(); klack(); const i = +b.dataset.hd; hd[i] = Math.min(120, Math.max(74, hd[i] + +b.dataset.d)); hdWahl = i; zeichnen(); });
+          el.querySelectorAll('[data-hdw]').forEach(b => b.onclick = () => { hdWahl = +b.dataset.hdw; zeichnen(); });
+          const l = el.querySelector('[data-lauf]');
+          if (l) l.onclick = () => {
+            klack(2);
+            if (tab === 'saug') { letzteS = I.saugdruckSim(e, { ...ps }); best.saug = Math.max(best.saug ?? 0, punkteSaug(letzteS)); }
+            else { letzteU = I.ueberhitzungSim(e, { ...pu }); best.ueber = Math.max(best.ueber ?? 0, punkteUeber(letzteU)); }
+            zeichnen();
+          };
+          const cv = el.querySelector('canvas.trend');
+          if (cv && tab === 'saug' && letzteS) {
+            const v = letzteS.verlauf, par = letzteS.par;
+            G.diagramm.zeichneTrend(cv, { x: [0, 24], y: [par.sp - 6, par.sp + 6], xText: 'h', yText: '°C',
+              baender: [{ y0: par.sp - par.nz, y1: par.sp + par.nz, farbe: 'rgba(47,209,154,.12)' }],
+              linien: [{ punkte: v.map(p => [p[0], p[1]]), farbe: '#ffd08a', breite: 1.5 }],
+              y2: { bereich: [0, e.regel.stufen.length + 1], text: '', linien: [{ punkte: v.map(p => [p[0], p[2]]), farbe: 'rgba(47,209,154,.8)', breite: 1.5, stufe: true }] } });
+          }
+          if (cv && tab === 'ueber' && letzteU) {
+            const v = letzteU.verlauf;
+            G.diagramm.zeichneTrend(cv, { x: [0, 120], y: [0, 14], xText: 'min', yText: 'K', marken: [{ y: letzteU.par.sp, farbe: '#2fd19a', text: 'Sollwert' }],
+              linien: [{ punkte: v.map(p => [p[0], p[1]]), farbe: '#ffd08a', breite: 1.5 }],
+              y2: { bereich: [0, 100], text: '%', linien: [{ punkte: v.map(p => [p[0], p[2]]), farbe: 'rgba(47,209,154,.6)', breite: 1 }] } });
+          }
+          const lp = el.querySelector('canvas.logph');
+          if (lp) { const KP = G.kpModell, pr = hdBewertung().punkte[hdWahl].prozess; G.diagramm.zeichne(lp, { glocke: KP.glocke('R744'), kritisch: KP.kritisch('R744'), prozess: pr }); }
+          el.querySelector('[data-fertig]').onclick = () => {
+            const gp = gesamtPunkte();
+            ibn.daten.einregeln = { ps: { ...ps }, pu: { ...pu }, hd: hd.slice(), ...gp };
+            ibnStationFertig('einregeln', { punkte: gp.punkte, fehler: [] }, [
+              ['Saugdruckregelung', `${gp.s} Punkte · t₀ ${zahl(ps.sp, 1)} °C ±${zahl(ps.nz, 1)} K, ${ps.delay} s${hatFU ? `, Kp ${ps.kp}, Tn ${ps.tn} s` : ''}`, gp.s >= 85 ? 'gut' : gp.s >= 50 ? 'knapp' : 'schlecht'],
+              ['Überhitzung', `${gp.u} Punkte · ${zahl(pu.sp, 1)} K, Kp ${zahl(pu.kp, 1)}, Tn ${pu.tn} s`, gp.u >= 85 ? 'gut' : gp.u >= 50 ? 'knapp' : 'schlecht'],
+              ...(booster ? [['Hochdruck-Kennlinie', `${gp.h} Punkte · ${hd.join(' / ')} bar`, gp.h >= 85 ? 'gut' : gp.h >= 50 ? 'knapp' : 'schlecht']] : []),
+              ['Planungsbüro Saugdruck', `t₀ ${zahl(refS.par.sp, 1)} °C ±${zahl(refS.par.nz, 1)} K, ${refS.par.delay} s${hatFU ? `, Kp ${refS.par.kp}, Tn ${refS.par.tn} s` : ''}`],
+              ['Planungsbüro Überhitzung', `${zahl(refU.par.sp, 1)} K, Kp ${zahl(refU.par.kp, 1)}, Tn ${refU.par.tn} s`]
+            ], ['neutrale_zone', hatFU ? 'pi_regler' : null, 'mss', booster ? 'hochdruck_kennlinie' : null]);
+          };
+        }, { blockiert: true });
+        $('overlayKarte').scrollTop = y;
+      };
+      zeichnen();
+    }, 30);
+  }
+
+  // ----- Protokoll & Abnahme -----
+  function ibnProtokoll() {
+    const { e, I } = ibn, g = I.gesamt(ibn.punkte), d = ibn.daten;
+    const pv = G.profil.verbucheInbetriebnahme(profil, { seed: e.seed, note: g.note, punkte: ibn.punkte, art: e.art,
+      leckGefunden: !!(e.leck && d.druckprobe && d.druckprobe.gefunden), halte: d.druckprobe ? d.druckprobe.halte : 0, straenge: e.straenge.length - 1, co2: e.medium === 'R744' });
+    profil.wissen = Array.from(new Set([...profil.wissen, ...ibn.wissen]));
+    G.profil.pruefeWissen(profil);
+    profilSpeichern();
+    let praemie = 0;
+    if (ibn.quelle.endlos && spiel) {
+      praemie = spiel.ibnAbschluss(ibn.quelle.endlos, g.punkte, g.note);
+      ibn.wissen.forEach(k => spiel.lerne(k)); speichern(); hud();
+    }
+    const nk = g.note.replace('+', ''), sym = p => p >= 85 ? '🟢' : p >= 50 ? '🟡' : '🔴';
+    const teiltext = `🔑 RohrRunner Inbetriebnahme · Note ${g.note}\n${STATIONEN.map(s => `${s.icon}${sym(ibn.punkte[s.id])}`).join(' ')}\n${e.art === 'booster' ? 'CO₂-Booster' : `${e.medium}-Verbund`} · ${e.straenge.length - 1} Kühlstellen`;
+    overlay(`<div class="eyebrow">INBETRIEBNAHMEPROTOKOLL</div>
+      <h1>📋 Abnahme</h1>
+      <div class="note"><div class="zahl n${nk}">${g.note}</div><div><b>${g.punkte} Punkte</b><p>${g.text}</p></div></div>
+      <table class="posten">
+        ${STATIONEN.map(s => `<tr><td>${s.icon} ${s.titel}</td><td>${ibn.punkte[s.id]}</td></tr>`).join('')}
+      </table>
+      <dl class="werte" style="margin-top:8px">
+        <dt>Anlage</dt><dd>${e.markt}, ${e.art === 'booster' ? 'CO₂-Booster' : `${e.medium}-Verbund ${e.kreis}`}</dd>
+        <dt>Dichtheitsprüfung</dt><dd>${d.druckprobe ? `${zahl(d.druckprobe.pTest, 1)} bar, 24 h` : '–'}</dd>
+        <dt>Füllmenge</dt><dd>${d.fuellung ? `${zahl(d.fuellung.kg, 0)} kg · ${zahl(d.fuellung.tCO2e, 1)} t CO₂e` : '–'}</dd>
+        <dt>Dichtheitskontrolle</dt><dd>${d.fuellung && d.fuellung.intervall ? `alle ${d.fuellung.intervall} Monate` : 'keine F-Gas-Pflicht'}</dd>
+        <dt>Saugdruck-Sollwert</dt><dd>${d.einregeln ? `${zahl(d.einregeln.ps.sp, 1)} °C` : '–'}</dd>
+      </dl>
+      ${praemie > 0 ? `<div class="meldung erfolg"><b>💶 Inbetriebnahme-Prämie +${eur(praemie)}</b><span>Der Betreiber ist zufrieden.</span></div>` : ''}
+      <div class="meldung"><b>${pv.punkte > 0 ? `+${pv.punkte} ⭐ Rangpunkte` : 'Keine Rangpunkte'}</b><span>Rangpunkte gibt es ab Note 2, je Einsatz einmal (oder für eine Verbesserung).</span></div>
+      ${pv.aufgestiegen ? `<div class="meldung erfolg"><b>🎉 Aufstieg: ${pv.rangNeu.icon} ${pv.rangNeu.name}</b><span>Glückwunsch!</span></div>` : ''}
+      ${pv.neueErfolge.map(x => `<div class="meldung erfolg"><b>${x.icon} ${x.titel}</b><span>${x.text}</span></div>`).join('')}
+      <div class="aktionen"><button class="primary" data-teilen>📤 Protokoll teilen</button>
+        ${ibn.quelle.endlos ? '<button class="secondary" data-markt>Zurück zum Markt</button>' : '<button class="secondary" data-neu>Neuer Einsatz</button><button class="secondary" data-haupt>Hauptmenü</button>'}</div>`, el => {
+      el.querySelector('[data-teilen]').onclick = () => teile(teiltext);
+      const m = el.querySelector('[data-markt]'); if (m) m.onclick = () => { ibn = null; schliesseOverlay(); neueWissenMelden(); };
+      const n = el.querySelector('[data-neu]'); if (n) n.onclick = () => ibnZufall();
+      const h = el.querySelector('[data-haupt]'); if (h) h.onclick = () => { ibn = null; startbildschirm(); };
     }, { blockiert: true });
   }
 

@@ -88,7 +88,30 @@
     { id: 'isolierung', icon: '🧣', titel: 'Isolierung',
       text: 'Kalte Saugleitungen werden diffusionsdicht mit synthetischem Kautschuk isoliert. Sonst kondensiert Luftfeuchte am Rohr, es tropft und vereist. Die Isolierung steckt im Spiel im Meterpreis.' },
     { id: 'planungsbuero', icon: '📐', titel: 'Steinerbaum',
-      text: 'Das kürzeste Netz, das mehrere Punkte rechtwinklig verbindet, heißt rechtwinkliger Steinerbaum. Die zusätzlichen Knoten (bei dir T-Stücke) sind die Steinerpunkte. Das exakte Optimum zu finden ist NP-schwer, und genau deshalb macht es Spaß.' }
+      text: 'Das kürzeste Netz, das mehrere Punkte rechtwinklig verbindet, heißt rechtwinkliger Steinerbaum. Die zusätzlichen Knoten (bei dir T-Stücke) sind die Steinerpunkte. Das exakte Optimum zu finden ist NP-schwer, und genau deshalb macht es Spaß.' },
+
+    { id: 'druckprobe', icon: '🧪', titel: 'Dichtheitsprüfung',
+      text: 'Abgedrückt wird mit trockenem Stickstoff, nie mit Sauerstoff (Explosionsgefahr mit Öl) und nicht mit Druckluft (Feuchte). Der Prüfdruck darf kein Bauteil über seinen zulässigen Druck PS bringen. Wichtig beim Ablesen: Gas folgt dem Gasgesetz p/T = konstant, mit absolutem Druck und Kelvin. Kühlt das Rohr über Nacht um 5 K ab, fällt der Druck um rund 1,7 %, ganz ohne Leck.' },
+    { id: 'lecksuche', icon: '🫧', titel: 'Lecksuche mit System',
+      text: 'Stränge mit Kugelhähnen absperren und den Druck halten: Fällt er weiter, steckt das Leck im offenen Teil. Wer jedes Mal die Hälfte absperrt, findet das Leck bei 8 Strängen in drei Prüfungen. Danach Lecksuchspray auf die Lötstellen oder, mit Formiergas (95 % Stickstoff, 5 % Wasserstoff), ein Wasserstoff-Schnüffler.' },
+    { id: 'evakuieren', icon: '🌀', titel: 'Evakuieren: der Schlauch bremst',
+      text: 'Unter etwa 10 mbar strömt das Gas nicht mehr zäh, sondern molekular, und dann zählt der Leitwert von Schlauch und Ventilen mehr als die Pumpe. Ein Ventileinsatz (Schrader) ist ein Nadelöhr. Darum: Einsätze ausbauen, kurze dicke Vakuumschläuche, von beiden Seiten anschließen, und am Vakuummeter der Anlage messen, nicht an der Pumpe.' },
+    { id: 'feuchte', icon: '💧', titel: 'Feuchte und Haltetest',
+      text: 'Freies Wasser verdampft erst unter seinem Dampfdruck (≈ 20 mbar bei 18 °C). Solange Wasser da ist, bleibt das Vakuum dort stehen. Wärme hilft, denn bei 35 °C ist der Dampfdruck fast dreimal so hoch. Beim Haltetest steigt der Druck bei Restfeuchte schnell und flacht dann ab. Bei einem Leck steigt er gleichmäßig weiter.' },
+    { id: 'tripelpunkt', icon: '🧊', titel: 'Der Tripelpunkt von CO₂',
+      text: 'Unter 5,2 bar (−56,6 °C) gibt es kein flüssiges CO₂: Flüssigkeit, die in eine leere Anlage strömt, entspannt und wird zu Trockeneis. Darum zuerst gasförmig füllen, bis der Druck deutlich über 5,2 bar liegt, erst dann flüssig. Kältemittel ist die Ausnahme, bei der Stillstandsdrücke von 50–70 bar normal sind.' },
+    { id: 'zeotrop', icon: '⚗️', titel: 'Zeotrope Gemische',
+      text: 'R448A besteht aus fünf Stoffen mit unterschiedlichen Siedepunkten (Temperaturgleit ≈ 6 K). Entnimmt man es gasförmig, verdampfen die leichten Anteile zuerst und die Zusammensetzung verschiebt sich. Zeotrope Gemische immer flüssig einfüllen. R513A ist ein Azeotrop und verhält sich wie ein Reinstoff.' },
+    { id: 'sammler', icon: '🛢️', titel: 'Sammlerstand statt Waage',
+      text: 'Wie viel Kältemittel eine Anlage braucht, weiß man vorher nur ungefähr. Entscheidend ist der Sammlerstand im Betrieb: zu wenig, und Gas erreicht die Expansionsventile (Blasen im Schauglas); zu viel, und im Sommer ist kein Platz mehr. Die Anzeige läuft nach, deshalb in Schritten füllen und warten.' },
+    { id: 'neutrale_zone', icon: '🧭', titel: 'Neutrale Zone',
+      text: 'Der Verbundregler schaltet Verdichterstufen erst, wenn der Saugdruck die neutrale Zone um den Sollwert verlässt, und auch dann erst nach einer Verzögerung. Ist die Zone zu schmal oder die Verzögerung zu kurz, takten die Verdichter. Ist sie zu breit, schwankt der Saugdruck, und tiefe Saugdrücke kosten Strom.' },
+    { id: 'pi_regler', icon: '🎚️', titel: 'PI-Regler',
+      text: 'Der Frequenzumrichter wird stetig geregelt: Der P-Anteil (Kp) reagiert sofort auf die Abweichung, der I-Anteil zieht sie über die Nachstellzeit Tn auf null. Zu viel Kp oder zu kurze Tn bringen den Kreis zum Schwingen, weil die Strecke eine Totzeit hat. Zu wenig macht ihn träge.' },
+    { id: 'mss', icon: '🌡️', titel: 'Minimale stabile Überhitzung',
+      text: 'Je kleiner die Überhitzung, desto mehr Verdampferfläche verdampft wirklich, und der Saugdruck darf höher liegen. Unterhalb der minimalen stabilen Überhitzung (MSS, oft 3–5 K) wird das Signal unruhig, und Flüssigkeit schwappt bis zum Verdichter. Gut eingestellte EEV fahren knapp über der MSS.' },
+    { id: 'hochdruck_kennlinie', icon: '📈', titel: 'Hochdruck-Kennlinie',
+      text: 'Transkritisch gibt es keine Verflüssigungstemperatur, Druck und Gaskühleraustritt sind unabhängig. Für jede Austrittstemperatur gibt es einen Hochdruck mit maximalem COP. Faustformel: etwa 2,6 bar je Kelvin, also rund 80 bar bei 32 °C und 98 bar bei 38 °C. Der Hochdruckregler fährt diese Kennlinie über das Hochdruckventil.' }
   ];
 
   const nachId = Object.fromEntries(KARTEN.map(k => [k.id, k]));

@@ -3,11 +3,11 @@
 Knobelspiel für Android (APK und PWA) auf Basis von [RohrRunner](https://github.com/MrK235/RohrRunner).
 Du bist Kälteanlagenbauer. Ein Supermarkt wächst Bauabschnitt für Bauabschnitt, und du verlegst die Saugleitungen vom Verbund zu jeder Kühlstelle. Zu dünn heißt, die Ware wird warm. Zu dick heißt teuer, und in der Steigleitung bleibt das Öl liegen. Ziel: das perfekte Netz, besser als das Planungsbüro.
 
-Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **0.7.0**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
+Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **0.8.0**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
 
 ## Android-APK
 
-Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.7.0.apk`](dist/RohrRunner-0.7.0.apk) (Android 7.0+, ca. 370 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
+Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.8.0.apk`](dist/RohrRunner-0.8.0.apk) (Android 7.0+, ca. 390 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
 
 Die APK ist eine schlanke Hülle (WebView) um dieselben Dateien wie die Web-Version, mit nativer Vibration, Teilen-Dialog und Zurück-Taste. Sie ist mit dem **Debug-Schlüssel** `android/debug.keystore` signiert (Passwort `android`, öffentlich bekannt). Das reicht zum Installieren und Testen, für den Play Store braucht es einen eigenen Release-Schlüssel.
 
@@ -44,6 +44,7 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 | **Effizienzprämie aus dem Kreisprozess**: Stromersparnis durch Saugdruckanhebung bei geringem Saugverlust | gleitende Verflüssigung, Saisoneinfluss |
 | **Maschinenraum**: F-Gas-Verbund mit 2–4 Verdichtern, Frequenzumrichter und Verflüssiger auslegen, Jahresdauerlinie, Lebenszykluskosten gegen das exakte Optimum; im Endlos-Markt ab Bauabschnitt 3 und als eigener Auftrag | Liefergrad, Sauggasdichte, Wärmebilanz am Verflüssiger, Taktung, N+1 |
 | **Maschinenraum CO₂-Booster**: MT- und LT-Verdichtergruppe, Gaskühler, Hochdruckventil und optionaler Parallelverdichter; nach dem CO₂-Umstieg und als eigener Auftrag | Mitteldrucksammler, Flashgas, transkritischer Hochdruck, Ventilkapazität ∝ √(ρ·Δp) |
+| **Inbetriebnahme**: Dichtheitsprüfung mit Lecksuche, Evakuieren, Befüllen, Einregeln von Verbundregler, Expansionsventil und Hochdruck; als eigener Einsatz, nach dem Maschinenraum und im Endlos-Markt | Gasgesetz, Leitwert und Wasserdampfdruck, Tripelpunkt, zeotrope Gemische, neutrale Zone und PI-Regler, MSS |
 | **Offline-Bestenliste** (Top 10) und Tagesaufgaben-Verlauf im Profil | kein Server, kein Konto |
 | **Kosten = Differenz der Materialwerte** | Tauschen kostet nur den Unterschied, Rückbau schreibt den Wert gut |
 | **≤ 20 m/s** | Strömungsgeräusch im Verkaufsraum |
@@ -54,11 +55,11 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 
 **Tagesaufgabe:** Jeden Tag ein Markt, der für alle gleich ist (Seed aus dem Datum). Abgeben, Note kassieren, Ergebnis als Emoji-Raster teilen (`❄️❄️🥵🔌`). Unbegrenzt Versuche, das beste Ergebnis zählt, Tage in Folge geben eine Serie.
 
-**Profil:** Rangpunkte (1+ = 5 … 4 = 1, Tagesaufgabe doppelt) führen vom 🔧 Azubi über Geselle, Kälteanlagenbauer und Meister zum 👑 Obermeister. Dazu 26 Erfolge und eine Notenstatistik. Alles liegt lokal auf dem Gerät.
+**Profil:** Rangpunkte (1+ = 5 … 4 = 1, Tagesaufgabe doppelt) führen vom 🔧 Azubi über Geselle, Kälteanlagenbauer und Meister zum 👑 Obermeister. Dazu 32 Erfolge und eine Notenstatistik. Alles liegt lokal auf dem Gerät.
 
 **Bedienung:** Zwei Finger zoomen und verschieben das Feld, bei Zoom schiebt ein Zug auf leerer Fläche. Außerdem ＋ − ⤢ am linken Rand.
 
-**Ablauf:** Bauphase (in Ruhe planen, mit Rückgängig) → **Quartal in Betrieb nehmen** (Tag/Nacht-Simulation) → Quartalsbericht mit Abrechnung und **Planungsnote 1+ bis 6**. Die Note vergleicht die Materialkosten deines Netzes mit dem Planungsbüro. Drei Reklamationen oder ein Minus auf dem Konto beenden das Spiel. Unterwegs sammelst du **43 Wissenskarten** zur Kältetechnik.
+**Ablauf:** Bauphase (in Ruhe planen, mit Rückgängig) → **Quartal in Betrieb nehmen** (Tag/Nacht-Simulation) → Quartalsbericht mit Abrechnung und **Planungsnote 1+ bis 6**. Die Note vergleicht die Materialkosten deines Netzes mit dem Planungsbüro. Drei Reklamationen oder ein Minus auf dem Konto beenden das Spiel. Unterwegs sammelst du **54 Wissenskarten** zur Kältetechnik.
 
 ## Physik
 
@@ -83,6 +84,7 @@ Das ist ein Spielmodell und keine Auslegung. Für echte Anlagen gilt RohrRunner 
 | `src/spiel.js` | Spielablauf, Transaktionen, Quartalsabrechnung, Noten, Tagesaufgabe |
 | `src/profil.js` | Ränge, Punkte, Erfolge, Notenstatistik, Tagesserie, Offline-Bestenliste |
 | `src/maschinenraum.js` | Verbund- und Booster-Auslegung: Katalog, Jahreslastprofil, Regelung, Lebenszykluskosten, Optimum |
+| `src/inbetriebnahme.js` | Inbetriebnahme: Druckprobe, Vakuummodell, Befüllen, Regelstrecken (Saugdruck, Überhitzung), Hochdruck-Kennlinie, Bewertung |
 | `src/kreisprozess.js` / `src/diagramm.js` | Kreisprozessmodell (F-Gas-Verbund, CO₂-Booster), log p,h-Diagramm |
 | `android/` | Manifest, Ressourcen und `MainActivity` (WebView-Hülle) |
 | `src/render.js` / `src/main.js` | Canvas-Darstellung, Touch-Eingabe, Oberfläche |

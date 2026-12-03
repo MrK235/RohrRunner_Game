@@ -168,3 +168,31 @@ canvas.dauerlinie { width: 100%; height: 170px; display: block; border-radius: 1
 .slot-knopf button.aktiv { background: var(--cyan); color: #06261b; border-color: var(--cyan); font-size: 11px; }
 .slot-knopf button[data-fu] { font-size: 11px; }
 .slot-knopf button:disabled { opacity: .35; }
+
+/* Inbetriebnahme */
+canvas.trend { width: 100%; height: 190px; display: block; border-radius: 10px; border: 1px solid var(--line); margin: 6px 0; }
+.meldung.station.aktiv { border-color: var(--cyan); }
+.meldung.warnung { border-color: var(--amber); }
+.meldung.warnung b { color: var(--amber); }
+.regler { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; margin: 10px 0; font-size: 13px; }
+.regler input { width: 100%; accent-color: var(--kupfer); }
+.regler b { font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
+.strang { border: 1px solid var(--line); border-radius: 10px; margin: 5px 0; background: var(--panel-2); }
+.strang.offen { border-color: var(--cyan); }
+.strang-kopf { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 6px; }
+.strang-name { background: none; border: 0; text-align: left; font-weight: 700; font-size: 13px; padding: 6px 2px; flex: 1; }
+.hahn { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 700; }
+.hahn.zu { border-color: var(--amber); color: var(--amber); }
+.stellen { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 6px 8px; }
+.stelle { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 5px 8px; font-size: 12px; }
+.stelle.ok { opacity: .55; }
+.stelle.leck { border-color: var(--cyan); color: var(--cyan); font-weight: 700; }
+.stepper { display: grid; grid-template-columns: 1fr 38px auto 38px; gap: 6px; align-items: center; margin: 5px 0; font-size: 13px; }
+.stepper b { min-width: 86px; text-align: center; font-variant-numeric: tabular-nums; }
+.stepper button { height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); font-weight: 700; font-size: 16px; }
+.stepper button:disabled { opacity: .35; }
+.stepper small { grid-column: 1 / -1; color: var(--muted); font-size: 11px; margin-top: -4px; }
+.stepper.aktiv span { color: var(--cyan); font-weight: 700; }
+.groessen.tabs { margin: 6px 0 8px; }
+.groessen.tabs .groesse { padding: 7px 10px; font-size: 13px; }
+.balken.sammler { margin-top: 5px; }

@@ -267,9 +267,28 @@
       if (kosten > state.geld) return { ok: false, grund: `Nicht genug Geld: ${eur(kosten)} nötig.` };
       state.geld -= kosten;
       m.eigen = true; m.design = JSON.parse(JSON.stringify(design));
+      m.ibnOffen = true;
       if (sl === 'BOOSTER') { wissen('booster'); wissen('gaskuehler'); wissen('hochdruckventil'); if (design.pv != null) wissen('parallelverdichter'); }
       else { wissen('verdichter'); if (design.verdichter.some(v => v.fu)) wissen('fu'); }
       return { ok: true, kosten };
+    }
+    /** Inbetriebnahme (Akt III): offen, solange der Maschinenraum frei ist und die aktuelle Anlage noch nicht in Betrieb genommen wurde */
+    function ibnOffen(sl) {
+      if (!mrFrei() || (sl === 'BOOSTER') !== !!state.co2) return false;
+      return maschine(sl).ibnOffen !== false;
+    }
+    /** Inbetriebnahme abgeschlossen: Prämie nach Punkten (höchstens 1.200 €) */
+    function ibnAbschluss(sl, punkte, note) {
+      if (!ibnOffen(sl)) return 0;
+      const m = maschine(sl), praemie = Math.round(Math.max(0, punkte - 40) * 20 / 10) * 10;
+      m.ibnOffen = false; m.ibnNote = note;
+      state.geld += praemie;
+      return praemie;
+    }
+    /** Auslegung, die gerade eingebaut ist (eigene oder Planungsbüro) */
+    function eingebaut(sl) {
+      const m = maschine(sl), a = mrAuftrag(sl);
+      return { auftrag: a, design: m.eigen && m.design ? m.design : modellVon(sl).referenz(a).design };
     }
     /** Zurück zur Planungsbüro-Auslegung (Differenz wird verrechnet) */
     function maschineZuruecksetzen(sl) {
@@ -466,6 +485,7 @@
       energie: saison => energie(analyse(), saison),
       kreisprozess: kp,
       lerne: id => wissen(id),
+      ibnOffen, ibnAbschluss, eingebaut,
       kannNeuStarten: () => !!state.startSnap && state.phase === 'bau',
       kannRueckgaengig: () => undo.length > 0,
       neueWissen: () => neueWissen.splice(0),

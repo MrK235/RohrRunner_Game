@@ -162,10 +162,10 @@
     ],
     gk: [ // Gaskühler: Nennwärme bei 3 K Abstand zur Außenluft
       { id: 'GK 40', qNenn: 40, preis: 5600 }, { id: 'GK 60', qNenn: 60, preis: 7200 }, { id: 'GK 85', qNenn: 85, preis: 9000 },
-      { id: 'GK 120', qNenn: 120, preis: 11500 }, { id: 'GK 160', qNenn: 160, preis: 14500 }
+      { id: 'GK 120', qNenn: 120, preis: 11500 }, { id: 'GK 160', qNenn: 160, preis: 14500 }, { id: 'GK 220', qNenn: 220, preis: 18500 }
     ],
     hpv: [ // Hochdruckventil: Nenn-Massenstrom bei 90 bar / 35 °C → 35 bar
-      { id: 'HPV 15', mNenn: 0.15, preis: 900 }, { id: 'HPV 30', mNenn: 0.3, preis: 1300 }, { id: 'HPV 50', mNenn: 0.5, preis: 1800 }, { id: 'HPV 80', mNenn: 0.8, preis: 2400 }
+      { id: 'HPV 15', mNenn: 0.15, preis: 900 }, { id: 'HPV 30', mNenn: 0.3, preis: 1300 }, { id: 'HPV 50', mNenn: 0.5, preis: 1800 }, { id: 'HPV 80', mNenn: 0.8, preis: 2400 }, { id: 'HPV 120', mNenn: 1.2, preis: 3200 }
     ],
     fu: { preis: 2200, fMin: 30, fMax: 70, verlust: 0.03 },
     pvLauf: { fMin: 30, fMax: 70 },
@@ -283,7 +283,7 @@
       const mitFu = k => { const v = [k.map(x => ({ k: x, fu: false }))]; for (const g of new Set(k)) { let s = false; v.push(k.map(x => { const fu = !s && x === g; if (fu) s = true; return { k: x, fu }; })); } return v; };
       const mtListen = kombis(B.mt.length, B.mt_min, B.mt_max).flatMap(mitFu);
       const ltListen = auftrag.qLT > 0 ? kombis(B.lt.length, B.lt_min, B.lt_max).flatMap(mitFu) : [[]];
-      let best = null;
+      let best = null, notfall = null;
       for (let gk = 0; gk < B.gk.length; gk++) for (const pv of [null, ...B.pv.map((_, i) => i)]) {
         const bps = cache[gk][pvIndex(pv)];
         const sI = Math.max(0, auftrag.zustaende.findIndex(z => z.q_ === 3 && z.tag && !z.hitze)), aus = bps[sI];
@@ -309,12 +309,16 @@
         const mt = gruppe(mtListen, B.mt, 'mt', e => e.mMTv, e => e.wMT + e.wPV);
         const lt = auftrag.qLT > 0 ? gruppe(ltListen, B.lt, 'lt', e => e.mLT, e => e.wLT) : { wert: 0, l: [] };
         if (!mt || !lt) continue;
-        const hpv = B.hpv.findIndex(h => bps.every(bp => h.mNenn * bp.hpvFaktor >= bp.e.mGes));
-        if (hpv < 0) continue;
+        let hpv = B.hpv.findIndex(h => bps.every(bp => h.mNenn * bp.hpvFaktor >= bp.e.mGes));
+        if (hpv < 0) hpv = B.hpv.length - 1;
         const d = { mt: mt.l, lt: lt.l, pv, gk, hpv };
         const b = bewerte(auftrag, d, cache);
         if (b.gueltig && (!best || b.lcc < best.b.lcc)) best = { d, b };
+        else if (!b.gueltig && (!notfall || b.mangelH < notfall.b.mangelH || (b.mangelH === notfall.b.mangelH && b.lcc < notfall.b.lcc))) notfall = { d, b };
       }
+      // sehr große Märkte: Wenn nichts gültig ist, die Auslegung mit dem geringsten Mangel (statt abzustürzen)
+      if (!best) best = notfall || { d: { mt: [{ k: B.mt.length - 1, fu: true }, { k: B.mt.length - 1, fu: false }], lt: auftrag.qLT > 0 ? [{ k: B.lt.length - 1, fu: false }] : [], pv: null, gk: B.gk.length - 1, hpv: B.hpv.length - 1 } };
+      if (!best.b) best.b = bewerte(auftrag, best.d, cache);
       return { design: JSON.parse(JSON.stringify(best.d)), bewertung: best.b, cache };
     }
 

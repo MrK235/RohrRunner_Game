@@ -43,10 +43,10 @@
     };
 
     /** F-Gas-Verbund (subkritisch): Verdichter, Verflüssiger, Expansion, Verdampfer, Saugleitung */
-    function verbund(medium, { teVerbund, teKuehlstelle, tAussen, tc: tcVorgabe = null }) {
+    function verbund(medium, { teVerbund, teKuehlstelle, tAussen, tc: tcVorgabe = null, tcMin = VERFLUESSIGUNG.minC }) {
       const m = M[medium];
       // Verflüssigung: vorgegeben (aus der Verflüssigergröße) oder gleitend mit Mindestwert
-      const tc = Math.min(60, Math.max(VERFLUESSIGUNG.minC, tcVorgabe != null ? tcVorgabe : tAussen + VERFLUESSIGUNG.abstandK));
+      const tc = Math.min(60, Math.max(Math.max(20, tcMin), tcVorgabe != null ? tcVorgabe : tAussen + VERFLUESSIGUNG.abstandK));
       const p1 = pSat(m, teVerbund), h1 = lin(m.te, m.h1, teVerbund);
       const h2 = bilin(m.tv, m.tk, m.h2, teVerbund, tc), t2 = bilin(m.tv, m.tk, m.t2, teVerbund, tc);
       const p2 = lin(m.tc, m.pC, tc), h3 = lin(m.tc, m.h3, tc);

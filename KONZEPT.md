@@ -1,6 +1,6 @@
 # RohrRunner – Gesamtkonzept
 
-> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.7.0**.
+> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.8.0**.
 >
 > RohrRunner ist ein Knobelspiel für Android (APK über GitHub und PWA), abgeleitet vom Fachprogramm RohrRunner. Es ist ein Spielmodell zum Lernen und Knobeln, keine Auslegung und keine Anleitung für echte Arbeiten an Kälteanlagen.
 
@@ -23,7 +23,7 @@
 | --- | --- | --- | --- |
 | I | **Rohrnetz** | Saugleitungen verlegen und dimensionieren, F-Gas-Verbund bis zum CO₂-Umstieg | ✅ spielbar (Endlos-Modus, Tagesaufgabe) |
 | II | **Maschinenraum** | Verbund bzw. Booster auslegen: Verdichter, Gaskühler, Ventile, Wärmeübertrager, später Schaltschema. **Im Endlos-Markt und eigenständig spielbar.** | ✅ spielbar: F-Gas-Verbund (0.6) und CO₂-Booster (0.7) |
-| III | **Inbetriebnahme & Service** | Befüllen, einregeln, Störungen finden, live mit Manometer und log p,h-Diagramm | 💡 geplant |
+| III | **Inbetriebnahme & Service** | Druckprobe, evakuieren, befüllen, einregeln; später Störungen finden | ✅ Inbetriebnahme spielbar (0.8), Service geplant (0.9) |
 
 Die Akte greifen ineinander:
 - Der Endlos-Markt liefert das **Lastprofil** für den Maschinenraum (NK/TK, Tag/Nacht, Abtauung).
@@ -146,8 +146,8 @@ Kapitel der Kampagne (aktualisiert):
 | --- | --- |
 | Rack | MT-Gruppe (2–4 Verdichter CT, 1,6–15 m³/h) und LT-Gruppe (1–3 Verdichter CL, 1,2–7 m³/h), je höchstens ein FU; optional ein **Parallelverdichter** CP (2,4–8,6 m³/h) auf Mitteldruck |
 | Kreisprozess | LT fördert in die MT-Saugseite, Mitteldrucksammler 35 bar, Flashgas über FGBV gedrosselt oder vom Parallelverdichter abgesaugt; Hochdruck je Betriebspunkt numerisch auf maximalen COP optimiert; Sauggasdichten aus CoolProp |
-| Gaskühler | 4 Größen (40–160 kW Nennleistung bei 3 K Grädigkeit); Austrittstemperatur t_GK = t_außen + 3 K · Q_ab / Q_nenn, unter 31 °C unterkritisch mit Verflüssigung |
-| Hochdruckventil | 4 Größen (15–80 kW Nennkälteleistung bei 90 bar / 35 °C → 35 bar); Kapazität skaliert mit √(ρ·Δp), deshalb wird das Ventil im **Winter** knapp (geringe Druckdifferenz), nicht am Hitzetag |
+| Gaskühler | 6 Größen (40–220 kW Nennleistung bei 3 K Grädigkeit); Austrittstemperatur t_GK = t_außen + 3 K · Q_ab / Q_nenn, unter 31 °C unterkritisch mit Verflüssigung |
+| Hochdruckventil | 5 Größen (0,15–1,2 kg/s Nennmassenstrom bei 90 bar / 35 °C → 35 bar); Kapazität skaliert mit √(ρ·Δp), deshalb wird das Ventil im **Winter** knapp (geringe Druckdifferenz), nicht am Hitzetag |
 | Parallelverdichter | läuft mit eigenem FU 30–70 Hz; außerhalb des Bereichs übernimmt das FGBV. Spart je nach Jahreszeit ca. 4 % (Winter) bis 10 % (Hitzetag) Strom |
 | Bewertung | wie 0.6: Lebenszykluskosten 10 Jahre gegen das Optimum des Planungsbüros (je Gaskühler und Parallelverdichter-Variante werden MT- und LT-Gruppe getrennt optimiert, dazu das kleinste gültige HPV); zusätzlich Hochdruck- und Druckgastemperaturgrenzen, HPV-Auslastung |
 | Start | Kollegenvorschlag (je Verdichter eine Größe kleiner, Gaskühler eine Nummer kleiner, ohne Parallelverdichter), den man kritisch prüfen muss |
@@ -209,7 +209,31 @@ Verdichterdaten über das 10-Koeffizienten-Polynom mit **erfundenen, plausiblen 
 
 ---
 
-## 6. Akt III – Inbetriebnahme & Service (geplant)
+## 6. Akt III – Inbetriebnahme & Service (Inbetriebnahme umgesetzt in 0.8.0, Service geplant)
+
+### 6.0 Umgesetzt in 0.8.0 (Inbetriebnahme)
+
+Vier Stationen, jede in ein bis zwei Minuten spielbar. Spielzeit läuft als Uhr mit, bewertet wird gegen den besten Weg.
+
+| Station | Was der Spieler tut | Kältetechnik dahinter |
+| --- | --- | --- |
+| 🧪 Dichtheitsprüfung | Prüfgas wählen (Stickstoff, Formiergas 95/5; Druckluft und Sauerstoff sind Fallen), Prüfdruck nach den Typenschildern (≤ kleinstes PS), 24 h halten, Entscheidung „dicht oder Leck“; Lecksuche mit Kugelhähnen (1-h-Halteprüfungen, Halbierungsverfahren) und Lecksuchspray bzw. H₂-Schnüffler | Gasgesetz p/T = konstant mit **Absolutdruck**, Temperaturkorrektur über Nacht |
+| 🌀 Evakuieren | Ausrüstung wählen (Pumpe, Schlauch ¼″/⅜″, Ventileinsätze, ein-/beidseitig), Pumpe laufen lassen (log. Vakuumkurve), Anlage beheizen, Haltetest deuten: trocken, Feuchte, Schlauchanschluss oder Leck | Leitwert laminar + molekular, Ventileinsatz als Engstelle, Wasserdampfdruck (Magnus) als Plateau, Desorption gebundener Feuchte, Leck = linearer Anstieg |
+| 🧴 Befüllen | Flasche gasförmig/flüssig, Anschluss Sammler/Saugseite, in Schritten füllen, Verbund starten, auf die nachlaufende Sammleranzeige warten, Ziel 30–50 % | CO₂-Tripelpunkt 5,2 bar (Trockeneis), R448A zeotrop (nur flüssig), Flüssigkeitsschlag, F-Gas-Pflichten aus der Füllmenge |
+| 🎛️ Einregeln | 24-h-Probelauf des Verbundreglers (Sollwert, neutrale Zone, Stufenverzögerung, PI des FU), 2-h-Probelauf der Überhitzungsregelung (Sollwert, Kp, Tn), beim Booster die Hochdruck-Kennlinie in drei Stützpunkten mit log p,h-Diagramm | Saugseite als Speicher mit Totzeit, Thermostat-Kühlstellen mit Abtauung, Stufen mit Mindeststillstand, Niederdruck-Sicherheitskette; EEV mit Totzeit und minimaler stabiler Überhitzung; COP-optimaler Hochdruck aus dem Kreisprozess |
+
+| Element | Umsetzung |
+| --- | --- |
+| Bewertung | Punkte je Station (Druckprobe, Evakuieren, Befüllen je 20 %, Einregeln 40 %), Gesamtnote 1+ bis 6. Einregeln gegen das Planungsbüro (Koordinatensuche bzw. Rastersuche), bewertet über Betriebskosten je Tag (Strom, Starts, Ware, Niederdruckstörungen) |
+| Zugang | Hauptmenü „Inbetriebnahme-Einsatz“ (Planungsbüro-Auslegung), nach jedem gültigen Maschinenraum-Auftrag („Diese Anlage in Betrieb nehmen“), im Endlos-Markt im Verbund-Fenster nach jedem Umbau (Prämie bis 1.200 €) |
+| Ergebnis | Inbetriebnahmeprotokoll mit Prüfdruck, Füllmenge, t CO₂e, Intervall der Dichtheitskontrolle, Sollwert; teilbar als Emoji-Zeile |
+| Inhalte | 11 Wissenskarten (Dichtheitsprüfung, Lecksuche, Evakuieren, Feuchte, Tripelpunkt, zeotrope Gemische, Sammlerstand, neutrale Zone, PI-Regler, MSS, Hochdruck-Kennlinie), 6 Erfolge (Inbetriebnehmer, Leckjäger, Über dem Tripelpunkt, Knochentrocken, Regelkünstler, Abnahme ohne Mängel) |
+| Annahmen | Typenschilder, Leckgrößen, Volumen, Füllmengen, Zeiten und Reglermodelle sind plausible Spielannahmen. Prüfdrücke und -verfahren regelt in der Praxis die EN 378-2 bzw. die Herstellervorgabe. Das Spiel ersetzt keine Unterweisung |
+| Nebenbei behoben | Planungsbüro fand für sehr große Booster-Märkte keine Auslegung (Absturz bei etwa 5 % der Booster-Aufträge): neues Hochdruckventil HPV 120 und Gaskühler GK 220, dazu ein Rückfall auf die Auslegung mit dem geringsten Mangel |
+
+Bewusst weggelassen: eine eigene Station „Verflüssigungsdruck-Untergrenze“ beim F-Gas-Verbund. Mit elektronischen Expansionsventilen gewinnt dort fast immer der kleinste Wert, das wäre kein Knobeln.
+
+### 6.1 Geplant: Service (0.9)
 
 **Inbetriebnahme Schritt für Schritt:**
 1. Druckprobe mit Stickstoff, Lecksuche
@@ -249,8 +273,8 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | --- | --- |
 | Planungsnote 1+ bis 6 gegen das Planungsbüro (1+ = billiger als das Büro) | ✅ |
 | Ränge Azubi → Geselle → Kälteanlagenbauer → Meister → Obermeister (Rangpunkte, Tagesaufgabe doppelt) | ✅ |
-| 26 Erfolge, z. B. Ölretter, Meisterstück, Zukunftssicher, F-Gas-frei | ✅ |
-| 43 Wissenskarten | ✅ |
+| 32 Erfolge, z. B. Ölretter, Meisterstück, Zukunftssicher, F-Gas-frei | ✅ |
+| 54 Wissenskarten | ✅ |
 | Notenstatistik im Profil | ✅ |
 | Haptik, Sound, Frost, Öltropfen, pulsierende Warnungen | ✅ |
 | Tagesserie und Emoji-Ergebnis zum Teilen | ✅ |
@@ -278,6 +302,7 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | 0.5 | Sichtbare Thermodynamik: Kreisprozess aus CoolProp, log p,h-Diagramm, transkritischer Booster mit Hochdruckoptimum, Jahreszeiten, physikalische Effizienzprämie, Offline-Bestenliste |
 | 0.6 | Maschinenraum I: F-Gas-Verbund auslegen (Verdichter, FU, Verflüssiger), Jahresdauerlinie, Lebenszykluskosten gegen das exakte Optimum, im Endlos-Markt und als eigener Auftrag |
 | 0.7 | Maschinenraum II: CO₂-Booster auslegen (MT/LT-Gruppen, Gaskühler, Hochdruckventil, Parallelverdichter), im Endlos-Markt nach dem Umstieg und als eigener Auftrag |
+| 0.8 | Inbetriebnahme: Dichtheitsprüfung mit Lecksuche, Evakuieren, Befüllen, Einregeln (Saugdruck, Überhitzung, Hochdruck), Protokoll; eigenständig, nach dem Maschinenraum und im Endlos-Markt |
 
 ### 8.2 Nächste Phasen
 
@@ -285,7 +310,6 @@ Reihenfolge nach Abhängigkeit: Jede Phase baut technisch auf der vorherigen auf
 
 | Phase / Version | Inhalt | Spielbares Ergebnis | Baut auf |
 | --- | --- | --- | --- |
-| **3 · 0.8 „Inbetriebnahme“** | dynamisches Modell (wenige Bilanzvolumina, PI-Regler), Druckprobe, Evakuieren, Befüllen (Tripelpunkt), Einregeln live, Protokoll | Inbetriebnahme-Modus nach jedem Maschinenraum-Auftrag | 3 |
 | **4 · 0.9 „Service“** | Störungseinsätze als Tagesaufgabe, Ejektor und Wärmerückgewinnung als Endausbau | täglicher Service-Einsatz | 4 |
 | **5 · 1.0 „Kampagne & Release“** | Kampagne (Abschnitt 4) als geführter Einstieg in alle drei Akte, eigener Signaturschlüssel, **APK als GitHub-Release** (kein Store), Fachprüfung der Annahmen (Abschnitt 10) | veröffentlichte 1.0 auf GitHub | 4 |
 | optional | Schaltschema-Puzzle (Expertenmodus), Ghost/Replay, Glykol-Kapitel, Monteur-Run, Kosmetik | nach Bedarf | – |
