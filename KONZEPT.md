@@ -393,9 +393,9 @@ Quellen: [EUR-Lex 2024/573](https://eur-lex.europa.eu/eli/reg/2024/573/oj/eng), 
 | Zielgruppe | Spielspaß, aber immer technisch korrekt, darf sich nie nach Arbeit anfühlen |
 | Ranglisten | offline auf dem Gerät |
 | Geld | keins: kostenlos, ohne Werbung, ohne Käufe |
-| Vertrieb | kein Store, APK über GitHub |
+| Vertrieb | kein Store: APK über GitHub-Release, Web-App (PWA) über GitHub Pages für iPhone und alle anderen Geräte |
 
 ### 11.2 Offen
 
 1. **Name:** „RohrRunner“ oder ein eigener Spielname?
-2. **Sichtbarkeit:** ob das Repository öffentlich wird, damit der Release-Link ohne GitHub-Zugang funktioniert (1.0 ist als GitHub-Release veröffentlicht)
+2. ~~Sichtbarkeit~~ entschieden: Das Repository wird öffentlich, die Web-App läuft über GitHub Pages (auch fürs iPhone), die APK als GitHub-Release.

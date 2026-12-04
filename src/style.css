@@ -68,7 +68,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .primary:active { transform: translateY(1px); }
 .secondary { background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; font-weight: 700; }
 
-#overlay { position: fixed; inset: 0; background: rgba(4, 10, 13, .72); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 10; backdrop-filter: blur(2px); }
+#overlay { position: fixed; inset: 0; background: rgba(4, 10, 13, .72); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 10; -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
 .karte { width: 100%; max-width: 460px; max-height: 92vh; max-height: 92dvh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); animation: rein .25s ease-out; }
 @keyframes rein { from { transform: translateY(12px) scale(.98); opacity: 0; } }
 .karte h1 { font-size: 22px; margin: 4px 0 10px; }
@@ -337,3 +337,8 @@ canvas.feier { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-e
 .kapitel.geschafft { border-color: rgba(47,209,154,.5); }
 .kapitel.zu { opacity: .45; }
 .kamp-ergebnis b { font-size: 15px; }
+
+/* iPhone: Hinweis zum Installieren */
+.meldung.ios-hinweis { position: relative; border-color: var(--mint); padding-right: 40px; }
+.meldung.ios-hinweis .icon-btn.klein { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; font-size: 14px; padding: 0; }
+.meldung.ios-hinweis span b { display: inline; font-size: inherit; }

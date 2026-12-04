@@ -59,6 +59,13 @@
 
   const laden = key => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
   const sichern = (key, v) => { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* Speicher voll */ } };
+  // iPhone/iPad im Safari-Tab (nicht vom Home-Bildschirm): Hinweis zum Installieren
+  const IOSHINWEIS = 'rohrrunner-game.ioshinweis.v1';
+  const istIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const istInstalliert = () => navigator.standalone === true || (root.matchMedia && root.matchMedia('(display-mode: standalone)').matches);
+  const iosHinweis = () => istIOS && !istInstalliert() && !localStorage.getItem(IOSHINWEIS);
+  // Spielstand vor dem automatischen Aufräumen des Browsers schützen (wo unterstützt)
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch { /* egal */ }
   Object.assign(einstellungen, laden(EINSTELLUNG) || {});
   let profil = G.profil.normalisiere(laden(PROFIL));
   const profilSpeichern = () => sichern(PROFIL, profil);
@@ -214,6 +221,7 @@
       <div class="gross-titel">Die Baustelle wächst</div>
       <p>Du bist Kälteanlagenbauer. Ein Supermarkt wächst Quartal für Quartal, und du verlegst die <b>Saugleitungen</b> vom Verbund zu jeder Kühlstelle. Zu dünn: Die Ware wird warm. Zu dick: teuer, und in der Steigleitung bleibt das Öl liegen.</p>
       <div class="meldung rang"><b>${r.icon} ${r.name}</b><span>${profil.punkte} Punkte${r.naechster ? ` · nächster Rang ab ${r.naechster.ab}` : ' · höchster Rang'} · Rekord: Bauabschnitt ${profil.besteWelle || '–'}</span><div class="balken"><i style="width:${Math.round(r.anteil * 100)}%"></i></div></div>
+      ${iosHinweis() ? `<div class="meldung ios-hinweis"><b>📲 Als App aufs iPhone</b><span>In Safari auf <b>Teilen</b> und dann <b>„Zum Home-Bildschirm“</b> tippen. So läuft das Spiel im Vollbild und offline, und der Spielstand bleibt sicher auf dem Gerät.</span><button class="icon-btn klein" data-ioszu aria-label="Hinweis schließen">✕</button></div>` : ''}
       <div class="aktionen">
         ${hatSpiel ? `<button class="primary" data-weiter>▶ Weiterspielen · Bauabschnitt ${saved.welle}</button>` : ''}
         <button class="${hatSpiel ? 'secondary' : 'primary'} kamp-knopf" data-kampagne>🎓 Kampagne · ${kampStandText()}</button>
@@ -234,6 +242,7 @@
         </div>
       </div>`, el => {
       try { if (G.szene) G.szene.maschinenraum(el.querySelector('[data-szene]')); } catch { /* nur Optik */ }
+      const iz = el.querySelector('[data-ioszu]'); if (iz) iz.onclick = () => { try { localStorage.setItem(IOSHINWEIS, '1'); } catch { /* egal */ } iz.parentNode.remove(); };
       const w = el.querySelector('[data-weiter]'); if (w) w.onclick = () => weiterspielen(saved);
       el.querySelector('[data-neu]').onclick = () => hatSpiel ? bestaetige('Neues Endlos-Spiel?', 'Der gespeicherte Markt geht verloren.', neuesEndlos, startbildschirm) : neuesEndlos();
       el.querySelector('[data-daily]').onclick = () => dailyStarten(false);
@@ -321,7 +330,7 @@
       el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; neu(); };
       el.querySelector('[data-haptik]').onclick = () => { einstellungen.haptik = !einstellungen.haptik; neu(); };
       el.querySelector('[data-reset]').onclick = () => bestaetige('Alles löschen?', 'Rang, Erfolge, Wissenskarten, Tagesserie und Spielstände werden unwiderruflich gelöscht.', () => {
-        [SPEICHER, DAILY, PROFIL].forEach(k => localStorage.removeItem(k)); profil = G.profil.leeresProfil(); spiel = null; startbildschirm();
+        [SPEICHER, DAILY, PROFIL, KAMP].forEach(k => localStorage.removeItem(k)); profil = G.profil.leeresProfil(); spiel = null; startbildschirm();
       }, () => einstellungsSeite(zurueck));
       el.querySelector('[data-ok]').onclick = zurueck;
     }, { blockiert: true });

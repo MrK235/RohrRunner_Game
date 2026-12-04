@@ -5,6 +5,15 @@ Du bist Kälteanlagenbauer. Ein Supermarkt wächst Bauabschnitt für Bauabschnit
 
 Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **1.0.0**: spielbares Spiel mit **Kampagne**, Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
 
+## Web-App (iPhone, iPad, Android, PC)
+
+Das Spiel läuft ohne Installation im Browser: **https://mrk235.github.io/RohrRunner_Game/**
+Auf dem iPhone in **Safari** öffnen → Teilen → **„Zum Home-Bildschirm“**. Dann startet es im Vollbild mit eigenem Symbol und läuft offline. Auf Android geht das genauso über Chrome („App installieren“), alternativ die APK unten.
+
+- **Spielstand:** liegt nur auf dem jeweiligen Gerät (localStorage des Browsers). Es gibt keinen Server und kein Konto, jede Person hat automatisch ihren eigenen Stand, beliebig viele gleichzeitig. Geräte werden nicht abgeglichen. Wer die App vom Home-Bildschirm löscht oder die Website-Daten in Safari entfernt, verliert den Stand.
+- **Unterschiede zur APK:** Auf dem iPhone gibt es keine Vibration und keine Benachrichtigungen der Bereitschaft (iOS erlaubt das Web-Apps nur über einen Push-Server). Einsätze erscheinen beim Öffnen im Posteingang.
+- **Veröffentlichung:** `.github/workflows/pages.yml` testet und veröffentlicht bei jedem Push auf den Standard-Branch automatisch auf GitHub Pages. Die aktuelle APK liegt dort zusätzlich als [`RohrRunner.apk`](https://mrk235.github.io/RohrRunner_Game/RohrRunner.apk).
+
 ## Android-APK
 
 Die fertige, signierte APK gibt es als **GitHub-Release** [v1.0.0](https://github.com/MrK235/RohrRunner_Game/releases/tag/v1.0.0) und unter [`dist/RohrRunner-1.0.0.apk`](dist/RohrRunner-1.0.0.apk) (Android 7.0+, ca. 470 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
