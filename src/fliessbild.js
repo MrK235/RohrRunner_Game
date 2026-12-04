@@ -5,7 +5,7 @@
   const G = root.RRGame = root.RRGame || {};
   const NS = 'http://www.w3.org/2000/svg';
 
-  const FARBE = { hd: '#ff7a59', fl: '#4fa3ff', nass: '#8fe3d0', saug: '#38bfe0', md: '#c08bff', aus: '#5b6f76', an: '#2fd19a', warn: '#ffb547', alarm: '#ff5d55', text: '#dfe9eb', grau: '#8fa9b0' };
+  const FARBE = { hd: '#ff7a59', fl: '#ffb347', nass: '#8fe3ff', saug: '#38bfe0', md: '#c08bff', aus: '#5b6f76', an: '#2fd19a', warn: '#ffb547', alarm: '#ff5d55', text: '#dfe9eb', grau: '#8fa9b0' };
   const fmt = (x, n = 1) => Number.isFinite(x) ? x.toFixed(n).replace('.', ',').replace('-', '−') : '–';
 
   /**
@@ -26,7 +26,8 @@
     let s = `<svg viewBox="0 0 ${W} ${H}" class="fliessbild-svg" xmlns="${NS}">
       <defs>
         <linearGradient id="fbBg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1f25"/><stop offset="1" stop-color="#0a1418"/></linearGradient>
-        <filter id="fbGlow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="fbGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <pattern id="fbLamellen" width="3" height="6" patternUnits="userSpaceOnUse"><path d="M1.5 0 V6" stroke="#3d5b64" stroke-width=".8"/></pattern>
         <pattern id="fbRaster" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="rgba(255,255,255,.035)" stroke-width="1"/></pattern>
       </defs>
       <rect width="${W}" height="${H}" fill="url(#fbBg)"/><rect width="${W}" height="${H}" fill="url(#fbRaster)"/>`;
@@ -47,8 +48,10 @@
     rohr(`M${Math.max(kx(K.length - 1) + 8, xEnde)} ${ySaug} H${vx(0) + vW / 2}`, 'saug');
     V.forEach((_, i) => rohr(`M${vx(i) + vW / 2} ${ySaug} V130`, 'saug'));
     if (booster) rohr(`M340 92 H300 V${ySaug}`, 'md');   // Flashgas-Bypass zur Saugseite
-    for (const [d, art] of rohre) s += `<path d="${d}" class="fb-rohr" stroke="${FARBE[art]}" />`;
-    for (const [d, art] of rohre) s += `<path d="${d}" class="fb-fluss" data-fluss="${art}" stroke="${FARBE[art]}" />`;
+    const rd = rohre.map(([d, art]) => [rund(d), art]);
+    for (const [d, art] of rd) s += `<path d="${d}" class="fb-kontur${art === 'saug' ? ' iso' : ''}"/>`;
+    for (const [d, art] of rd) s += `<path d="${d}" class="fb-rohr${art === 'saug' ? ' iso' : ''}" stroke="${FARBE[art]}" />`;
+    for (const [d, art] of rd) s += `<path d="${d}" class="fb-fluss" data-fluss="${art}" stroke="${FARBE[art]}" />`;
 
     // Verflüssiger / Gaskühler mit Lüftern
     s += `<g><rect x="264" y="22" width="86" height="22" rx="4" class="fb-geraet"/>
@@ -70,11 +73,15 @@
       const x = vx(i), cx = x + vW / 2;
       s += `<g data-verdichter="${i}">
         <rect x="${x}" y="82" width="${vW}" height="48" rx="5" class="fb-verdichter"/>
-        <rect x="${cx - 7}" y="86" width="14" height="20" rx="2" class="fb-zylinder"/>
+        <rect x="${cx - 7}" y="85" width="14" height="19" rx="2" class="fb-zylinder"/>
         <rect x="${cx - 6}" y="90" width="12" height="7" rx="1.5" class="fb-kolben" data-kolben/>
-        <line x1="${cx}" y1="97" x2="${cx}" y2="117" class="fb-pleuel" data-pleuel/>
-        <circle cx="${cx}" cy="117" r="7" class="fb-kurbel"/>
-        <g data-kurbel transform="translate(${cx} 117)"><path d="M0 -6 V6 M-6 0 H6" class="fb-speiche"/><circle cx="0" cy="-4" r="1.8" fill="${FARBE.text}"/></g>
+        <line x1="${cx}" y1="97" x2="${cx}" y2="112" class="fb-pleuel" data-pleuel/>
+        <circle cx="${cx}" cy="112" r="5.5" class="fb-kurbel"/>
+        <g data-kurbel transform="translate(${cx} 112)"><path d="M0 -4.5 V4.5 M-4.5 0 H4.5" class="fb-speiche"/><circle cx="0" cy="-3.2" r="1.6" fill="${FARBE.text}"/></g>
+        <rect x="${x + 3}" y="119.5" width="${vW - 6}" height="8" rx="2" class="fb-motor"/>
+        <clipPath id="fbMotor${i}"><rect x="${x + 3}" y="119.5" width="${vW - 6}" height="8" rx="2"/></clipPath>
+        <g clip-path="url(#fbMotor${i})" data-rotor>${[0, 1, 2, 3, 4, 5].map(() => `<line x1="${x + 4}" x2="${x + vW - 4}" class="fb-laeufer"/>`).join('')}</g>
+        <text x="${cx}" y="126" class="fb-m" text-anchor="middle">M</text>
         <circle cx="${x + vW - 5}" cy="87" r="2.4" data-led class="fb-led"/>
         <text x="${cx}" y="141" class="fb-klein" text-anchor="middle">${v.name}</text>
         <text x="${cx}" y="76" class="fb-wert" text-anchor="middle" data-t="hz${i}">–</text>
@@ -84,10 +91,13 @@
     K.forEach((name, i) => {
       const x = kx(i);
       s += `<g data-ks="${i}">
-        <g transform="translate(${x + kW - 8} 219)">${ventil('eev' + i)}</g>
-        <text x="${x + kW - 14}" y="210" class="fb-wert" text-anchor="end" data-t="eev${i}"></text>
+        <g transform="translate(${x + kW - 8} 219)">${ventil('eev' + i)}<path d="M0 -5 V-9" class="fb-spindel"/><rect x="-4.5" y="-15" width="9" height="6" rx="1.2" class="fb-antrieb"/><text y="-10.4" class="fb-m" text-anchor="middle">M</text></g>
+        <text x="${x + kW - 16}" y="208" class="fb-wert" text-anchor="end" data-t="eev${i}"></text>
+        <text x="${x + kW - 16}" y="218" class="fb-klein fb-uh" text-anchor="end" data-t="uh${i}"></text>
+        <circle cx="${x + 8}" cy="225" r="2.2" class="fb-fuehler"/>
         <rect x="${x}" y="232" width="${kW}" height="40" rx="5" class="fb-kuehlstelle" data-ksbox/>
-        <g transform="translate(${x + kW / 2} 248)"><circle r="7" class="fb-luefterring"/><g data-ksluefter><path d="M0 -6 L1.6 0 L0 6 L-1.6 0Z M-6 0 L0 1.6 L6 0 L0 -1.6Z" fill="${FARBE.grau}"/></g></g>
+        <rect x="${x + 3}" y="235" width="${kW - 6}" height="25" fill="url(#fbLamellen)" opacity=".7"/>
+        ${(kW >= 46 ? [kW / 2 - 11, kW / 2 + 11] : [kW / 2]).map(dx => `<g transform="translate(${x + dx} 247.5)"><circle r="7.5" class="fb-luefterring"/><g data-ksluefter><path d="M0 -6.5 Q 2.8 -3 0 0 Q -2.8 -3 0 -6.5Z M6.5 0 Q 3 2.8 0 0 Q 3 -2.8 6.5 0Z M0 6.5 Q -2.8 3 0 0 Q 2.8 3 0 6.5Z M-6.5 0 Q -3 -2.8 0 0 Q -3 2.8 -6.5 0Z" fill="${FARBE.grau}"/></g></g>`).join('')}
         <text x="${x + kW / 2}" y="268" class="fb-wert" text-anchor="middle" data-t="ks${i}">–</text>
         <text x="${x + kW / 2}" y="284" class="fb-klein" text-anchor="middle">${kurz(name, kW)}</text>
         <text x="${x + kW / 2}" y="296" class="fb-klein fb-status" text-anchor="middle" data-t="kss${i}"></text>
@@ -107,8 +117,8 @@
     const T = id => q(`[data-t="${id}"]`);
     const ref = {
       fluss: qa('[data-fluss]'), luefter: qa('[data-luefter]'), sammler: q('[data-sammler]'),
-      v: V.map((_, i) => { const g = q(`[data-verdichter="${i}"]`); return { g, kolben: g.querySelector('[data-kolben]'), pleuel: g.querySelector('[data-pleuel]'), kurbel: g.querySelector('[data-kurbel]'), led: g.querySelector('[data-led]'), cx: vx(i) + vW / 2, w: 0 }; }),
-      ks: K.map((_, i) => { const g = q(`[data-ks="${i}"]`); return { g, box: g.querySelector('[data-ksbox]'), luefter: g.querySelector('[data-ksluefter]'), w: 0 }; })
+      v: V.map((_, i) => { const g = q(`[data-verdichter="${i}"]`); return { g, staebe: Array.from(g.querySelectorAll('[data-rotor] line')), x0: vx(i) + 4, kolben: g.querySelector('[data-kolben]'), pleuel: g.querySelector('[data-pleuel]'), kurbel: g.querySelector('[data-kurbel]'), led: g.querySelector('[data-led]'), cx: vx(i) + vW / 2, w: 0 }; }),
+      ks: K.map((_, i) => { const g = q(`[data-ks="${i}"]`); return { g, box: g.querySelector('[data-ksbox]'), luefter: Array.from(g.querySelectorAll('[data-ksluefter]')), w: 0 }; })
     };
     const zustand = { w: {}, fluss: { hd: 0, fl: 0, nass: 0, saug: 0, md: 0 }, luefterW: 0, t: performance.now(), lauf: true };
 
@@ -131,8 +141,9 @@
         T('ks' + i).textContent = `${fmt(k.T)} °C`;
         const d = k.T - (k.soll ?? k.T);
         ref.ks[i].box.style.fill = k.abtau ? 'rgba(255,181,71,.18)' : d > 4 ? 'rgba(255,93,85,.25)' : d > 1.5 ? 'rgba(255,181,71,.18)' : 'rgba(56,191,224,.14)';
-        T('kss' + i).textContent = k.abtau ? '♨ Abtauung' : k.nass ? '💧 nass!' : k.uh != null ? `Ü ${fmt(k.uh)} K` : k.offen ? 'kühlt' : '';
-        T('eev' + i).textContent = k.eev != null ? `${fmt(k.eev, 0)} %` : '';
+        T('kss' + i).textContent = k.abtau ? '♨ Abtauung' : k.nass ? '💧 nass!' : k.offen ? 'kühlt' : '';
+        T('eev' + i).textContent = k.eev != null ? `EEV ${fmt(k.eev, 0)} %` : '';
+        T('uh' + i).textContent = k.uh != null ? `ÜH ${fmt(k.uh, 1)} K` : '';
         stelleVentil('eev' + i, k.eev != null ? k.eev : (k.offen ? 60 : 0));
       });
       T('uhr').textContent = w.uhr || '';
@@ -158,18 +169,21 @@
         const soll = x.an ? (V[i].fu ? (x.hz || 50) : 50) / 50 * 2.2 : 0;   // Umdrehungen je Sekunde (Darstellung)
         r.speed = (r.speed || 0) + (soll - (r.speed || 0)) * Math.min(1, dt * 3);
         r.w = (r.w + r.speed * dt * 2 * Math.PI) % (2 * Math.PI);
-        const pinX = 4 * Math.sin(r.w), pinY = -4 * Math.cos(r.w);
-        const kolbenY = 90 + 4 * (1 - Math.cos(r.w));
+        // Kurbeltrieb: Zapfen auf r = 3,2, Pleuel 14 lang, Kolbenbolzen senkrecht über der Welle
+        const pinX = 3.2 * Math.sin(r.w), pinY = -3.2 * Math.cos(r.w);
+        const bolzen = 112 + pinY - Math.sqrt(14 * 14 - pinX * pinX), kolbenY = bolzen - 7;
         r.kolben.setAttribute('y', kolbenY.toFixed(2));
-        r.pleuel.setAttribute('y1', (kolbenY + 7).toFixed(2));
-        r.pleuel.setAttribute('x2', (r.cx + pinX).toFixed(2)); r.pleuel.setAttribute('y2', (117 + pinY).toFixed(2));
-        r.kurbel.setAttribute('transform', `translate(${r.cx} 117) rotate(${(r.w * 180 / Math.PI).toFixed(1)})`);
+        r.pleuel.setAttribute('y1', bolzen.toFixed(2));
+        r.pleuel.setAttribute('x2', (r.cx + pinX).toFixed(2)); r.pleuel.setAttribute('y2', (112 + pinY).toFixed(2));
+        r.kurbel.setAttribute('transform', `translate(${r.cx} 112) rotate(${(r.w * 180 / Math.PI).toFixed(1)})`);
+        // Läuferstäbe des Motors auf derselben Welle
+        r.staebe.forEach((l, j) => { const a = r.w + j * Math.PI / 3, y = 123.5 + 3.6 * Math.sin(a); l.setAttribute('y1', (y - 1).toFixed(2)); l.setAttribute('y2', (y + 1).toFixed(2)); l.style.opacity = Math.cos(a) > 0 ? 0.9 : 0.25; });
       });
       // Lüfter
       const lw = (w.luefter != null ? w.luefter : 0.7) * 9;
       zustand.luefterW = (zustand.luefterW + lw * dt * 60) % 360;
       ref.luefter.forEach((g, i) => { const aus = w.luefterAus === i; g.setAttribute('transform', `rotate(${aus ? 20 : (zustand.luefterW * (1 + i * 0.07)).toFixed(1)})`); });
-      ref.ks.forEach((r, i) => { const k = (w.kuehlstellen || [])[i] || {}; r.w = (r.w + (k.abtau || w.mRel === 0 ? 0 : 7) * dt * 60) % 360; r.luefter.setAttribute('transform', `rotate(${r.w.toFixed(1)})`); });
+      ref.ks.forEach((r, i) => { const k = (w.kuehlstellen || [])[i] || {}; r.w = (r.w + (k.abtau || w.mRel === 0 ? 0 : 7) * dt * 60) % 360; r.luefter.forEach((l, j) => l.setAttribute('transform', `rotate(${(r.w * (1 + j * 0.06)).toFixed(1)})`)); });
       // Strömung
       const ziel = zustand.ziel || fl;
       for (const k of Object.keys(fl)) { fl[k] += ((ziel[k] || 0) - fl[k]) * Math.min(1, dt * 2); gl[k] = (gl[k] - fl[k] * 38 * dt) % 1000; }
@@ -180,6 +194,27 @@
     return { el, setze, stopp() { zustand.lauf = false; } };
   }
 
+  /** Rohrzug aus M/H/V-Befehlen mit gerundeten Bögen (r = 5) */
+  function rund(d, rad = 5) {
+    const t = d.match(/[MHV]\s*-?[\d.]+(\s+-?[\d.]+)?/g); if (!t) return d;
+    const pkt = []; let x = 0, y = 0;
+    for (const c of t) {
+      const z = c.slice(1).trim().split(/\s+/).map(Number);
+      if (c[0] === 'M') { x = z[0]; y = z[1]; } else if (c[0] === 'H') x = z[0]; else y = z[0];
+      pkt.push([x, y]);
+    }
+    let o = `M${pkt[0][0]} ${pkt[0][1]}`;
+    for (let i = 1; i < pkt.length; i++) {
+      const [x1, y1] = pkt[i];
+      if (i < pkt.length - 1) {
+        const [x0, y0] = pkt[i - 1], [x2, y2] = pkt[i + 1];
+        const l1 = Math.hypot(x1 - x0, y1 - y0), l2 = Math.hypot(x2 - x1, y2 - y1), rr = Math.min(rad, l1 / 2, l2 / 2);
+        if (rr > 0.5) { o += ` L${(x1 - (x1 - x0) / l1 * rr).toFixed(1)} ${(y1 - (y1 - y0) / l1 * rr).toFixed(1)} Q${x1} ${y1} ${(x1 + (x2 - x1) / l2 * rr).toFixed(1)} ${(y1 + (y2 - y1) / l2 * rr).toFixed(1)}`; continue; }
+      }
+      o += ` L${x1} ${y1}`;
+    }
+    return o;
+  }
   function ventil(id) {
     // Durchgangsventil nach DIN EN ISO 10628: zwei Dreiecke mit der Spitze zueinander
     return `<path d="M-6 -5 L6 5 L6 -5 L-6 5Z" transform="rotate(90)" class="fb-ventil" data-ventil="${id}"/>`;

@@ -4,90 +4,139 @@
 (function (root) {
   const G = root.RRGame = root.RRGame || {};
 
-  /** Zahnrad als SVG-Pfad: z Zähne, Teilkreisradius r, Zahnhöhe h */
-  function zahnrad(z, r, h) {
-    const p = [], ri = r - h / 2, ra = r + h / 2;
-    for (let i = 0; i < z; i++) {
-      const a = i / z * 2 * Math.PI, d = Math.PI / z;
-      const pt = (rad, w) => `${(rad * Math.cos(w)).toFixed(2)} ${(rad * Math.sin(w)).toFixed(2)}`;
-      p.push(`${i ? 'L' : 'M'}${pt(ri, a - d * 0.55)}`, `L${pt(ra, a - d * 0.32)}`, `L${pt(ra, a + d * 0.32)}`, `L${pt(ri, a + d * 0.55)}`);
-    }
-    return p.join(' ') + 'Z';
+  // Rohrfarben nach Zustand des Kältemittels
+  const FARBE = { druckgas: '#ff5d55', fluessig: '#ffb347', nass: '#8fe3ff', saug: '#4fa3ff' };
+  /** Rohrleitung: Kupferrohr mit Kontur, optional isoliert (Saugleitung), darauf die Strömung */
+  function rohr(d, art, isoliert) {
+    return `<path d="${d}" class="sz-kontur${isoliert ? ' iso' : ''}"/><path d="${d}" class="sz-rohr${isoliert ? ' iso' : ''}"/>`
+      + `<path d="${d}" class="sz-fluss" data-f stroke="${FARBE[art]}" style="color:${FARBE[art]}"/>`;
   }
 
-  /** Maschinenraum-Szene; gibt { stopp } zurück und hält an, sobald das Element aus dem DOM fällt */
+  /**
+   * Maschinenraum-Szene: halbhermetischer Hubkolbenverdichter (E-Motor, Kurbelwelle, Pleuel, Kolben, Ventilplatte),
+   * Verflüssiger, Sammler, Filtertrockner, Schauglas, elektronisches Expansionsventil, Verdampfer mit Ventilatoren.
+   * Gibt { el, stopp } zurück und hält an, sobald das Element aus dem DOM fällt.
+   */
   function maschinenraum(container) {
-    const W = 360, H = 150, MOD = 26 / 18;   // gleiches Modul: Teilkreis r = MOD · z
-    // Schwungrad-Zahnrad unter dem Zylinder trägt den Kurbelzapfen; es treibt die Räderkette nach links
-    const F = { z: 12, x: 150, y: 104 }; F.r = F.z * MOD;
-    const g1 = { z: 18, r: 26 }, g2 = { z: 10, r: 10 * MOD };
-    const phi1 = 200 * Math.PI / 180, d1 = F.r + g1.r;
-    g1.x = F.x + d1 * Math.cos(phi1); g1.y = F.y + d1 * Math.sin(phi1);
-    const phi2 = 165 * Math.PI / 180, d2 = g1.r + g2.r;
-    g2.x = g1.x + d2 * Math.cos(phi2); g2.y = g1.y + d2 * Math.sin(phi2);
-    const KR = 8, L = 44;                     // Kurbelradius, Pleuellänge
-    const rad = x => x.toFixed(2);
+    const W = 360, H = 190, WY = 128;              // WY: Höhe der Kurbelwelle
+    const KR = 8, L = 34, ZYL = [113, 145];        // Kurbelradius, Pleuellänge, Zylindermitten
+    const r2 = x => x.toFixed(2);
     let s = `<svg viewBox="0 0 ${W} ${H}" class="szene-svg" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <radialGradient id="szGlut" cx=".5" cy=".5" r=".6"><stop offset="0" stop-color="rgba(56,191,224,.25)"/><stop offset="1" stop-color="rgba(56,191,224,0)"/></radialGradient>
-        <linearGradient id="szMetall" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fb5bb"/><stop offset=".5" stop-color="#4d6a72"/><stop offset="1" stop-color="#2b4a54"/></linearGradient>
-        <linearGradient id="szKupfer" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f0b07a"/><stop offset="1" stop-color="#b8662f"/></linearGradient>
+        <radialGradient id="szGlut" cx=".45" cy=".5" r=".65"><stop offset="0" stop-color="rgba(56,191,224,.22)"/><stop offset="1" stop-color="rgba(56,191,224,0)"/></radialGradient>
+        <linearGradient id="szGehaeuse" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5f7f88"/><stop offset=".45" stop-color="#3a5961"/><stop offset="1" stop-color="#213a41"/></linearGradient>
         <linearGradient id="szKolben" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8fa9b0"/><stop offset=".5" stop-color="#eef5f6"/><stop offset="1" stop-color="#8fa9b0"/></linearGradient>
-        <filter id="szGlow"><feGaussianBlur stdDeviation="1.8" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <linearGradient id="szTank" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d8b93"/><stop offset="1" stop-color="#2b4a54"/></linearGradient>
+        <linearGradient id="szOel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,196,90,.55)"/><stop offset="1" stop-color="rgba(160,100,20,.7)"/></linearGradient>
+        <pattern id="szLamellen" width="3" height="6" patternUnits="userSpaceOnUse"><path d="M1.5 0 V6" stroke="#4d6a72" stroke-width=".8"/></pattern>
+        <clipPath id="szMotorFenster"><rect x="30" y="114" width="46" height="28" rx="3"/></clipPath>
+        <filter id="szGlow"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       </defs>
-      <rect width="${W}" height="${H}" rx="14" fill="#0b171c"/><ellipse cx="190" cy="80" rx="190" ry="90" fill="url(#szGlut)"/>
-      <path d="M0 132 H${W}" stroke="#1f3a42" stroke-width="2"/>
-      <path class="sz-rohr" d="M162 16 C 215 16, 220 23, 268 23" stroke="#ff7a59"/><path class="sz-fluss" data-f d="M162 16 C 215 16, 220 23, 268 23" stroke="#ff7a59"/>
-      <path class="sz-rohr" d="M344 34 V 104 H 276" stroke="#4fa3ff"/><path class="sz-fluss" data-f d="M344 34 V 104 H 276" stroke="#4fa3ff"/>
-      <path class="sz-rohr" d="M206 112 H 188 V 46 H 170" stroke="#38bfe0"/><path class="sz-fluss" data-f d="M206 112 H 188 V 46 H 170" stroke="#38bfe0"/>`;
-    for (const [g, id, f] of [[g1, 'g1', 'url(#szMetall)'], [g2, 'g2', 'url(#szKupfer)']])
-      s += `<g transform="translate(${rad(g.x)} ${rad(g.y)})"><g data-${id}><path d="${zahnrad(g.z, g.r, 4.2)}" fill="${f}" stroke="#0b171c" stroke-width="1"/><circle r="${rad(g.r * 0.32)}" fill="#0b171c"/><circle r="${rad(g.r * 0.14)}" fill="#9fb5bb"/>${g.z > 12 ? `<path d="M0 ${-g.r * 0.55} V${g.r * 0.55} M${-g.r * 0.55} 0 H${g.r * 0.55}" stroke="#0b171c" stroke-width="3"/>` : ''}</g></g>`;
-    // Zylinder mit Kolben, Pleuel und Kurbel (Schwungrad)
-    s += `<rect x="128" y="8" width="44" height="76" rx="6" fill="#13262d" stroke="#3d5b64"/>
-      <path d="M128 14 H172 M128 20 H172 M128 26 H172" stroke="#1f3a42" stroke-width="1.5"/>
-      <rect x="137" y="30" width="26" height="52" rx="2" fill="#081115" stroke="#557880"/>
-      <g transform="translate(${F.x} ${F.y})"><g data-fly><path d="${zahnrad(F.z, F.r, 4.2)}" fill="url(#szMetall)" stroke="#0b171c" stroke-width="1"/><circle r="${rad(F.r * 0.62)}" fill="#13262d" stroke="#0b171c"/><circle cx="${KR}" r="3.2" fill="#ffd08a"/><circle r="3" fill="#9fb5bb"/></g></g>
-      <line x1="150" y1="60" x2="158" y2="104" stroke="#cfdde0" stroke-width="4" stroke-linecap="round" data-pleuel/>
-      <rect x="138" y="50" width="24" height="13" rx="2" fill="url(#szKolben)" data-kolben/>
-      <rect x="138" y="52" width="24" height="1.4" fill="#4d6a72" data-ring1/><rect x="138" y="55" width="24" height="1.4" fill="#4d6a72" data-ring2/>
-      <circle cx="150" cy="5" r="3" fill="#ff7a59" filter="url(#szGlow)" data-ventil/>
-      <text x="150" y="145" class="sz-text" text-anchor="middle">Hubkolbenverdichter</text>
-      <rect x="268" y="12" width="80" height="22" rx="5" fill="#13262d" stroke="#3d5b64"/>
-      <text x="302" y="47" class="sz-text" text-anchor="middle">Verflüssiger</text>`;
-    for (let i = 0; i < 2; i++) s += `<g transform="translate(${290 + i * 36} 23)"><circle r="9" fill="#0b171c" stroke="#3d5b64"/><g data-l><path d="M0 -8 L2.4 0 L0 8 L-2.4 0Z M-8 0 L0 2.4 L8 0 L0 -2.4Z" fill="#8fa9b0"/></g></g>`;
-    s += `<rect x="206" y="94" width="70" height="30" rx="6" fill="rgba(56,191,224,.12)" stroke="#3d5b64"/>
-      <text x="241" y="113" class="sz-text" text-anchor="middle">❄ Kühlstelle</text>
-      <g data-kristalle></g></svg>`;
+      <rect width="${W}" height="${H}" rx="14" fill="#0b171c"/><ellipse cx="180" cy="95" rx="200" ry="100" fill="url(#szGlut)"/>
+      <path d="M0 182 H${W}" stroke="#1f3a42" stroke-width="2"/>`;
+    // Rohrleitungen (hinter den Bauteilen)
+    s += rohr('M129 52 V 32 Q 129 26 135 26 H 234', 'druckgas')                                   // Druckgas zum Verflüssiger
+      + rohr('M336 40 V 58', 'fluessig')                                                         // Verflüssiger → Sammler
+      + rohr('M296 70 H 232 Q 226 70 226 76 V 126 Q 226 132 232 132 H 236', 'fluessig')           // Sammler → Filter → Schauglas → Ventil
+      + rohr('M244 132 H 252', 'nass')                                                           // nach dem Ventil: Nassdampf
+      + rohr('M252 152 H 248 Q 242 152 242 158 V 166 Q 242 172 236 172 H 16 Q 10 172 10 166 V 133 Q 10 127 16 127 H 20', 'saug', true); // Saugleitung isoliert
+    // Verflüssiger mit Lüftern
+    s += `<rect x="232" y="12" width="110" height="28" rx="5" fill="#13262d" stroke="#3d5b64"/><rect x="236" y="15" width="102" height="22" fill="url(#szLamellen)" opacity=".6"/>`;
+    for (const x of [254, 287, 320]) s += `<g transform="translate(${x} 26)"><circle r="10" fill="#0b171c" stroke="#557880"/><g data-lv><path d="M0 -9 Q 4 -4 0 0 Q -4 -4 0 -9Z M9 0 Q 4 4 0 0 Q 4 -4 9 0Z M0 9 Q -4 4 0 0 Q 4 4 0 9Z M-9 0 Q -4 -4 0 0 Q -4 4 -9 0Z" fill="#9fb5bb"/></g><circle r="2" fill="#2b4a54"/></g>`;
+    s += `<text x="287" y="52" class="sz-text" text-anchor="middle">Verflüssiger</text>`;
+    // Sammler mit Füllstand, Filtertrockner, Schauglas
+    s += `<rect x="296" y="58" width="48" height="20" rx="10" fill="url(#szTank)" stroke="#557880"/>
+      <clipPath id="szSammlerInnen"><rect x="297" y="59" width="46" height="18" rx="9"/></clipPath>
+      <rect x="296" y="69" width="48" height="10" fill="rgba(255,179,71,.45)" clip-path="url(#szSammlerInnen)" data-pegel/>
+      <text x="320" y="90" class="sz-mini" text-anchor="middle">Sammler</text>
+      <rect x="270" y="65" width="17" height="10" rx="5" fill="#3a5961" stroke="#8fa9b0"/><text x="278" y="60" class="sz-mini" text-anchor="middle">Filter</text>
+      <circle cx="251" cy="70" r="5" fill="#081115" stroke="#cfdde0" stroke-width="1.4"/><circle cx="251" cy="70" r="2" fill="#2fd19a"/><text x="251" y="60" class="sz-mini" text-anchor="middle">Schauglas</text>`;
+    // Elektronisches Expansionsventil: Ventilkörper (Durchgang), Nadel, Schrittmotor mit Kabel
+    s += `<g transform="translate(240 132)">
+        <path d="M-5 -5 L0 0 L-5 5 Z M5 -5 L0 0 L5 5 Z" fill="#cfdde0" stroke="#0b171c" stroke-width=".8"/>
+        <rect x="-1.2" y="-12" width="2.4" height="8" fill="#9fb5bb" data-nadel/>
+        <rect x="-6" y="-22" width="12" height="10" rx="2" fill="#2b4a54" stroke="#8fa9b0"/><path d="M-4 -19 H4 M-4 -17 H4 M-4 -15 H4" stroke="#8fa9b0" stroke-width=".6"/>
+        <circle cx="4" cy="-20" r="1.4" fill="#2fd19a" data-eevled/>
+      </g>
+      <path d="M240 110 Q 240 100 252 98 H 262" class="sz-kabel"/><rect x="262" y="93" width="16" height="10" rx="2" fill="#13262d" stroke="#3d5b64"/><text x="270" y="100.5" class="sz-mini" text-anchor="middle" data-uhtext>6 K</text>
+      <text x="205" y="149" class="sz-text sz-ev" text-anchor="middle">Expansions-</text><text x="205" y="159" class="sz-text sz-ev" text-anchor="middle">ventil (EEV)</text>
+      <circle cx="243" cy="164" r="2.6" fill="#ffd08a" stroke="#0b171c" stroke-width=".6"/><path d="M245.5 162 Q 248 156 248 148 V 108 Q 248 101 256 100 H 262" class="sz-kabel" opacity=".7"/>`;
+    // Verdampfer (Luftkühler) mit Lamellenblock und zwei Ventilatoren
+    s += `<rect x="252" y="118" width="90" height="44" rx="5" fill="#13262d" stroke="#3d5b64"/><rect x="256" y="121" width="82" height="38" fill="url(#szLamellen)" opacity=".75"/>
+      <path d="M254 126 H340 M254 154 H340" stroke="rgba(143,227,255,.35)" stroke-width="1.2"/>`;
+    for (const x of [279, 316]) s += `<g transform="translate(${x} 140)"><circle r="13" fill="#0b171c" stroke="#557880"/><path d="M-13 0 H13 M0 -13 V13" stroke="#2b4a54" stroke-width=".6"/><g data-vv><path d="M0 -12 Q 5 -5 0 0 Q -5 -5 0 -12Z M12 0 Q 5 5 0 0 Q 5 -5 12 0Z M0 12 Q -5 5 0 0 Q 5 5 0 12Z M-12 0 Q -5 -5 0 0 Q -5 5 -12 0Z" fill="#8fe3ff" opacity=".85"/></g><circle r="2.4" fill="#2b4a54"/></g>`;
+    s += `<text x="297" y="176" class="sz-text" text-anchor="middle">Verdampfer</text><g data-kristalle></g>`;
+    // Halbhermetischer Hubkolbenverdichter: E-Motor (sauggasgekühlt), Kurbelgehäuse, Zylinderblock, Ventilplatte, Zylinderkopf
+    s += `<rect x="18" y="104" width="74" height="48" rx="9" fill="url(#szGehaeuse)" stroke="#0b171c"/>`;
+    for (let x = 24; x <= 86; x += 6) s += `<path d="M${x} 106 V150" stroke="rgba(11,23,28,.45)" stroke-width="1.6"/>`;
+    s += `<rect x="30" y="114" width="46" height="28" rx="3" fill="#081115" stroke="#557880"/>
+      <g clip-path="url(#szMotorFenster)"><rect x="30" y="114" width="46" height="5" fill="#b87333" opacity=".85"/><rect x="30" y="137" width="46" height="5" fill="#b87333" opacity=".85"/><g data-rotor></g></g>
+      <rect x="44" y="94" width="22" height="10" rx="2" fill="#2b4a54" stroke="#8fa9b0"/><path d="M50 94 Q 46 80 30 78" class="sz-kabel" stroke-width="2"/>
+      <path d="M56 95.5 L51 99.5 L54 99.5 L52 103 L58 98.5 L55 98.5 Z" fill="#ffd08a"/>
+      <rect x="92" y="106" width="78" height="46" rx="6" fill="url(#szGehaeuse)" stroke="#0b171c"/>
+      <rect x="97" y="110" width="68" height="36" rx="3" fill="#081115" stroke="#557880"/>
+      <rect x="98" y="138" width="66" height="7" fill="url(#szOel)" data-oel/>
+      <circle cx="160" cy="141" r="4" fill="#081115" stroke="#cfdde0"/><rect x="156.5" y="141" width="7" height="3" fill="rgba(255,196,90,.8)"/>
+      <path d="M76 ${WY} H 164" stroke="#cfdde0" stroke-width="4"/>
+      <rect x="98" y="60" width="62" height="46" rx="3" fill="url(#szGehaeuse)" stroke="#0b171c"/>`;
+    for (let y = 66; y <= 100; y += 6) s += `<path d="M98 ${y} H160" stroke="rgba(11,23,28,.4)" stroke-width="1.4"/>`;
+    for (const x of ZYL) s += `<rect x="${x - 11}" y="64" width="22" height="44" fill="#081115" stroke="#557880"/>`;
+    s += `<rect x="96" y="56" width="66" height="4" fill="#8fa9b0"/><rect x="94" y="44" width="70" height="12" rx="3" fill="url(#szGehaeuse)" stroke="#0b171c"/>`;
+    for (const x of ZYL) s += `<rect x="${x - 6}" y="57" width="12" height="2.2" fill="#ff5d55" opacity=".2" data-dv/>`;
+    // Kurbeltrieb (wird animiert)
+    for (let i = 0; i < 2; i++) s += `<g data-kt>
+        <path class="sz-wange" d=""/><path class="sz-wange" d=""/>
+        <line stroke="#cfdde0" stroke-width="4" stroke-linecap="round"/><circle r="3" fill="#ffd08a"/>
+        <rect x="${ZYL[i] - 10}" width="20" height="12" rx="2" fill="url(#szKolben)"/><rect x="${ZYL[i] - 10}" width="20" height="1.2" fill="#4d6a72"/><rect x="${ZYL[i] - 10}" width="20" height="1.2" fill="#4d6a72"/>
+      </g>`;
+    s += `<text x="55" y="162" class="sz-mini" text-anchor="middle">E-Motor</text><text x="131" y="162" class="sz-mini" text-anchor="middle">Kurbeltrieb</text>
+      <text x="12" y="17" class="sz-text">Halbhermetischer Hubkolbenverdichter</text></svg>`;
+
     const el = document.createElement('div'); el.className = 'szene'; el.innerHTML = s; container.appendChild(el);
-    const q = k => el.querySelector(`[data-${k}]`);
-    const fly = q('fly'), r1 = q('g1'), r2 = q('g2'), kolben = q('kolben'), ring1 = q('ring1'), ring2 = q('ring2'), pleuel = q('pleuel'), ventil = q('ventil'), fl = el.querySelectorAll('[data-f]'), lf = el.querySelectorAll('[data-l]'), kr = q('kristalle');
-    // Eiskristalle steigen aus der Kühlstelle auf
-    const neuK = k => { k.x = 212 + Math.random() * 58; k.y = 92; k.v = 5 + Math.random() * 6; k.p = Math.random() * 6; return k; };
-    const kristalle = Array.from({ length: 8 }, () => { const k = neuK({}); k.y = 60 + Math.random() * 32; return k; });
+    const q = k => el.querySelector(`[data-${k}]`), qa = k => el.querySelectorAll(`[data-${k}]`);
+    const fl = qa('f'), lv = qa('lv'), vv = qa('vv'), dv = qa('dv'), kt = [...qa('kt')], nadel = q('nadel'), led = q('eevled'), uh = q('uhtext'), pegel = q('pegel'), oel = q('oel');
+    // Läuferstäbe des Motors (Schrägung), Projektion einer rotierenden Walze
+    const rotor = q('rotor'), NST = 10;
+    rotor.innerHTML = Array.from({ length: NST }, () => '<line stroke="#b87333" stroke-width="2.2"/>').join('');
+    const staebe = rotor.querySelectorAll('line');
+    const teile = kt.map(g => ({ w1: g.children[0], w2: g.children[1], pl: g.children[2], zapfen: g.children[3], kolben: g.children[4], ring1: g.children[5], ring2: g.children[6] }));
+    // Kälte aus dem Verdampfer
+    const kr = q('kristalle');
+    const neuK = k => { k.x = 290 + Math.random() * 46; k.y = 118; k.v = 6 + Math.random() * 6; k.p = Math.random() * 6; return k; };
+    const kristalle = Array.from({ length: 8 }, () => { const k = neuK({}); k.y = 92 + Math.random() * 26; return k; });
     kr.innerHTML = kristalle.map(() => '<text class="sz-kristall">❄</text>').join('');
-    const kt = kr.querySelectorAll('text');
-    // Eingriff: Zahn von A zeigt bei θA = φ auf B, dann braucht B dort eine Lücke
-    const eingriff = (thA, zA, zB, phi) => phi + Math.PI + Math.PI / zB - (zA / zB) * (thA - phi);
-    const deg = x => (x * 180 / Math.PI).toFixed(2);
+    const ktx = kr.querySelectorAll('text');
     let w = 0, t0 = performance.now(), lauf = true;
     function rahmen(t) {
       if (!lauf || !el.isConnected) return;
-      const dt = Math.min(0.05, (t - t0) / 1000); t0 = t;
-      w += dt * 2 * Math.PI * 0.8;              // 0,8 Umdrehungen je Sekunde an der Kurbelwelle
-      const th1 = eingriff(w, F.z, g1.z, phi1), th2 = eingriff(th1, g1.z, g2.z, phi2);
-      fly.setAttribute('transform', `rotate(${deg(w)})`);
-      r1.setAttribute('transform', `rotate(${deg(th1)})`);
-      r2.setAttribute('transform', `rotate(${deg(th2)})`);
-      // Kurbeltrieb: Zapfen auf dem Schwungrad, Kolbenbolzen senkrecht darüber im Abstand der Pleuellänge
-      const zx = F.x + KR * Math.cos(w), zy = F.y + KR * Math.sin(w);
-      const bolzen = zy - Math.sqrt(L * L - (zx - F.x) ** 2);
-      const ky = bolzen - 7;
-      kolben.setAttribute('y', rad(ky)); ring1.setAttribute('y', rad(ky + 2)); ring2.setAttribute('y', rad(ky + 5));
-      pleuel.setAttribute('y1', rad(bolzen)); pleuel.setAttribute('x2', rad(zx)); pleuel.setAttribute('y2', rad(zy));
-      ventil.style.opacity = Math.sin(w) < -0.5 ? 1 : 0.2;   // Druckventil öffnet kurz vor dem oberen Totpunkt
-      fl.forEach((p, i) => { p.style.strokeDashoffset = (-(t / 1000) * 26 - i * 7).toFixed(1); });
-      lf.forEach((g, i) => g.setAttribute('transform', `rotate(${((t / 1000) * 400 * (1 + i * 0.1)) % 360})`));
-      kristalle.forEach((k, i) => { k.y -= k.v * dt; if (k.y < 58) neuK(k); kt[i].setAttribute('x', (k.x + Math.sin(t / 700 + k.p) * 3).toFixed(1)); kt[i].setAttribute('y', k.y.toFixed(1)); kt[i].style.opacity = Math.max(0, Math.min(1, (k.y - 58) / 16)); });
+      const dt = Math.min(0.05, (t - t0) / 1000), sek = t / 1000; t0 = t;
+      w += dt * 2 * Math.PI * 0.9;                 // Kurbelwelle: 0,9 Umdrehungen je Sekunde (gezeigt im Zeitlupentempo)
+      // Läufer: Stäbe als Projektion (y = Welle + R·sin), hinten liegende dunkler
+      staebe.forEach((l, i) => {
+        const a = w + i * 2 * Math.PI / NST, y = WY + 10 * Math.sin(a), vorn = Math.cos(a) > 0;
+        l.setAttribute('x1', 32); l.setAttribute('x2', 74); l.setAttribute('y1', r2(y - 2)); l.setAttribute('y2', r2(y + 2));
+        l.style.opacity = vorn ? 0.95 : 0.25;
+      });
+      // Kurbeltrieb: zwei Kröpfungen um 180° versetzt
+      teile.forEach((p, i) => {
+        const a = w + i * Math.PI, x = ZYL[i], zy = WY + KR * Math.sin(a), tiefe = KR * Math.cos(a);
+        const bolzen = zy - Math.sqrt(L * L - tiefe * tiefe), ky = bolzen - 6;
+        p.w1.setAttribute('d', `M${x - 5} ${WY} L${x - 5} ${r2(zy)}`); p.w2.setAttribute('d', `M${x + 5} ${WY} L${x + 5} ${r2(zy)}`);
+        p.pl.setAttribute('x1', x); p.pl.setAttribute('y1', r2(bolzen)); p.pl.setAttribute('x2', x); p.pl.setAttribute('y2', r2(zy));
+        p.zapfen.setAttribute('cx', x); p.zapfen.setAttribute('cy', r2(zy)); p.zapfen.setAttribute('r', r2(2.6 + 0.6 * Math.cos(a)));
+        p.kolben.setAttribute('y', r2(ky)); p.ring1.setAttribute('y', r2(ky + 2)); p.ring2.setAttribute('y', r2(ky + 4.5));
+        dv[i].style.opacity = Math.sin(a) < -0.55 ? 1 : 0.15;   // Druckventil öffnet kurz vor dem oberen Totpunkt
+      });
+      fl.forEach((p, i) => { p.style.strokeDashoffset = (-sek * 24 - i * 5).toFixed(1); });
+      lv.forEach((g, i) => g.setAttribute('transform', `rotate(${(sek * 380 * (1 + i * 0.07)) % 360})`));
+      vv.forEach((g, i) => g.setAttribute('transform', `rotate(${(-sek * 300 * (1 + i * 0.05)) % 360})`));
+      // Expansionsventil regelt: Nadel bewegt sich leicht, Überhitzung pendelt sauber um 6 K
+      const oeff = 0.5 + 0.18 * Math.sin(sek * 0.9) + 0.06 * Math.sin(sek * 2.3);
+      nadel.setAttribute('y', r2(-12 + oeff * 4)); led.style.opacity = 0.4 + 0.6 * ((sek * 3) % 1 < 0.5);
+      uh.textContent = `${(6 + 0.6 * Math.sin(sek * 0.9 + 1.2)).toFixed(1).replace('.', ',')} K`;
+      pegel.setAttribute('y', r2(68 + Math.sin(sek * 0.4)));
+      oel.setAttribute('y', r2(138 + 0.6 * Math.sin(w * 2)));
+      kristalle.forEach((k, i) => { k.y -= k.v * dt; if (k.y < 92) neuK(k); ktx[i].setAttribute('x', (k.x + Math.sin(sek * 1.4 + k.p) * 3).toFixed(1)); ktx[i].setAttribute('y', k.y.toFixed(1)); ktx[i].style.opacity = Math.max(0, Math.min(1, (k.y - 92) / 14)); });
       requestAnimationFrame(rahmen);
     }
     requestAnimationFrame(rahmen);
@@ -119,5 +168,5 @@
     requestAnimationFrame(rahmen);
   }
 
-  G.szene = { maschinenraum, feier, zahnrad };
+  G.szene = { maschinenraum, feier };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

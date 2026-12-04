@@ -187,3 +187,15 @@ test('Leitstand: Schritt-Simulation entspricht dem Probelauf, Regler wirken live
   const u = I.ueberhitzungStart(e, { sp: 6, kp: 4, tn: 80 }); u.lauf(u.dauer);
   assert.equal(u.ergebnis().punkte, I.ueberhitzungSim(e, { sp: 6, kp: 4, tn: 80 }).punkte);
 });
+
+test('Expansionsventil-Größe: zu klein steht am Anschlag, zu groß am Sitz, passend ist am besten', () => {
+  const e = einsatz(21), A = G.inbetriebnahme.ANNAHMEN;
+  assert.ok(A.ventilKap.includes(e.ventilKap));
+  const best = kap => { let b = null; for (const sp of [5, 6]) for (const kp of [4, 10, 16]) for (const tn of [40, 200]) { const r = I.ueberhitzungSim(e, { sp, kp, tn, kap }); if (!b || r.punkte > b.punkte) b = r; } return b; };
+  const klein = best(80), passt = best(130), gross = best(350);
+  assert.ok(klein.anschlagAnteil > 0.1, `Anschlag ${klein.anschlagAnteil}`);
+  assert.ok(gross.sitzAnteil > 0.15, `Sitz ${gross.sitzAnteil}`);
+  assert.ok(passt.punkte > klein.punkte + 5 && passt.punkte > gross.punkte + 3, `${klein.punkte} / ${passt.punkte} / ${gross.punkte}`);
+  const ref = I.ueberhitzungReferenz(e);
+  assert.ok([130, 200].includes(ref.par.kap), `Planungsbüro wählt ${ref.par.kap}`);
+});

@@ -119,3 +119,24 @@ test('Endlos-Markt: Notruf ab Bauabschnitt 4, Prämie oder Fremdfirma', () => {
   assert.ok(mitStoerung >= 3, `${mitStoerung} Notrufe`);
   assert.ok(fremd >= 1 && praemie > 0);
 });
+
+test('Expansionsventil: drei Störungen, eindeutig von Fühler und Feuchte unterscheidbar', () => {
+  const regler = (e) => S.messe(e, 'regler', e.betroffen).zeilen;
+  const z = (e, name) => regler(e).find(x => x.name === name).wert;
+  const zu = S.einsatz(31, { art: 'verbund', stoerung: 'eev_zu' }), offen = S.einsatz(31, { art: 'verbund', stoerung: 'eev_offen' });
+  const pend = S.einsatz(31, { art: 'verbund', stoerung: 'eev_pendelt' }), fu = S.einsatz(31, { art: 'verbund', stoerung: 'fuehler' }), fe = S.einsatz(31, { art: 'verbund', stoerung: 'feuchte' });
+  // hängt zu: Regler auf 100 %, Überhitzung hoch; Handbetrieb zeigt keinen Durchfluss
+  assert.equal(z(zu, 'Ventilöffnung'), '100 %'); assert.ok(zahl(z(zu, 'Überhitzung Anzeige')) > 15);
+  assert.match(wert(zu, 'eevtest', 'Handbetrieb 0 % → 100 %', zu.betroffen), /kein Durchfluss/);
+  // schließt nicht: Regler auf 0 %, Überhitzung schon in der Anzeige fast 0 (beim losen Fühler zeigt der Regler normal)
+  assert.equal(z(offen, 'Ventilöffnung'), '0 %'); assert.ok(zahl(z(offen, 'Überhitzung Anzeige')) < 1);
+  assert.ok(zahl(z(fu, 'Überhitzung Anzeige')) > 4);
+  // pendelt: Parameter verstellt, Feuchteindikator grün (bei Feuchte gelb)
+  assert.match(z(pend, 'Regelparameter'), /Kp 25/);
+  assert.match(wert(pend, 'schauglas', 'Feuchteindikator'), /grün/); assert.match(wert(fe, 'schauglas', 'Feuchteindikator'), /gelb/);
+  // Ventiltausch löst nur echte Ventilschäden, Parameter nur das Pendeln
+  for (const [e, gut, schlecht] of [[zu, 'eev', 'eevregler'], [offen, 'eev', 'fuehler'], [pend, 'eevregler', 'eev'], [fu, 'fuehler', 'eev']]) {
+    const s = S.start(e); assert.equal(S.massnahme(s, schlecht).ok, false); assert.equal(S.massnahme(s, gut).ok, true);
+  }
+  assert.ok(G.service.MASSNAHMEN.eev.loest.length === 2 && G.wissen.nachId.expansionsventil && G.wissen.nachId.ventilgroesse);
+});

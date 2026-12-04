@@ -1,6 +1,6 @@
 {
   "name": "rohrrunner-game",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "private": true,
   "description": "RohrRunner – Die Baustelle wächst: Knobelspiel rund um Kältemittel-Saugleitungen",
   "type": "module",

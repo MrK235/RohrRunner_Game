@@ -19,7 +19,7 @@
     effizienz: { icon: '⚡', titel: 'Energie-Check', reaktionH: 12, fristH: 36, text: 'Der Betreiber will Strom sparen: Regle den Verbund besser ein.' }
   };
   // Wartung findet beginnende Schäden – keine Totalausfälle
-  const WARTUNG_STOERUNGEN = ['filter', 'feuchte', 'verschmutzt', 'fuehler', 'takten', 'abtauung'];
+  const WARTUNG_STOERUNGEN = ['filter', 'feuchte', 'verschmutzt', 'fuehler', 'takten', 'abtauung', 'eev_pendelt'];
 
   const hash = (a, b) => { let h = (a ^ 0x9e3779b9) >>> 0; h = Math.imul(h ^ (b >>> 0), 2654435761) >>> 0; h ^= h >>> 15; h = Math.imul(h, 2246822519) >>> 0; return (h ^ (h >>> 13)) >>> 0; };
   const mulberry = s => G.referenz.mulberry(s >>> 0);

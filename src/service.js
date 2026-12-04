@@ -33,7 +33,8 @@
     verfluessiger: { icon: '🌀', name: 'Sichtprüfung auf dem Dach', min: 5 },
     regler: { icon: '🎛️', name: 'Regler der Kühlstelle (Überhitzung, Ventil)', min: 2, ks: true },
     anlege: { icon: '📏', name: 'Anlegefühler am Verdampferaustritt', min: 4, ks: true },
-    verdampfer: { icon: '🧊', name: 'Verdampfer ansehen (Abdeckung ab)', min: 4, ks: true }
+    verdampfer: { icon: '🧊', name: 'Verdampfer ansehen (Abdeckung ab)', min: 4, ks: true },
+    eevtest: { icon: '💧', name: 'Expansionsventil prüfen (Spule, Handbetrieb)', min: 5, ks: true }
   };
 
   // Maßnahmen: Arbeitszeit und Teile. „loest“ = welche Störungen damit behoben sind.
@@ -45,7 +46,8 @@
     reinigen: { name: 'Verflüssiger bzw. Gaskühler reinigen', min: 60, teile: 40, loest: ['verschmutzt'] },
     luefter: { name: 'Lüftermotor tauschen', min: 60, teile: 420, loest: ['luefter'] },
     fuehler: { name: 'Überhitzungsfühler neu befestigen und isolieren', min: 15, teile: 10, loest: ['fuehler'] },
-    eev: { name: 'Expansionsventil tauschen', min: 60, teile: 380, loest: [] },
+    eev: { name: 'Expansionsventil tauschen', min: 60, teile: 380, loest: ['eev_zu', 'eev_offen'] },
+    eevregler: { name: 'Regelparameter des Expansionsventils anpassen', min: 15, teile: 0, loest: ['eev_pendelt'] },
     abtau: { name: 'Abtauheizung tauschen, Verdampfer abtauen', min: 75, teile: 160, loest: ['abtauung'] },
     regelung: { name: 'Neutrale Zone und Stufenverzögerung vergrößern', min: 10, teile: 0, loest: ['takten'] },
     ventilplatte: { name: 'Verdichter instand setzen (Ventilplatte)', min: 120, teile: 650, loest: ['ventilplatte'] },
@@ -67,7 +69,10 @@
     takten: { name: 'Verbundregler zu nervös eingestellt', anruf: 'geraeusch', beweis: ['stoermeldungen', 'manometer'], wissen: 'neutrale_zone' },
     ventilplatte: { name: 'Ventilplatte eines Verdichters undicht', anruf: 'warm_viele', beweis: ['druckgas', 'strom'], wetter: [1, 2, 3], wissen: 'verdichter_ventil' },
     hpv: { name: 'Hochdruckventil klemmt', anruf: 'hd', beweis: ['manometer', 'hdregler'], wetter: [2, 3], nur: 'booster', wissen: 'hochdruck_kennlinie' },
-    fgbv: { name: 'Flashgas-Bypassventil klemmt zu', anruf: 'md', beweis: ['manometer', 'hdregler'], nur: 'booster', wissen: 'flashgas' }
+    fgbv: { name: 'Flashgas-Bypassventil klemmt zu', anruf: 'md', beweis: ['manometer', 'hdregler'], nur: 'booster', wissen: 'flashgas' },
+    eev_zu: { name: 'Expansionsventil hängt zu (Schrittmotor blockiert)', anruf: 'warm_eine', beweis: ['regler', 'eevtest'], wissen: 'expansionsventil', ks: true },
+    eev_offen: { name: 'Expansionsventil schließt nicht (Schmutz im Ventilsitz)', anruf: 'geraeusch', beweis: ['regler', 'eevtest'], wissen: 'expansionsventil', ks: true },
+    eev_pendelt: { name: 'Überhitzungsregler pendelt (Parameter verstellt)', anruf: 'pendeln', beweis: ['regler', 'schauglas'], wissen: 'mss', ks: true }
   };
 
   const ANRUFE = {
@@ -87,6 +92,10 @@
       'Hausmeister: „Im Maschinenraum klackert und rattert es, das klingt gar nicht gesund.“',
       'Marktleitung: „Die Verdichter machen seit Tagen komische Geräusche. Kaputt ist noch nichts, aber …“'
     ],
+    pendeln: [
+      'Abteilungsleiterin: „{ks} geht ständig rauf und runter, mal zu warm, mal eiskalt. Und im Technikraum klackert es ab und zu.“',
+      'Marktleitung: „Die Temperaturanzeige von {ks} springt dauernd hin und her. Alarm gab es noch keinen, aber das ist doch nicht normal.“'
+    ],
     md: [
       'Haustechnik: „Am CO₂-Sammler hat es gezischt, und der Regler meldet Mitteldruck-Alarm.“'
     ]
@@ -105,7 +114,10 @@
     takten: 'Störmeldespeicher: Schalthäufigkeit überschritten. Der Saugdruck pendelt, weil die neutrale Zone zu schmal ist.',
     ventilplatte: 'Ein Verdichter ist viel heißer als die anderen und nimmt auffällig wenig Strom auf: Er verdichtet dasselbe Gas mehrfach und fördert kaum.',
     hpv: 'Hochdruck weit über dem Sollwert der Kennlinie, Gaskühleraustritt normal, Ventilausgang am Anschlag: Das Hochdruckventil folgt dem Regler nicht.',
-    fgbv: 'Mitteldruck deutlich über 35 bar, obwohl der Regler das Flashgas-Bypassventil voll ansteuert: Das Ventil klemmt zu.'
+    fgbv: 'Mitteldruck deutlich über 35 bar, obwohl der Regler das Flashgas-Bypassventil voll ansteuert: Das Ventil klemmt zu.',
+    eev_zu: 'Nur eine Kühlstelle warm, Überhitzung dauerhaft hoch, obwohl der Regler das Ventil auf 100 % steuert. Schauglas klar, Feuchteindikator grün. Im Handbetrieb brummt der Schrittmotor, das Ventil bewegt sich nicht.',
+    eev_offen: 'Überhitzung fast 0 K, obwohl der Regler das Ventil auf 0 % fährt. Das Ventil schließt nicht dicht, Flüssigkeit läuft bis zum Verbund. Anders als beim losen Fühler zeigt hier schon der Regler die kleine Überhitzung.',
+    eev_pendelt: 'Die Überhitzung pendelt im Minutentakt, das Ventil springt zwischen zu und ganz auf. Feuchteindikator grün, also kein Eis im Ventil. Im Regler: Verstärkung viel zu groß, Nachstellzeit viel zu kurz. Mit kleinerem Kp und längerer Tn liegt die Überhitzung ruhig knapp über der MSS.'
   };
 
   const NAMEN = {
@@ -226,6 +238,22 @@
         case 'hpv':
           z.hdPlus = 22 + rng() * 6; z.meldungen.push('Hochdruck-Voralarm');
           break;
+        case 'eev_zu': {
+          const k = z.kss[b]; k.oeffnung = 100; k.uhRegler = k.uhWahr = 18 + rng() * 6; k.eev = 'zu';
+          warm(b, 4 + rng() * 3); z.meldungen.push(`Überhitzung hoch: ${e.ks[b].name}`);
+          break;
+        }
+        case 'eev_offen': {
+          const k = z.kss[b]; k.oeffnung = 0; k.uhRegler = 0.3 + rng() * 0.4; k.uhWahr = k.uhRegler - 0.1; k.eev = 'offen'; k.ist = e.ks[b].soll - 1.5 - rng();
+          z.uhVerbund = 3 + rng() * 1.5;
+          z.meldungen.push(`Überhitzung tief: ${e.ks[b].name}`, 'Druckgastemperatur tief Verbund');
+          break;
+        }
+        case 'eev_pendelt': {
+          const k = z.kss[b]; k.pendelt = true; k.kp = 25; k.tn = 5; k.ist = e.ks[b].soll + 1 + rng();
+          z.uhVerbund = 6 + rng() * 2; z.meldungen.push(`Überhitzung tief (kurzzeitig): ${e.ks[b].name}`);
+          break;
+        }
         case 'fgbv':
           z.md = 41.5 + rng() * 1.5; z.fgbvAuf = 0; z.meldungen.push('Mitteldruck hoch (Sammler)', 'Sicherheitsventil Sammler hat angesprochen');
           break;
@@ -309,8 +337,9 @@
         case 'verfluessiger': add('Lamellen', z.lamellen); add('Lüfter', z.luefterText); break;
         case 'regler':
           add('Kühlstelle', kn.name); add('Raumtemperatur', grad(k.ist), `Soll ${grad(kn.soll)}`);
-          add('Überhitzung Anzeige', kelvin(k.uhRegler) + (k.schwankt ? ' (springt zwischen 2 und 18 K)' : ''), `Sollwert ${kelvin(k.uhSoll)}`);
-          add('Ventilöffnung', `${k.oeffnung} %`, '30–70 %');
+          add('Überhitzung Anzeige', k.pendelt ? 'pendelt im 2-Minuten-Takt zwischen 0,5 und 13 K' : kelvin(k.uhRegler) + (k.schwankt ? ' (springt zwischen 2 und 18 K)' : ''), `Sollwert ${kelvin(k.uhSoll)}`);
+          add('Ventilöffnung', k.pendelt ? 'springt zwischen 0 und 100 %' : `${k.oeffnung} %`, '30–70 %');
+          add('Regelparameter', `Kp ${k.kp || 4} %/K, Tn ${k.tn || 120} s`, 'Kp 2–6 %/K, Tn 60–200 s');
           break;
         case 'anlege':
           add('Kühlstelle', kn.name); add('Rohr am Verdampferaustritt', grad(z.te + 2 + k.uhWahr));
@@ -318,6 +347,13 @@
           if (k.fuehlerLose) add('Auffällig', 'Fühler hängt lose neben dem Rohr, Isolierung fehlt; Saugleitung bereift bis zum Verbund');
           break;
         case 'verdampfer': add('Kühlstelle', kn.name); add('Verdampfer', k.verdampfer); break;
+        case 'eevtest':
+          add('Kühlstelle', kn.name);
+          add('Spule / Schrittmotor', k.eev === 'zu' ? 'Wicklung in Ordnung, Motor brummt, Ventil bewegt sich nicht' : 'Wicklung in Ordnung, Schritte hörbar');
+          add('Handbetrieb 0 % → 100 %', k.eev === 'zu' ? 'kein Durchfluss: Rohr nach dem Ventil bleibt warm'
+            : k.eev === 'offen' ? 'bei 0 % zischt es weiter, Rohr nach dem Ventil vereist: schließt nicht dicht'
+            : 'Ventil öffnet und schließt sauber, Temperatur nach dem Ventil folgt sofort', 'dicht bei 0 %, voller Durchfluss bei 100 %');
+          break;
       }
       return { id, titel: M.name + (M.ks ? ` – ${kn.name}` : ''), icon: M.icon, min: M.min, zeilen };
     }
@@ -357,7 +393,10 @@
         regelung: 'Neutrale Zone auf 1,5 K, Stufenverzögerung auf 60 s. Jetzt 3 Starts pro Stunde statt 18.',
         ventilplatte: `Ventilplatte von Verdichter ${(z.defekt || 1) + 1} getauscht. Druckgastemperatur wieder normal, Stromaufnahme wie die anderen.`,
         hpv: 'Hochdruckventil gereinigt, Spule geprüft. Der Hochdruck folgt wieder der Kennlinie, der COP steigt deutlich.',
-        fgbv: 'Flashgas-Bypassventil instand gesetzt. Der Mitteldruck regelt wieder auf 35 bar.'
+        fgbv: 'Flashgas-Bypassventil instand gesetzt. Der Mitteldruck regelt wieder auf 35 bar.',
+        eev: e.stoerung === 'eev_zu' ? 'Neues Expansionsventil eingelötet (Schrittmotor war festgefressen), Spule angeschlossen. Überhitzung jetzt 6 K, die Kühlstelle zieht runter.'
+          : 'Expansionsventil getauscht: Im alten saß eine Lötperle im Ventilsitz. Das Ventil schließt dicht, Überhitzung 6 K, kein Klackern mehr.',
+        eevregler: 'Kp von 25 auf 4 %/K, Tn von 5 auf 120 s. Die Überhitzung liegt ruhig bei 6 K, die Kühlstelle hält ihre Temperatur.'
       };
       return t[mid] || 'Behoben.';
     }

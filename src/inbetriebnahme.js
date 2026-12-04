@@ -16,6 +16,8 @@
     // Befüllen
     tripelBar: 5.18, fuelleMin: { fluessig5: 2, fluessig1: 1, gas1: 4, absaugen2: 10, warten: 5 }, anzeigeTauMin: 4,
     sammlerZiel: [30, 50], trockeneisMin: 45, fraktionMin: 150, startMin: 5,
+    // Einregeln: Expansionsventil-Größen (Kapazität in % der Verdampfer-Nennleistung), Schrittauflösung 1 %
+    ventilKap: [80, 130, 200, 350],
     // Einregeln
     strompreis: 0.25, startKosten: 0.05, startsGrenze: 8, warenKosten: 15, warenGrenzeK: 4, lpAbschaltKosten: 20
   };
@@ -91,6 +93,8 @@
         tRaum: Math.round(14 + rng() * 8)
       };
       e.regel = regelstrecke(e, rng);
+      // Eingebautes Expansionsventil (Kapazität in % der Verdampferleistung). Oft eine Nummer zu groß („war auf Lager“).
+      e.ventilKap = ANNAHMEN.ventilKap[[1, 2, 2, 3, 3][(seed >>> 3) % 5]];
       return e;
     }
 
@@ -472,19 +476,28 @@
       return Math.round(klemm(100 * (1 - (r - 1) / 0.8), 0, 100));
     }
 
-    /** Überhitzungsregelung eines Verdampfers (elektronisches Expansionsventil), 2 h. par: { sp (K), kp (%/K), tn (s) } */
+    /**
+     * Überhitzungsregelung eines Verdampfers (elektronisches Expansionsventil), 2 h.
+     * par: { sp (K), kp (%/K), tn (s), kap (% der Verdampferleistung, Standard: eingebautes Ventil) }
+     * Ventil zu klein: schafft den Abtausturm nicht (Überhitzung läuft weg). Ventil zu groß: hohe Streckenverstärkung,
+     * jeder Schritt des Ventils (1 %) ist viel Kältemittel → Pendeln.
+     */
     function ueberhitzungStart(e, par, opt = {}) {
       const rng = mulberry(e.seed * 13 + 5), dt = 0.5, dauer = (opt.minuten || 120) * 60;
       const tot = Math.round(15 / dt), tau = 40;
       const puffer = new Array(tot + 1).fill(30);
       let sh = 8, rausch = 0, I = 0, u = 30, last = 1, naechste = 0, sumSH = 0, sumSH2 = 0, n = 0, nass = 0, nassEreignisse = 0, warNass = false;
       const verlauf = [];
-      let s = 0, k = 0, shAnzLetzt = 8, lastLetzt = 1;
+      let s = 0, k = 0, shAnzLetzt = 8, lastLetzt = 1, sitz = 0, amSitz = 0, amAnschlag = 0;
       function schritt() {
         if (s >= naechste) { last = 0.7 + rng() * 0.6; naechste = s + (8 + rng() * 8) * 60; }
-        const lastJetzt = s > 3600 && s < 3600 + 600 ? 1.6 : last;   // Abtauende: Abtausturm
-        puffer.push(u); const uv = puffer.shift();
-        const f = uv / 100 * 2 / lastJetzt;
+        // Abtauende (Abtausturm) nach 60 min, Ladenschluss mit Nachtrollos ab 85 min (Teillast)
+        const lastJetzt = s > 3600 && s < 3600 + 600 ? 1.6 : s > 5100 ? 0.4 : last;
+        puffer.push(Math.round(u)); const uv = puffer.shift();
+        // Nahe am Ventilsitz (unter 20 % Hub) ist der Durchfluss schlecht definiert: er schwankt mit dem Strömungsbild
+        if (k % Math.round(20 / dt) === 0) sitz = gauss(rng);
+        const sitzFaktor = uv < 20 ? 1 + 0.6 * (1 - uv / 20) * sitz : 1;
+        const f = Math.max(0, uv / 100 * (par.kap || e.ventilKap || 200) / 100 * sitzFaktor) / lastJetzt;
         const shSS = Math.max(0, 18 * (1 - f));        // f ≥ 1: Verdampfer läuft über, Flüssigkeit am Austritt
         sh += (shSS - sh) * dt / tau;
         // unterhalb der minimalen stabilen Überhitzung (MSS) wird das Signal unruhig
@@ -494,6 +507,7 @@
         const shAnz = Math.max(0, shMess); shAnzLetzt = shAnz; lastLetzt = lastJetzt;
         if (shMess < 0.5) { nass += dt; if (!warNass) nassEreignisse++; warNass = true; } else if (shMess > 1.5) warNass = false;
         sumSH += shAnz; sumSH2 += shAnz * shAnz; n++;
+        if (uv < 15) amSitz += dt; else if (uv >= 99) amAnschlag += dt;
         const fehler = shAnz - par.sp;
         I = klemm(I + fehler * dt / par.tn, -100 / par.kp, 100 / par.kp);
         u = klemm(30 + par.kp * (fehler + I), 0, 100);
@@ -503,10 +517,13 @@
       function lauf(bis) { while (s < bis) schritt(); }
       function ergebnis() {
       const mittel = sumSH / n, std = Math.sqrt(Math.max(0, sumSH2 / n - mittel * mittel));
-      const punkte = Math.round(klemm(100 - 10 * Math.max(0, mittel - 5) - 4 * nassEreignisse - nass / 10 - 10 * Math.max(0, std - 1.2), 0, 100));
-      return { verlauf, mittel, std, nass, nassEreignisse, punkte, par };
+      // Ventilauslegung: im Betrieb nicht dauernd am Sitz (zu groß) oder am Anschlag (zu klein)
+      const sitzAnteil = amSitz / s, anschlagAnteil = amAnschlag / s;
+      const punkte = Math.round(klemm(100 - 10 * Math.max(0, mittel - 5) - 4 * nassEreignisse - nass / 10 - 10 * Math.max(0, std - 1.2)
+        - 40 * Math.max(0, sitzAnteil - 0.05) - 40 * Math.max(0, anschlagAnteil - 0.05), 0, 100));
+      return { verlauf, mittel, std, nass, nassEreignisse, punkte, par, sitzAnteil, anschlagAnteil };
       }
-      const zustand = () => ({ s, sh: shAnzLetzt, shWahr: sh, u, last: lastLetzt, nass: warNass, nassEreignisse, abtauende: s > 3600 && s < 4200 });
+      const zustand = () => ({ s, sitzAnteil: amSitz / Math.max(1, s), anschlagAnteil: amAnschlag / Math.max(1, s), sh: shAnzLetzt, shWahr: sh, u, last: lastLetzt, nass: warNass, nassEreignisse, abtauende: s > 3600 && s < 4200 });
       return { dt, dauer, schritt, lauf, ergebnis, zustand, verlauf, par, get s() { return s; } };
     }
     /** Überhitzungsregelung eines Verdampfers (elektronisches Expansionsventil), 2 h. par: { sp (K), kp (%/K), tn (s) } */
@@ -516,11 +533,17 @@
     /** Planungsbüro für die Überhitzung: Rastersuche */
     function ueberhitzungReferenz(e) {
       let best = null;
-      for (const sp of [4.5, 5, 5.5, 6, 6.5, 7]) for (const kp of [2, 3, 4, 6]) for (const tn of [40, 80, 120, 200]) {
-        const r = ueberhitzungSim(e, { sp, kp, tn });
+      // Stufe 1: grob je Ventilgröße, Stufe 2: fein bei den beiden besten Ventilen
+      const grob = ANNAHMEN.ventilKap.map(kap => {
+        let b = null;
+        for (const sp of [4.5, 5.5]) for (const kp of [3, 8]) for (const tn of [40, 150]) { const r = ueberhitzungSim(e, { sp, kp, tn, kap }); if (!b || r.punkte > b.punkte) b = r; }
+        return b;
+      }).sort((a, b) => b.punkte - a.punkte);
+      for (const kap of grob.slice(0, 2).map(r => r.par.kap)) for (const sp of [4.5, 5, 5.5, 6, 6.5]) for (const kp of [2, 4, 6, 10, 16]) for (const tn of [40, 80, 200]) {
+        const r = ueberhitzungSim(e, { sp, kp, tn, kap });
         if (!best || r.punkte > best.punkte) best = r;
       }
-      return best;
+      return grob[0].punkte > best.punkte ? grob[0] : best;
     }
     const bewerteUeberhitzung = (sim, ref) => Math.round(klemm(100 * sim.punkte / Math.max(1, ref.punkte), 0, 100));
 

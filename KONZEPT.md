@@ -1,6 +1,6 @@
 # RohrRunner – Gesamtkonzept
 
-> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.9.2**.
+> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.9.3**.
 >
 > RohrRunner ist ein Knobelspiel für Android (APK über GitHub und PWA), abgeleitet vom Fachprogramm RohrRunner. Es ist ein Spielmodell zum Lernen und Knobeln, keine Auslegung und keine Anleitung für echte Arbeiten an Kälteanlagen.
 
@@ -241,7 +241,7 @@ Ein Störungseinsatz ist ein Diagnose-Knobel in zwei bis drei Minuten: Der Kunde
 | --- | --- |
 | Anruf | Fünf Anrufgruppen (mehrere Kühlstellen warm, eine Kühlstelle warm, Hochdruckstörung, Geräusche, Mitteldruck-Alarm). Mehrere Störungen teilen sich einen Anruf, also erst messen, dann tauschen. |
 | Messkoffer | 14 Messungen mit Zeitkosten: Störmeldespeicher, Manometer (Druck mit Sättigungstemperatur), Kühlstellentemperaturen, Schauglas mit Feuchteindikator, Sammlerstand, Anlegefühler vor/nach Filtertrockner (Unterkühlung), Sauggasüberhitzung, Druckgastemperaturen, Stromzange, Hoch-/Mitteldruckregler (Booster), Dach, sowie je Kühlstelle Regler, Anlegefühler und Verdampfer. Zu jedem Wert steht klein, was normal wäre. |
-| 12 Störungen | Kältemittelmangel, Filtertrockner zugesetzt, Feuchte, Verflüssiger/Gaskühler verschmutzt, Lüfter ausgefallen, Überfüllung (F-Gas-Verbund), Fühler lose, Abtauheizung defekt, Verbundregler zu nervös, Ventilplatte undicht, Hochdruckventil klemmt und Flashgas-Bypassventil klemmt (Booster). Hochdruckstörungen nur an warmen Tagen, weil sie im Winter physikalisch kaum auffallen. |
+| 15 Störungen | Expansionsventil hängt zu, Expansionsventil schließt nicht, Überhitzungsregler pendelt, Kältemittelmangel, Filtertrockner zugesetzt, Feuchte, Verflüssiger/Gaskühler verschmutzt, Lüfter ausgefallen, Überfüllung (F-Gas-Verbund), Fühler lose, Abtauheizung defekt, Verbundregler zu nervös, Ventilplatte undicht, Hochdruckventil klemmt und Flashgas-Bypassventil klemmt (Booster). Hochdruckstörungen nur an warmen Tagen, weil sie im Winter physikalisch kaum auffallen. |
 | Physik | Drücke, Verflüssigung, Druckgastemperatur, Hochdruck-Kennlinie und COP aus dem Kreisprozessmodell. Die Störung verändert die Eingangsgrößen (Verflüssigungstemperatur, Gaskühleraustritt, Hochdruck über der Kennlinie, Saugtemperatur), nicht die Anzeige. |
 | Maßnahmen | 13 Maßnahmen mit Zeit und Teilekosten, darunter Fallen: „nur nachfüllen“ (die F-Gas-Verordnung verlangt die Leckreparatur), „Expansionsventil tauschen“ (das Ventil reagiert nur auf seinen Fühler) |
 | Bewertung | Messzeit gegen den kürzesten aussagekräftigen Messweg, je Fehltausch −25 Punkte, Note 1+ bis 6, Erklärung „Woran man es erkennt“ |
@@ -323,6 +323,7 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | 0.9 | Service: Störungseinsätze mit Messkoffer und 12 Störungen, Tages-Störung, Notrufe im Endlos-Markt; Ejektor und Wärmerückgewinnung als Wissenskarten |
 | 0.9.1 | Leitstand: animiertes R&I-Fließbild im GLT-Stil (Hubkolbenverdichter mit Kurbeltrieb, Lüfter, Strömung ∝ Massenstrom, Ventilöffnungen, Sammlerstand, Messwert-Schilder), Live-Simulation beim Einregeln mit Zeitraffer und laufendem Trend, Regler im laufenden Betrieb verstellbar; Anlage live im Verbund-Fenster; Vollbild für Fließbild, log p,h, Trends und Dauerlinie (im Hochformat automatisch quer) |
 | 0.9.2 | Bereitschaft und Polish: Die Anlage läuft im Hintergrund weiter, Notdienst, Wartung und Energie-Check als lokale Android-Benachrichtigung (Reaktionszeit, Frist, Nachtruhe, Serie, Bonus-Rangpunkte); animierte Startszene mit Zahnrädern und Kurbeltrieb, Feier-Effekt mit Klang, Übergänge, Fließbild im Einsatzbericht und im Maschinenraum-Ergebnis |
+| 0.9.3 | Expansionsventil als Herzstück: Ventilgröße bei der Inbetriebnahme wählen (Probelauf mit Abtauende und Ladenschluss, Bewertung von Zeit am Sitz und am Anschlag), drei Ventil-Störungen im Service mit eigener Prüfung (Spule, Handbetrieb), Wissenskarten Expansionsventil und Ventilgröße, Erfolg „Ventilflüsterer“; Startszene mit halbhermetischem Hubkolbenverdichter (E-Motor, Kurbelwelle, Pleuel, Ventilplatte), Verdampfer mit Ventilatoren, EEV mit Stellantrieb und Fühler, isolierte Saugleitung; Fließbild mit Motor, EEV-Antrieb, Überhitzung je Kühlstelle, gerundeten Rohren |
 
 ### 8.2 Nächste Phasen
 
@@ -330,7 +331,7 @@ Reihenfolge nach Abhängigkeit: Jede Phase baut technisch auf der vorherigen auf
 
 | Phase / Version | Inhalt | Spielbares Ergebnis | Baut auf |
 | --- | --- | --- | --- |
-| **0.9.3 „Endausbau“** | Ejektor und Wärmerückgewinnung als Booster-Optionen im Maschinenraum (Kreisprozess-Bilanz, Heizwärmebedarf), weitere Einregel-Größen (Mitteldruck, Gaskühlerlüfter, Abtau-Staffelung), Befüllen mit Fließbild | restliche Konzeptpunkte | 0.9.2 |
+| **0.9.4 „Endausbau“** | Ejektor und Wärmerückgewinnung als Booster-Optionen im Maschinenraum (Kreisprozess-Bilanz, Heizwärmebedarf), weitere Einregel-Größen (Mitteldruck, Gaskühlerlüfter, Abtau-Staffelung), Befüllen mit Fließbild | restliche Konzeptpunkte | 0.9.3 |
 | **5 · 1.0 „Kampagne & Release“** | Kampagne (Abschnitt 4) als geführter Einstieg in alle drei Akte, eigener Signaturschlüssel, **APK als GitHub-Release** (kein Store), Fachprüfung der Annahmen (Abschnitt 10) | veröffentlichte 1.0 auf GitHub | 4 |
 | optional | Schaltschema-Puzzle (Expertenmodus), Ghost/Replay, Glykol-Kapitel, Monteur-Run, Kosmetik | nach Bedarf | – |
 

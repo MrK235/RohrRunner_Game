@@ -312,7 +312,7 @@
         <button class="secondary" data-reset>🗑 Profil und Spielstände löschen</button>
         <button class="primary" data-ok>Zurück</button>
       </div>
-      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.9.2'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
+      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.9.3'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
       const neu = () => { sichern(EINSTELLUNG, einstellungen); einstellungsSeite(zurueck); };
       el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; neu(); };
       el.querySelector('[data-haptik]').onclick = () => { einstellungen.haptik = !einstellungen.haptik; neu(); };
@@ -1029,10 +1029,10 @@
         const z = live.sim.zustand(), zb = live.saugBasis.zustand();
         const w = fliessWerteSaug(e, zb);
         w.kuehlstellen[0] = { ...w.kuehlstellen[0], eev: z.u, uh: z.sh, nass: z.nass, offen: true, abtau: false };
-        w.alarm = z.nass ? '⚠ FLÜSSIGKEIT AM VERDAMPFERAUSTRITT' : z.abtauende ? 'Abtauende: Abtausturm' : '';
+        w.alarm = z.nass ? '⚠ FLÜSSIGKEIT AM VERDAMPFERAUSTRITT' : z.abtauende ? 'Abtauende: Abtausturm' : z.last < 0.5 ? 'Ladenschluss: Teillast' : '';
         w.uhr = `Probelauf ${zahl(z.s / 60, 1)} min`;
         fb.setze(w);
-        werteText.innerHTML = `Überhitzung <b>${zahl(z.sh, 1)} K</b> · Soll ${zahl(par.sp, 1)} K · Ventil <b>${zahl(z.u, 0)} %</b> · Last ${zahl(z.last * 100, 0)} % · nass ${z.nassEreignisse}×`;
+        werteText.innerHTML = `Überhitzung <b>${zahl(z.sh, 1)} K</b> · Soll ${zahl(par.sp, 1)} K · Ventil <b class="${z.u < 15 || z.u >= 99 ? 'schlecht' : ''}">${zahl(z.u, 0)} %</b>${z.u < 15 ? ' (am Sitz)' : z.u >= 99 ? ' (Anschlag)' : ''} von ${par.kap || e.ventilKap} % · Last ${zahl(z.last * 100, 0)} % · nass ${z.nassEreignisse}×`;
       }
       const jetzt = performance.now();
       if (jetzt - letzteZeichnung > 250) { letzteZeichnung = jetzt; zeichneLive(); }
@@ -1398,7 +1398,7 @@
       const refS = ibn.refSaug || (ibn.refSaug = I.saugdruckReferenz(e));
       const refU = ibn.refUeber || (ibn.refUeber = I.ueberhitzungReferenz(e));
       const booster = e.art === 'booster', hatFU = e.regel.stufen.some(s => s.fu);
-      const ps = I.werkseinstellung(e), pu = { sp: 6, kp: 12, tn: 15 }, hd = [90, 90, 90];
+      const ps = I.werkseinstellung(e), pu = { sp: 6, kp: 12, tn: 15, kap: e.ventilKap }, hd = [90, 90, 90];
       const best = { saug: null, ueber: null };
       let tab = 'saug', letzteS = null, letzteU = null, hdWahl = 0;
       const live = { tempo: 900, pause: false, sim: null };
@@ -1440,6 +1440,9 @@
             </dl>` : '<p class="hinweis-klein">Werkseinstellung des Reglers – passt selten. Starte einen Probelauf.</p>'}`;
         } else if (tab === 'ueber') {
           inhalt = `${leitstandHtml('ueber')}<p class="hinweis-klein">Das elektronische Expansionsventil einer Kühlstelle hält die Überhitzung am Verdampferaustritt. Wenig Überhitzung nutzt den Verdampfer besser aus. Unter der minimalen stabilen Überhitzung wird das Signal unruhig, dann droht Flüssigkeit am Verdichter.</p>
+            <div class="ventilwahl"><span>Expansionsventil (Kapazität / Verdampferleistung)</span>
+              <div class="raster4">${G.inbetriebnahme.ANNAHMEN.ventilKap.map(k => `<button class="chip${pu.kap === k ? ' aktiv' : ''}" data-kap="${k}">${k} %${k === e.ventilKap ? ' ⚙' : ''}</button>`).join('')}</div>
+              <small>⚙ = eingebaut. Zu klein: am Abtauende fährt das Ventil an den Anschlag, die Überhitzung läuft weg. Zu groß: bei Teillast arbeitet es dicht am Sitz und pendelt.${pu.kap !== e.ventilKap ? ` Tausch: ${eur(380)} Material, wird mit dem Kunden abgerechnet.` : ''}</small></div>
             ${stepper(pu, 'sp', 'Sollwert Überhitzung', 0.5, ...grenzen.ueber.sp, 'K')}${stepper(pu, 'kp', 'Verstärkung Kp', 0.5, ...grenzen.ueber.kp, '%/K')}${stepper(pu, 'tn', 'Nachstellzeit Tn', 10, ...grenzen.ueber.tn, 's', 0)}
             <button class="primary breit" data-lauf>▶ 2-Stunden-Probelauf (mit Abtauende)</button>
             ${letzteU ? `<canvas class="trend"></canvas><p class="hinweis-klein">Gelb: Überhitzung · Grün (rechte Achse): Ventilöffnung</p>
@@ -1447,8 +1450,10 @@
               <dt>Mittlere Überhitzung</dt><dd>${zahl(letzteU.mittel, 1)} K</dd>
               <dt>Schwankung (σ)</dt><dd class="${letzteU.std > 1.5 ? 'knapp' : 'gut'}">${zahl(letzteU.std, 2)} K</dd>
               <dt>Flüssigkeit am Austritt</dt><dd class="${letzteU.nassEreignisse ? 'schlecht' : 'gut'}">${letzteU.nassEreignisse}× (${zahl(letzteU.nass, 0)} s)</dd>
+              <dt>Ventil dicht am Sitz (&lt; 15 %)</dt><dd class="${letzteU.sitzAnteil > 0.1 ? 'schlecht' : letzteU.sitzAnteil > 0.05 ? 'knapp' : 'gut'}">${zahl(letzteU.sitzAnteil * 100, 0)} % der Zeit</dd>
+              <dt>Ventil am Anschlag (100 %)</dt><dd class="${letzteU.anschlagAnteil > 0.1 ? 'schlecht' : letzteU.anschlagAnteil > 0.05 ? 'knapp' : 'gut'}">${zahl(letzteU.anschlagAnteil * 100, 0)} % der Zeit</dd>
               <dt>Punkte (bester Lauf)</dt><dd>${punkteUeber(letzteU)} (${best.ueber})</dd>
-            </dl>` : '<p class="hinweis-klein">Werkseinstellung: 6 K, Kp 12 %/K, Tn 15 s.</p>'}`;
+            </dl>` : '<p class="hinweis-klein">Werkseinstellung: 6 K, Kp 12 %/K, Tn 15 s. Der Probelauf enthält ein Abtauende (Volllast) und ab Minute 85 den Ladenschluss mit Nachtrollos (Teillast).</p>'}`;
         } else {
           const b = hdBewertung(), pkt = b.punkte[hdWahl];
           inhalt = `<p class="hinweis-klein">Über dem kritischen Punkt (31 °C) gibt es keine Verflüssigung mehr. Hochdruck und Gaskühleraustritt sind unabhängig, und der Regler braucht eine Kennlinie: Welcher Hochdruck bei welcher Austrittstemperatur? Zu niedrig bricht die Kälteleistung ein, zu hoch kostet Verdichterarbeit.</p>
@@ -1458,7 +1463,9 @@
               <dt>Punkte Kennlinie</dt><dd>${b.wert}</dd></dl>`;
         }
         const g = gesamtPunkte();
-        overlay(`<div class="eyebrow">4 · EINREGELN · ${g.punkte} PUNKTE</div><h1>🎛️ Einregeln</h1>
+        const energie = ibn.quelle && ibn.quelle.bereitschaft;
+        overlay(`<div class="eyebrow">${energie ? `⚡ ENERGIE-CHECK · ${btAnlage().name.toUpperCase()}` : '4 · EINREGELN'} · ${g.punkte} PUNKTE</div><h1>${energie ? '⚡ Energie-Check' : '🎛️ Einregeln'}</h1>
+          ${energie ? '<div class="meldung bt-ereignis effizienz"><b>Der Betreiber will Strom sparen</b><span>Saugdruck so hoch wie die Kühlstellen erlauben, Überhitzung knapp über der MSS, das Expansionsventil passend zur Last. Ab 75 Punkten (Note 2) gibt es Rangpunkte, die Bereitschafts-Serie hält ab Note 4.</span></div>' : ''}
           <div class="groessen tabs">${tabs.map(([k, t]) => `<button class="groesse${tab === k ? ' aktiv' : ''}" data-tab="${k}">${t}</button>`).join('')}</div>
           ${inhalt}
           <div class="aktionen"><button class="secondary" data-fertig>✔ Einregeln abschließen</button></div>`, el => {
@@ -1473,6 +1480,7 @@
             o[k] = Math.round(Math.min(ma, Math.max(mi, o[k] + +b.dataset.d)) * 10) / 10; zeichnen();
           });
           el.querySelectorAll('[data-hd]').forEach(b => b.onclick = ev => { ev.stopPropagation(); klack(); const i = +b.dataset.hd; hd[i] = Math.min(120, Math.max(74, hd[i] + +b.dataset.d)); hdWahl = i; zeichnen(); });
+          el.querySelectorAll('[data-kap]').forEach(b => b.onclick = () => { klack(); pu.kap = +b.dataset.kap; zeichnen(); });
           el.querySelectorAll('[data-hdw]').forEach(b => b.onclick = () => { hdWahl = +b.dataset.hdw; zeichnen(); });
           const l = el.querySelector('[data-lauf]');
           if (l) l.onclick = () => {
@@ -1502,11 +1510,11 @@
             ibn.daten.einregeln = { ps: { ...ps }, pu: { ...pu }, hd: hd.slice(), ...gp };
             ibnStationFertig('einregeln', { punkte: gp.punkte, fehler: [] }, [
               ['Saugdruckregelung', `${gp.s} Punkte · t₀ ${zahl(ps.sp, 1)} °C ±${zahl(ps.nz, 1)} K, ${ps.delay} s${hatFU ? `, Kp ${ps.kp}, Tn ${ps.tn} s` : ''}`, gp.s >= 85 ? 'gut' : gp.s >= 50 ? 'knapp' : 'schlecht'],
-              ['Überhitzung', `${gp.u} Punkte · ${zahl(pu.sp, 1)} K, Kp ${zahl(pu.kp, 1)}, Tn ${pu.tn} s`, gp.u >= 85 ? 'gut' : gp.u >= 50 ? 'knapp' : 'schlecht'],
+              ['Überhitzung', `${gp.u} Punkte · Ventil ${pu.kap} %${pu.kap !== e.ventilKap ? ' (getauscht)' : ''}, ${zahl(pu.sp, 1)} K, Kp ${zahl(pu.kp, 1)}, Tn ${pu.tn} s`, gp.u >= 85 ? 'gut' : gp.u >= 50 ? 'knapp' : 'schlecht'],
               ...(booster ? [['Hochdruck-Kennlinie', `${gp.h} Punkte · ${hd.join(' / ')} bar`, gp.h >= 85 ? 'gut' : gp.h >= 50 ? 'knapp' : 'schlecht']] : []),
               ['Planungsbüro Saugdruck', `t₀ ${zahl(refS.par.sp, 1)} °C ±${zahl(refS.par.nz, 1)} K, ${refS.par.delay} s${hatFU ? `, Kp ${refS.par.kp}, Tn ${refS.par.tn} s` : ''}`],
-              ['Planungsbüro Überhitzung', `${zahl(refU.par.sp, 1)} K, Kp ${zahl(refU.par.kp, 1)}, Tn ${refU.par.tn} s`]
-            ], ['neutrale_zone', hatFU ? 'pi_regler' : null, 'mss', booster ? 'hochdruck_kennlinie' : null]);
+              ['Planungsbüro Überhitzung', `Ventil ${refU.par.kap} %, ${zahl(refU.par.sp, 1)} K, Kp ${zahl(refU.par.kp, 1)}, Tn ${refU.par.tn} s`]
+            ], ['neutrale_zone', hatFU ? 'pi_regler' : null, 'expansionsventil', 'ventilgroesse', 'mss', booster ? 'hochdruck_kennlinie' : null]);
           };
         }, { blockiert: true });
         $('overlayKarte').scrollTop = y;
@@ -1636,15 +1644,21 @@
     const n = Number(e.verdichter) || 3, ks = (e.ks || []).slice(0, 4);
     const cfg = { art: booster ? 'booster' : 'verbund', medium: e.medium, verdichter: Array.from({ length: n }, (_, i) => ({ name: `V${i + 1}${i ? '' : '·FU'}`, fu: i === 0 })), kuehlstellen: ks.map(k => k.name), kompakt: true };
     try {
+      // Normalbetrieb nach der Reparatur, aus dem Kreisprozess am Einsatztag
       const fb = G.fliessbild.erstelle(box, cfg), te = z.teSoll, tA = e.wetter.tAussen;
-      const tc = booster ? (z.transkritisch ? null : Math.max(10, tA + 6)) : Math.max(20, tA + 10);
-      const pc = booster ? (z.pHDSoll != null ? z.pHDSoll : KP.pSat(e.medium, tc)) - 1.013 : KP.pSat(e.medium, tc) - 1.013;
-      const q0 = ks.length * (e.kreis === 'TK' ? 3.5 : 5), cop = z.copSoll || (e.kreis === 'TK' ? 1.8 : 3.2);
-      const p = booster ? null : KP.verbund(e.medium, { teVerbund: te, teKuehlstelle: te + 2, tAussen: tA });
+      const q0 = booster ? 60 : ks.length * (e.kreis === 'TK' ? 3.5 : 5);
+      let pc, tc, pm = null, cop, mKgS;
+      if (booster) {
+        const p = KP.booster({ teMT: te, teMTk: te + 2, teLT: -35, teLTk: -33, qMT: q0, qLT: 15, tAussen: tA, tGK: tA + 3 });
+        pc = p.pHD - 1.013; tc = p.transkritisch ? null : p.tKond; cop = p.cop; mKgS = p.betrieb.mMT; pm = p.betrieb.pM != null ? p.betrieb.pM - 1.013 : 34;
+      } else {
+        const p = KP.verbund(e.medium, { teVerbund: te, teKuehlstelle: te + 2, tAussen: tA });
+        pc = p.pHD - 1.013; tc = p.tc; cop = p.cop; mKgS = q0 / p.q0;
+      }
       const nAn = Math.max(1, Math.round(n * Math.min(1, 0.35 + tA / 45)));
-      const w = { verdichter: cfg.verdichter.map((v, i) => ({ an: i < nAn, hz: v.fu ? 42 : 50 })), p0: KP.pSat(e.medium, te) - 1.013, t0: te, pc, tc, pm: booster ? 34 : null,
-        hpv: booster ? 48 : null, fgbv: booster ? 32 : null, q0, pel: q0 / cop, mKgS: q0 / (p ? p.q0 : z.transkritisch ? 150 : 210), mRel: 1, luefter: Math.min(1, 0.3 + tA / 35), sammler: 42,
-        kuehlstellen: ks.map(k => ({ T: k.soll, soll: k.soll, offen: true })), uhr: `${e.wetter.icon} ${e.wetter.name} ${tA} °C · Normalbetrieb` };
+      const w = { verdichter: cfg.verdichter.map((v, i) => ({ an: i < nAn, hz: v.fu ? 42 : 50 })), p0: KP.pSat(e.medium, te) - 1.013, t0: te, pc, tc, pm,
+        hpv: booster ? 48 : null, fgbv: booster ? 32 : null, q0, pel: q0 / cop, mKgS, mRel: 1, luefter: Math.min(1, 0.3 + tA / 35), sammler: 42,
+        kuehlstellen: ks.map(k => ({ T: k.soll, soll: k.soll, offen: true, eev: 55, uh: 6 })), uhr: `${e.wetter.icon} ${e.wetter.name} ${tA} °C · Normalbetrieb · COP ${zahl(cop, 2)}` };
       fb.setze(w);
       vollbildKnopf(fb.el, '🖥️ Anlage nach dem Einsatz', b => G.fliessbild.erstelle(b, { ...cfg, kompakt: false }).setze(w));
     } catch (err) { box.remove(); }
@@ -1652,7 +1666,7 @@
 
   function svcErgebnis(text) {
     const { e, s, S } = svc, b = S.bewerte(s), ST = G.service.STOERUNGEN[e.stoerung];
-    const karten = [ST.wissen, 'diagnose'];
+    const karten = [ST.wissen, 'diagnose', ...(/^eev|fuehler|feuchte/.test(e.stoerung) ? ['expansionsventil'] : [])];
     if (e.art === 'booster') karten.push(e.wetter.tAussen >= 20 ? 'ejektor' : 'waermerueckgewinnung');
     const neu = karten.filter(k => k && G.wissen.nachId[k] && !profil.wissen.includes(k));
     const pv = G.profil.verbucheService(profil, { seed: e.seed, note: b.note, punkte: b.punkte, geloest: true, stoerung: e.stoerung, datum: svc.quelle.datum });
