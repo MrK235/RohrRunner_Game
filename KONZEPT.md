@@ -1,6 +1,6 @@
 # RohrRunner – Gesamtkonzept
 
-> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.8.0**.
+> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.9.0**.
 >
 > RohrRunner ist ein Knobelspiel für Android (APK über GitHub und PWA), abgeleitet vom Fachprogramm RohrRunner. Es ist ein Spielmodell zum Lernen und Knobeln, keine Auslegung und keine Anleitung für echte Arbeiten an Kälteanlagen.
 
@@ -23,7 +23,7 @@
 | --- | --- | --- | --- |
 | I | **Rohrnetz** | Saugleitungen verlegen und dimensionieren, F-Gas-Verbund bis zum CO₂-Umstieg | ✅ spielbar (Endlos-Modus, Tagesaufgabe) |
 | II | **Maschinenraum** | Verbund bzw. Booster auslegen: Verdichter, Gaskühler, Ventile, Wärmeübertrager, später Schaltschema. **Im Endlos-Markt und eigenständig spielbar.** | ✅ spielbar: F-Gas-Verbund (0.6) und CO₂-Booster (0.7) |
-| III | **Inbetriebnahme & Service** | Druckprobe, evakuieren, befüllen, einregeln; später Störungen finden | ✅ Inbetriebnahme spielbar (0.8), Service geplant (0.9) |
+| III | **Inbetriebnahme & Service** | Druckprobe, evakuieren, befüllen, einregeln; Störungen finden | ✅ Inbetriebnahme (0.8) und Service (0.9) spielbar |
 
 Die Akte greifen ineinander:
 - Der Endlos-Markt liefert das **Lastprofil** für den Maschinenraum (NK/TK, Tag/Nacht, Abtauung).
@@ -209,7 +209,7 @@ Verdichterdaten über das 10-Koeffizienten-Polynom mit **erfundenen, plausiblen 
 
 ---
 
-## 6. Akt III – Inbetriebnahme & Service (Inbetriebnahme umgesetzt in 0.8.0, Service geplant)
+## 6. Akt III – Inbetriebnahme & Service (umgesetzt in 0.8.0 und 0.9.0)
 
 ### 6.0 Umgesetzt in 0.8.0 (Inbetriebnahme)
 
@@ -233,7 +233,24 @@ Vier Stationen, jede in ein bis zwei Minuten spielbar. Spielzeit läuft als Uhr 
 
 Bewusst weggelassen: eine eigene Station „Verflüssigungsdruck-Untergrenze“ beim F-Gas-Verbund. Mit elektronischen Expansionsventilen gewinnt dort fast immer der kleinste Wert, das wäre kein Knobeln.
 
-### 6.1 Geplant: Service (0.9)
+### 6.1 Umgesetzt in 0.9.0 (Service)
+
+Ein Störungseinsatz ist ein Diagnose-Knobel in zwei bis drei Minuten: Der Kunde ruft an, du misst, stellst die Diagnose und wählst die Maßnahme.
+
+| Element | Umsetzung |
+| --- | --- |
+| Anruf | Fünf Anrufgruppen (mehrere Kühlstellen warm, eine Kühlstelle warm, Hochdruckstörung, Geräusche, Mitteldruck-Alarm). Mehrere Störungen teilen sich einen Anruf, also erst messen, dann tauschen. |
+| Messkoffer | 14 Messungen mit Zeitkosten: Störmeldespeicher, Manometer (Druck mit Sättigungstemperatur), Kühlstellentemperaturen, Schauglas mit Feuchteindikator, Sammlerstand, Anlegefühler vor/nach Filtertrockner (Unterkühlung), Sauggasüberhitzung, Druckgastemperaturen, Stromzange, Hoch-/Mitteldruckregler (Booster), Dach, sowie je Kühlstelle Regler, Anlegefühler und Verdampfer. Zu jedem Wert steht klein, was normal wäre. |
+| 12 Störungen | Kältemittelmangel, Filtertrockner zugesetzt, Feuchte, Verflüssiger/Gaskühler verschmutzt, Lüfter ausgefallen, Überfüllung (F-Gas-Verbund), Fühler lose, Abtauheizung defekt, Verbundregler zu nervös, Ventilplatte undicht, Hochdruckventil klemmt und Flashgas-Bypassventil klemmt (Booster). Hochdruckstörungen nur an warmen Tagen, weil sie im Winter physikalisch kaum auffallen. |
+| Physik | Drücke, Verflüssigung, Druckgastemperatur, Hochdruck-Kennlinie und COP aus dem Kreisprozessmodell. Die Störung verändert die Eingangsgrößen (Verflüssigungstemperatur, Gaskühleraustritt, Hochdruck über der Kennlinie, Saugtemperatur), nicht die Anzeige. |
+| Maßnahmen | 13 Maßnahmen mit Zeit und Teilekosten, darunter Fallen: „nur nachfüllen“ (die F-Gas-Verordnung verlangt die Leckreparatur), „Expansionsventil tauschen“ (das Ventil reagiert nur auf seinen Fühler) |
+| Bewertung | Messzeit gegen den kürzesten aussagekräftigen Messweg, je Fehltausch −25 Punkte, Note 1+ bis 6, Erklärung „Woran man es erkennt“ |
+| Zugang | Hauptmenü „Service-Einsatz“ (zufällig), **Tages-Störung** (für alle gleich, Rangpunkte doppelt, eigene Serie), im Endlos-Markt ab Bauabschnitt 4 als Notruf (35 % je Bauabschnitt, Prämie bis 840 €, sonst Fremdfirma −600 € zum Quartalsende) |
+| Inhalte | 9 Wissenskarten (Diagnose, Filtertrockner, Feuchteindikator, Hochdruck-Ursachen, Fühler, Abtauung, Ventilplatte, Ejektor, Wärmerückgewinnung), 5 Erfolge (Notdienst, Spürnase, CO₂-Kundendienst, Alles schon gesehen, Bereitschaftswoche) |
+
+Ehrlich offen: Ejektor und Wärmerückgewinnung gibt es in 0.9 als Wissenskarten (bei CO₂-Einsätzen je nach Wetter). Als auslegbare Booster-Option im Maschinenraum fehlen sie noch. Dafür bräuchte das Kreisprozessmodell eine Ejektor-Bilanz und einen Heizwärmebedarf des Marktes, das ist für eine spätere Version vorgemerkt.
+
+### 6.2 Weitere Ideen (nicht umgesetzt)
 
 **Inbetriebnahme Schritt für Schritt:**
 1. Druckprobe mit Stickstoff, Lecksuche
@@ -273,8 +290,8 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | --- | --- |
 | Planungsnote 1+ bis 6 gegen das Planungsbüro (1+ = billiger als das Büro) | ✅ |
 | Ränge Azubi → Geselle → Kälteanlagenbauer → Meister → Obermeister (Rangpunkte, Tagesaufgabe doppelt) | ✅ |
-| 32 Erfolge, z. B. Ölretter, Meisterstück, Zukunftssicher, F-Gas-frei | ✅ |
-| 54 Wissenskarten | ✅ |
+| 37 Erfolge, z. B. Ölretter, Meisterstück, Zukunftssicher, F-Gas-frei | ✅ |
+| 63 Wissenskarten | ✅ |
 | Notenstatistik im Profil | ✅ |
 | Haptik, Sound, Frost, Öltropfen, pulsierende Warnungen | ✅ |
 | Tagesserie und Emoji-Ergebnis zum Teilen | ✅ |
@@ -303,6 +320,7 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | 0.6 | Maschinenraum I: F-Gas-Verbund auslegen (Verdichter, FU, Verflüssiger), Jahresdauerlinie, Lebenszykluskosten gegen das exakte Optimum, im Endlos-Markt und als eigener Auftrag |
 | 0.7 | Maschinenraum II: CO₂-Booster auslegen (MT/LT-Gruppen, Gaskühler, Hochdruckventil, Parallelverdichter), im Endlos-Markt nach dem Umstieg und als eigener Auftrag |
 | 0.8 | Inbetriebnahme: Dichtheitsprüfung mit Lecksuche, Evakuieren, Befüllen, Einregeln (Saugdruck, Überhitzung, Hochdruck), Protokoll; eigenständig, nach dem Maschinenraum und im Endlos-Markt |
+| 0.9 | Service: Störungseinsätze mit Messkoffer und 12 Störungen, Tages-Störung, Notrufe im Endlos-Markt; Ejektor und Wärmerückgewinnung als Wissenskarten |
 
 ### 8.2 Nächste Phasen
 
@@ -310,7 +328,6 @@ Reihenfolge nach Abhängigkeit: Jede Phase baut technisch auf der vorherigen auf
 
 | Phase / Version | Inhalt | Spielbares Ergebnis | Baut auf |
 | --- | --- | --- | --- |
-| **4 · 0.9 „Service“** | Störungseinsätze als Tagesaufgabe, Ejektor und Wärmerückgewinnung als Endausbau | täglicher Service-Einsatz | 4 |
 | **5 · 1.0 „Kampagne & Release“** | Kampagne (Abschnitt 4) als geführter Einstieg in alle drei Akte, eigener Signaturschlüssel, **APK als GitHub-Release** (kein Store), Fachprüfung der Annahmen (Abschnitt 10) | veröffentlichte 1.0 auf GitHub | 4 |
 | optional | Schaltschema-Puzzle (Expertenmodus), Ghost/Replay, Glykol-Kapitel, Monteur-Run, Kosmetik | nach Bedarf | – |
 

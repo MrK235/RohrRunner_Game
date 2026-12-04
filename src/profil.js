@@ -43,16 +43,23 @@
     { id: 'trocken', icon: '💧', titel: 'Knochentrocken', text: 'Evakuieren mit mindestens 90 Punkten.', ibn: true, test: (p, e) => e.punkte.vakuum >= 90 },
     { id: 'regelkuenstler', icon: '🎛️', titel: 'Regelkünstler', text: 'Einregeln mit mindestens 95 Punkten.', ibn: true, test: (p, e) => e.punkte.einregeln >= 95 },
     { id: 'abnahme_1plus', icon: '📋', titel: 'Abnahme ohne Mängel', text: 'Inbetriebnahme mit Note 1+.', ibn: true, test: (p, e) => e.note === '1+' },
+    { id: 'erster_service', icon: '🛠️', titel: 'Notdienst', text: 'Erste Störung behoben.', svc: true, test: (p, e) => e.geloest },
+    { id: 'spuernase', icon: '🐕', titel: 'Spürnase', text: 'Störung mit Note 1+ gefunden: gezielt gemessen, nichts auf Verdacht getauscht.', svc: true, test: (p, e) => e.note === '1+' },
+    { id: 'co2_service', icon: '🫧', titel: 'CO₂-Kundendienst', text: 'Hochdruck- oder Flashgas-Bypassventil eines CO₂-Boosters als Ursache gefunden.', svc: true, test: (p, e) => e.geloest && (e.stoerung === 'hpv' || e.stoerung === 'fgbv') },
+    { id: 'alle_stoerungen', icon: '🧰', titel: 'Alles schon gesehen', text: 'Jede der 12 Störungsarten mindestens einmal behoben.', svc: true, test: (p) => Object.keys(p.service.geloest).length >= (G.service ? Object.keys(G.service.STOERUNGEN).length : 12) },
+    { id: 'service_serie3', icon: '📟', titel: 'Bereitschaftswoche', text: 'Drei Tage in Folge die Tages-Störung gelöst.', svc: true, test: (p) => (p.service.serie || 0) >= 3 },
     { id: 'wissen10', icon: '📚', titel: 'Wissensdurst', text: '10 Wissenskarten gesammelt.', test: (p) => p.wissen.length >= 10 },
     { id: 'wissen_alle', icon: '🎓', titel: 'Bibliothekar', text: 'Alle Wissenskarten gesammelt.', test: (p) => G.wissen && p.wissen.length >= G.wissen.KARTEN.length },
     { id: 'tagesaufgabe', icon: '📅', titel: 'Tagesaufgabe', text: 'Erste Tagesaufgabe gelöst.', test: (p, b, s) => s.modus === 'daily' && b.note.note !== '6' && b.note.note !== '5' },
     { id: 'tagesserie3', icon: '🔥', titel: 'Dreitagesserie', text: 'Drei Tage in Folge die Tagesaufgabe gelöst.', test: (p) => (p.daily.serie || 0) >= 3 }
   ];
 
+  const leeresService = () => ({ einsaetze: {}, geloest: {}, ergebnisse: {}, serie: 0, letzterTag: null });
+
   function leeresProfil() {
     return { version: 1, punkte: 0, quartale: 0, spiele: 0, besteWelle: 0, bestesGeld: 0, serieEins: 0,
       noten: Object.fromEntries(NOTEN.map(n => [n, 0])), erfolge: {}, wissen: [],
-      daily: { ergebnisse: {}, serie: 0, letzterTag: null }, bestenliste: [], anleitungGesehen: false };
+      daily: { ergebnisse: {}, serie: 0, letzterTag: null }, service: leeresService(), bestenliste: [], anleitungGesehen: false };
   }
 
   function normalisiere(p) {
@@ -65,6 +72,7 @@
     if (p.daily && typeof p.daily === 'object') neu.daily = { ergebnisse: { ...(p.daily.ergebnisse || {}) }, serie: p.daily.serie || 0, letzterTag: p.daily.letzterTag || null };
     if (p.maschinenraum && typeof p.maschinenraum === 'object') neu.maschinenraum = { ...p.maschinenraum };
     if (p.inbetriebnahme && typeof p.inbetriebnahme === 'object') neu.inbetriebnahme = { ...p.inbetriebnahme };
+    if (p.service && typeof p.service === 'object') neu.service = { einsaetze: { ...(p.service.einsaetze || {}) }, geloest: { ...(p.service.geloest || {}) }, ergebnisse: { ...(p.service.ergebnisse || {}) }, serie: p.service.serie || 0, letzterTag: p.service.letzterTag || null };
     if (Array.isArray(p.bestenliste)) neu.bestenliste = p.bestenliste.filter(e => e && Number.isFinite(e.welle)).slice(0, 10);
     neu.anleitungGesehen = !!p.anleitungGesehen;
     return neu;
@@ -112,7 +120,7 @@
     }
     const neu = [];
     for (const e of ERFOLGE) {
-      if (p.erfolge[e.id] || e.mr) continue;
+      if (p.erfolge[e.id] || e.mr || e.ibn || e.svc) continue;
       let ok = false;
       try { ok = !!e.test(p, b, s); } catch { ok = false; }
       if (ok) { p.erfolge[e.id] = s.datum || new Date().toISOString().slice(0, 10); neu.push(e); }
@@ -157,6 +165,32 @@
     return { punkte, neueErfolge: neu, rangNeu: rang(p.punkte), aufgestiegen: rang(p.punkte).index > rangAlt.index };
   }
 
+  /**
+   * Verbucht einen Störungseinsatz. e = { seed, note, punkte, geloest, stoerung, datum (nur Tages-Störung) }.
+   * Rangpunkte ab Note 2, je Einsatz einmal; die Tages-Störung zählt doppelt und führt eine eigene Serie.
+   */
+  function verbucheService(p, e) {
+    const rangAlt = rang(p.punkte);
+    p.service ||= leeresService();
+    const s = p.service, alt = s.einsaetze[e.seed];
+    const wert = n => notenRang(n) <= notenRang('2') ? PUNKTE[n] * (e.datum ? 2 : 1) : 0;
+    const punkte = Math.max(0, wert(e.note) - (alt ? wert(alt) : 0));
+    if (!alt || notenRang(e.note) < notenRang(alt)) s.einsaetze[e.seed] = e.note;
+    p.punkte += punkte;
+    if (e.geloest) s.geloest[e.stoerung] = (s.geloest[e.stoerung] || 0) + 1;
+    if (e.datum) {
+      const a = s.ergebnisse[e.datum];
+      if (!a || notenRang(e.note) < notenRang(a.note)) s.ergebnisse[e.datum] = { note: e.note, punkte: e.punkte };
+      if (e.geloest && s.letzterTag !== e.datum) { s.serie = s.letzterTag === tagVor(e.datum) ? s.serie + 1 : 1; s.letzterTag = e.datum; }
+    }
+    const neu = [];
+    for (const x of ERFOLGE) {
+      if (!x.svc || p.erfolge[x.id]) continue;
+      if (x.test(p, e)) { p.erfolge[x.id] = new Date().toISOString().slice(0, 10); neu.push(x); }
+    }
+    return { punkte, neueErfolge: neu, rangNeu: rang(p.punkte), aufgestiegen: rang(p.punkte).index > rangAlt.index };
+  }
+
   /** Notenschnitt eines Spiels (1+ zählt als 0,7) */
   function notenSchnitt(noten) {
     const wert = { '1+': 0.7, '1': 1, '2': 2, '3': 3, '4': 4, '5': 5, '6': 6 };
@@ -193,5 +227,5 @@
 
   function heute(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
-  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, verbucheMaschinenraum, verbucheInbetriebnahme, spielEnde, eintragen, notenSchnitt, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
+  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, verbucheMaschinenraum, verbucheInbetriebnahme, verbucheService, spielEnde, eintragen, notenSchnitt, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

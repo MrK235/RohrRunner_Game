@@ -146,7 +146,7 @@
   function startbildschirm() {
     inStart = true; schliesseSheet();
     const saved = laden(SPEICHER), hatSpiel = saved && saved.version === 1 && saved.phase !== 'ende' && saved.welle > 0;
-    const r = G.profil.rang(profil.punkte), heute = G.profil.heute(), tag = profil.daily.ergebnisse[heute];
+    const r = G.profil.rang(profil.punkte), heute = G.profil.heute(), tag = profil.daily.ergebnisse[heute], svcTagErg = profil.service.ergebnisse[heute];
     overlay(`
       <div class="eyebrow">ROHRRUNNER · KÄLTETECHNIK-KNOBELEI</div>
       <div class="gross-titel">Die Baustelle wächst</div>
@@ -156,8 +156,12 @@
         ${hatSpiel ? `<button class="primary" data-weiter>▶ Weiterspielen · Bauabschnitt ${saved.welle}</button>` : ''}
         <button class="${hatSpiel ? 'secondary' : 'primary'}" data-neu>Neues Endlos-Spiel</button>
         <button class="secondary" data-mr>⚙️ Maschinenraum-Auftrag</button>
-        <button class="secondary" data-ibn>🔑 Inbetriebnahme-Einsatz</button>
+        <div class="raster">
+          <button class="secondary" data-ibn>🔑 Inbetriebnahme</button>
+          <button class="secondary" data-svc>🛠️ Service-Einsatz</button>
+        </div>
         <button class="secondary" data-daily>📅 Tagesaufgabe${tag ? ` · heute Note ${tag.note}` : ''}${profil.daily.serie > 0 ? ` · 🔥 ${profil.daily.serie}` : ''}</button>
+        <button class="secondary" data-svctag>📟 Tages-Störung${svcTagErg ? ` · heute Note ${svcTagErg.note}` : ''}${profil.service.serie > 0 ? ` · 🔥 ${profil.service.serie}` : ''}</button>
         <div class="raster">
           <button class="secondary" data-profil>🏆 Profil & Bestenliste</button>
           <button class="secondary" data-wissen>📚 Wissen</button>
@@ -170,6 +174,8 @@
       el.querySelector('[data-daily]').onclick = () => dailyStarten(false);
       el.querySelector('[data-mr]').onclick = () => { overlay('<div class="eyebrow">MASCHINENRAUM</div><h1>📐 Auftrag wird vorbereitet …</h1><p>Das Planungsbüro rechnet die beste Lösung aus.</p>', null, { blockiert: true }); setTimeout(() => zufallsAuftragOeffnen(), 30); };
       el.querySelector('[data-ibn]').onclick = () => ibnZufall();
+      el.querySelector('[data-svc]').onclick = () => { klack(); svcZufall(); };
+      el.querySelector('[data-svctag]').onclick = () => { klack(); svcTag(); };
       el.querySelector('[data-profil]').onclick = profilSeite;
       el.querySelector('[data-wissen]').onclick = () => wissenSammlung(startbildschirm);
       el.querySelector('[data-anleitung]').onclick = () => anleitung(startbildschirm);
@@ -242,7 +248,7 @@
         <button class="secondary" data-reset>🗑 Profil und Spielstände löschen</button>
         <button class="primary" data-ok>Zurück</button>
       </div>
-      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.8.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
+      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.9.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
       const neu = () => { sichern(EINSTELLUNG, einstellungen); einstellungsSeite(zurueck); };
       el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; neu(); };
       el.querySelector('[data-haptik]').onclick = () => { einstellungen.haptik = !einstellungen.haptik; neu(); };
@@ -314,9 +320,10 @@
       <table class="posten"><tr><td>Auftragssumme (inkl. Material)</td><td class="plus">+${eur(b.auftrag)}</td></tr>
       <tr class="summe"><td>Kontostand</td><td>${eur(spiel.state.geld)}</td></tr></table>
       ${neu.map(id => wissensKarte(id)).join('')}
-      <div class="aktionen">${b.umstieg ? '<button class="primary" data-trasse>📐 Alte Trasse als K65 übernehmen</button><button class="secondary" data-los>Selbst neu planen 🔧</button>' : '<button class="primary" data-los>An die Arbeit 🔧</button>'}</div>`, el => {
+      <div class="aktionen">${spiel.stoerungEinsatz() && !b.umstieg ? '<button class="primary warnknopf" data-svc>🛠️ Sofort zum Notdienst</button>' : ''}${b.umstieg ? '<button class="primary" data-trasse>📐 Alte Trasse als K65 übernehmen</button><button class="secondary" data-los>Selbst neu planen 🔧</button>' : '<button class="primary" data-los>An die Arbeit 🔧</button>'}</div>`, el => {
       el.querySelector('[data-los]').onclick = () => { schliesseOverlay(); if (b.welle === 1) toast('Ziehe vom NK-Verbund oben links eine Leitung zu den Kühlstellen.'); if (b.umstieg) toast('Die alte Trasse ist gestrichelt eingezeichnet.'); };
       const t = el.querySelector('[data-trasse]');
+      const sv = el.querySelector('[data-svc]'); if (sv) sv.onclick = () => { klack(); svcEndlos(); };
       if (t) t.onclick = () => { const r = spiel.trasseUebernehmen(); schliesseOverlay(); if (r.ok) { klack(2); toast(`Trasse in kleinster K65-Größe verlegt · ${kostenText(r.kosten)}. Jetzt dimensionieren!`); tool = 'dimension'; werkzeugLeiste(); } nachAktion(); };
     }, { blockiert: true });
     hud();
@@ -493,6 +500,7 @@
       ${st0.altTrasse ? '<button class="secondary breit" data-trasse>📐 Alte Trasse übernehmen (kleinste K65-Größe)</button>' : ''}
       ${!co2 && endlos ? (spiel.mrFrei() ? `<button class="primary breit" data-mr>⚙️ Maschinenraum: Verbund auslegen${spiel.maschine(kreis).eigen ? ' (eigene Auslegung)' : ''}</button>` : '<p class="hinweis-klein">⚙️ Der Maschinenraum öffnet ab Bauabschnitt 3.</p>') : ''}
       ${co2 && endlos ? (spiel.mrFrei() ? `<button class="primary breit" data-booster>🫧 Maschinenraum: CO₂-Booster auslegen${spiel.maschine('BOOSTER').eigen ? ' (eigene Auslegung)' : ''}</button>` : '<p class="hinweis-klein">⚙️ Der Maschinenraum öffnet ab Bauabschnitt 3.</p>') : ''}
+      ${endlos && spiel.stoerungEinsatz() ? '<button class="primary breit warnknopf" data-svc>🛠️ Störung beheben (Prämie bis 840 €)</button>' : ''}
       ${endlos && spiel.ibnOffen(co2 ? 'BOOSTER' : kreis) ? '<button class="primary breit" data-ibn>🔑 Inbetriebnahme machen (Prämie bis 1.200 €)</button>' : ''}
       <button class="secondary breit" data-steig>⬆ Steigleitung bearbeiten</button>`);
     const el = $('sheetInhalt');
@@ -502,6 +510,8 @@
     if (boKnopf) boKnopf.onclick = () => { klack(); overlay('<div class="eyebrow">MASCHINENRAUM</div><h1>📐 Planungsbüro rechnet …</h1>', null, { blockiert: true }); setTimeout(() => boosterFenster({ art: 'endlos' }), 30); };
     const ibKnopf = el.querySelector('[data-ibn]');
     if (ibKnopf) ibKnopf.onclick = () => { klack(); schliesseSheet(); overlay('<div class="eyebrow">INBETRIEBNAHME</div><h1>🔑 Einsatz wird vorbereitet …</h1>', null, { blockiert: true }); setTimeout(() => { const sl = co2 ? 'BOOSTER' : kreis, x = spiel.eingebaut(sl); ibnStarten({ ...x, seed: (spiel.state.welle * 7919 + (sl === 'TK' ? 3 : sl === 'BOOSTER' ? 5 : 1)) >>> 0, endlos: sl }); }, 30); };
+    const svKnopf = el.querySelector('[data-svc]');
+    if (svKnopf) svKnopf.onclick = () => { klack(); svcEndlos(); };
     el.querySelector('[data-steig]').onclick = () => steigFenster(v);
     const saisons = [...G.kreisprozess.JAHRESZEITEN, { ...G.kreisprozess.HITZE, name: 'Hitzetag' }];
     const aktuell = G.kreisprozess.aussentemperatur(st0);
@@ -1315,6 +1325,120 @@
       const m = el.querySelector('[data-markt]'); if (m) m.onclick = () => { ibn = null; schliesseOverlay(); neueWissenMelden(); };
       const n = el.querySelector('[data-neu]'); if (n) n.onclick = () => ibnZufall();
       const h = el.querySelector('[data-haupt]'); if (h) h.onclick = () => { ibn = null; startbildschirm(); };
+    }, { blockiert: true });
+  }
+
+  // ==================== Akt III – Service: Störungseinsätze ====================
+  const svcModell = () => G.svcModell || (G.svcModell = G.service.erstelle(G.kpModell || (G.kpModell = G.kreisprozess.erstelle(root.RohrKreisprozessDaten))));
+  let svc = null;
+
+  /** quelle: { seed, opts, datum (Tages-Störung) | null, endlos: true | false } */
+  function svcStarten(quelle) {
+    const S = svcModell(), e = S.einsatz(quelle.seed, quelle.opts || {});
+    svc = { S, e, quelle, s: S.start(e), ks: e.betroffen != null && /warm/.test(G.service.STOERUNGEN[e.stoerung].anruf) ? e.betroffen : 0, meldung: null, zuletzt: null };
+    svcEinsatz();
+  }
+  function svcZufall() { svcStarten({ seed: Math.floor(Math.random() * 1e9), datum: null, endlos: false }); }
+  function svcTag() {
+    const heute = G.profil.heute();
+    svcStarten({ seed: G.profil.tagesSeed(heute + '-service'), datum: heute, endlos: false });
+  }
+  function svcEndlos() {
+    const x = spiel && spiel.stoerungEinsatz();
+    if (!x) { toast('Keine offene Störung.'); return; }
+    schliesseSheet(); svcStarten({ ...x, datum: null, endlos: true });
+  }
+  const svcAnlage = e => e.art === 'booster' ? 'CO₂-Booster R744' : `${e.kreis}-Verbund ${G.KAELTEMITTEL && G.KAELTEMITTEL[e.medium] ? G.KAELTEMITTEL[e.medium].name : e.medium}`;
+  function svcMessKarte(r, neu) {
+    return `<div class="meldung messung${neu ? ' neu' : ''}"><b>${r.icon} ${r.titel}</b><dl class="werte">${r.zeilen.map(z => `<dt>${z.name}${z.normal ? `<small>${z.normal}</small>` : ''}</dt><dd>${z.wert}</dd>`).join('')}</dl></div>`;
+  }
+
+  function svcEinsatz() {
+    const { e, s, S } = svc, M = G.service.MESSUNGEN;
+    const notiz = s.protokoll.slice().reverse().map(k => svcMessKarte(s.gemessen[k], k === svc.zuletzt)).join('');
+    overlay(`<div class="eyebrow">SERVICE · ${svcAnlage(e).toUpperCase()} · ${e.wetter.icon} ${e.wetter.name.toUpperCase()} ${e.wetter.tAussen} °C${svc.quelle.datum ? ' · TAGES-STÖRUNG' : ''}</div>
+      <h1>🛠️ Störungseinsatz</h1>
+      <div class="meldung anruf"><b>📞 Anruf</b><span>${e.anruf}</span></div>
+      <div class="uhr">⏱️ ${zeitText(s.minuten)} vor Ort <small>(davon ${G.service.BEWERTUNG.anfahrtMin} min Anfahrt)</small>${s.falsch.length ? ` · ❌ ${s.falsch.length} Fehlversuch${s.falsch.length > 1 ? 'e' : ''}` : ''}</div>
+      ${svc.meldung ? `<div class="meldung warnung"><b>❌ ${svc.meldung.titel}</b><span>${svc.meldung.text}</span></div>` : ''}
+      <div class="eyebrow" style="margin-top:8px">MESSKOFFER · jede Messung kostet Zeit</div>
+      <div class="messkoffer">${S.messungenFuer(e).filter(id => !M[id].ks).map(id => `<button class="secondary${s.gemessen[id] ? ' erledigt' : ''}" data-m="${id}">${s.gemessen[id] ? '✓' : M[id].icon} ${M[id].name}<small>${M[id].min} min</small></button>`).join('')}</div>
+      <div class="eyebrow" style="margin-top:8px">AN EINER KÜHLSTELLE</div>
+      <div class="ks-wahl">${e.ks.map((k, i) => `<button class="chip${i === svc.ks ? ' aktiv' : ''}" data-ks="${i}">${k.name}</button>`).join('')}</div>
+      <div class="messkoffer">${S.messungenFuer(e).filter(id => M[id].ks).map(id => { const fertig = s.gemessen[`${id}:${svc.ks}`]; return `<button class="secondary${fertig ? ' erledigt' : ''}" data-m="${id}">${fertig ? '✓' : M[id].icon} ${M[id].name}<small>${M[id].min} min</small></button>`; }).join('')}</div>
+      <div class="aktionen"><button class="primary" data-diagnose>🔧 Diagnose stellen und reparieren</button></div>
+      ${notiz ? `<div class="eyebrow" style="margin-top:10px">NOTIZBLOCK</div>${notiz}` : '<p class="hinweis-klein">Tipp: Erst überlegen, welche Messung die Verdächtigen trennt. Unter jedem Messwert steht klein, was normal wäre.</p>'}
+      <div class="aktionen"><button class="secondary" data-ende>${svc.quelle.endlos ? 'Zurück zum Markt' : 'Abbrechen'}</button></div>`, el => {
+      el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+        const id = b.dataset.m, key = M[id].ks ? `${id}:${svc.ks}` : id, neu = !s.gemessen[key];
+        S.messen(s, id, svc.ks); svc.zuletzt = key; svc.meldung = null; if (neu) klack();
+        svcEinsatz();
+        const k = $('overlayKarte').querySelector('.messung.neu'); if (k) k.scrollIntoView({ block: 'center' });
+      });
+      el.querySelectorAll('[data-ks]').forEach(b => b.onclick = () => { svc.ks = +b.dataset.ks; const y = $('overlayKarte').scrollTop; svcEinsatz(); $('overlayKarte').scrollTop = y; });
+      el.querySelector('[data-diagnose]').onclick = () => { klack(); svcMassnahmen(); };
+      el.querySelector('[data-ende]').onclick = () => {
+        const raus = () => { const endlos = svc.quelle.endlos; svc = null; if (endlos) schliesseOverlay(); else startbildschirm(); };
+        if (s.protokoll.length) bestaetige('Einsatz abbrechen?', svc.quelle.endlos ? 'Die Störung bleibt offen. Du kannst später wiederkommen (die Messungen gehen verloren).' : 'Der Fortschritt dieses Einsatzes geht verloren.', raus, svcEinsatz); else raus();
+      };
+    }, { blockiert: true });
+  }
+
+  function svcMassnahmen() {
+    const { e, s, S } = svc, MN = G.service.MASSNAHMEN;
+    overlay(`<div class="eyebrow">DIAGNOSE · ${zeitText(s.minuten)} VOR ORT</div>
+      <h1>🔧 Was machst du?</h1>
+      <p class="hinweis-klein">Eine falsche Maßnahme kostet Arbeitszeit, Teile und 25 Punkte, und die Störung bleibt.</p>
+      <div class="massnahmen">${S.massnahmenFuer(e).map(id => `<button class="secondary${s.falsch.includes(id) ? ' erledigt falsch' : ''}" data-mn="${id}" ${s.falsch.includes(id) ? 'disabled' : ''}>${s.falsch.includes(id) ? '❌ ' : ''}${MN[id].name}<small>≈ ${MN[id].min} min${MN[id].teile ? ` · Teile ${eur(MN[id].teile)}` : ''}</small></button>`).join('')}</div>
+      <div class="aktionen"><button class="secondary" data-zurueck>← Weiter messen</button></div>`, el => {
+      el.querySelectorAll('[data-mn]').forEach(b => b.onclick = () => {
+        const r = S.massnahme(s, b.dataset.mn);
+        if (!r) return;
+        if (r.ok) { klack(2); vibriere(40); svcErgebnis(r.text); }
+        else { vibriere([30, 60, 30]); svc.meldung = { titel: `${MN[b.dataset.mn].name}: Störung besteht weiter`, text: r.text }; svcEinsatz(); }
+      });
+      el.querySelector('[data-zurueck]').onclick = svcEinsatz;
+    }, { blockiert: true });
+  }
+
+  function svcErgebnis(text) {
+    const { e, s, S } = svc, b = S.bewerte(s), ST = G.service.STOERUNGEN[e.stoerung];
+    const karten = [ST.wissen, 'diagnose'];
+    if (e.art === 'booster') karten.push(e.wetter.tAussen >= 20 ? 'ejektor' : 'waermerueckgewinnung');
+    const neu = karten.filter(k => k && G.wissen.nachId[k] && !profil.wissen.includes(k));
+    const pv = G.profil.verbucheService(profil, { seed: e.seed, note: b.note, punkte: b.punkte, geloest: true, stoerung: e.stoerung, datum: svc.quelle.datum });
+    profil.wissen = Array.from(new Set([...profil.wissen, ...karten.filter(k => G.wissen.nachId[k])]));
+    G.profil.pruefeWissen(profil);
+    profilSpeichern();
+    let praemie = 0;
+    if (svc.quelle.endlos && spiel) {
+      praemie = spiel.serviceAbschluss(b.punkte, b.note);
+      karten.forEach(k => spiel.lerne(k)); spiel.neueWissen(); speichern(); hud();
+    }
+    const M = G.service.MESSUNGEN, ideal = ST.beweis.map(id => `${M[id].icon} ${M[id].name}`).join(' · ');
+    const nk = b.note.replace('+', '');
+    const teiltext = `🛠️ RohrRunner Service${svc.quelle.datum ? ` · Tages-Störung ${svc.quelle.datum.split('-').reverse().join('.')}` : ''} · Note ${b.note}\n${'🔍'.repeat(Math.min(12, s.protokoll.length))}${s.falsch.length ? ' ' + '❌'.repeat(s.falsch.length) : ''} ✅\n⏱️ ${zeitText(s.minuten)} · ${svcAnlage(e)}`;
+    overlay(`<div class="eyebrow">EINSATZBERICHT · ${svcAnlage(e).toUpperCase()}</div>
+      <h1>✅ ${ST.name}</h1>
+      <div class="meldung erfolg"><b>Behoben</b><span>${text}</span></div>
+      <div class="note"><div class="zahl n${nk}">${b.note}</div><div><b>${b.punkte} Punkte</b><p>${b.text}</p></div></div>
+      <dl class="werte">
+        <dt>Messzeit</dt><dd class="${b.messMin <= b.zielMin + 3 ? 'gut' : b.messMin <= b.zielMin * 2 ? 'knapp' : 'schlecht'}">${b.messMin} min (gezielt: ${b.zielMin} min)</dd>
+        <dt>Fehlversuche</dt><dd class="${b.falsch ? 'schlecht' : 'gut'}">${b.falsch}${b.falsch ? ` · Teile umsonst ${eur(s.teile - G.service.MASSNAHMEN[Object.keys(G.service.MASSNAHMEN).find(m => G.service.MASSNAHMEN[m].loest.includes(e.stoerung))].teile)}` : ''}</dd>
+        <dt>Einsatz gesamt</dt><dd>${zeitText(b.minuten)}</dd>
+      </dl>
+      <div class="meldung"><b>🔎 Woran man es erkennt</b><span>${G.service.ERKLAERUNG[e.stoerung]}<br><small>Kürzester Weg: ${ideal}</small></span></div>
+      ${praemie > 0 ? `<div class="meldung erfolg"><b>💶 Notdienst-Prämie +${eur(praemie)}</b><span>Der Betreiber ist zufrieden.</span></div>` : ''}
+      <div class="meldung"><b>${pv.punkte > 0 ? `+${pv.punkte} ⭐ Rangpunkte` : 'Keine Rangpunkte'}</b><span>Rangpunkte gibt es ab Note 2, je Einsatz einmal${svc.quelle.datum ? '; die Tages-Störung zählt doppelt' : ''}.${svc.quelle.datum && profil.service.serie > 0 ? ` 🔥 Serie: ${profil.service.serie} Tag${profil.service.serie > 1 ? 'e' : ''}` : ''}</span></div>
+      ${pv.aufgestiegen ? `<div class="meldung erfolg"><b>🎉 Aufstieg: ${pv.rangNeu.icon} ${pv.rangNeu.name}</b><span>Glückwunsch!</span></div>` : ''}
+      ${pv.neueErfolge.map(x => `<div class="meldung erfolg"><b>${x.icon} ${x.titel}</b><span>${x.text}</span></div>`).join('')}
+      ${neu.length ? `<div class="eyebrow" style="margin-top:10px">NEUES WISSEN</div>${neu.map(k => wissensKarte(k)).join('')}` : ''}
+      <div class="aktionen"><button class="primary" data-teilen>📤 Ergebnis teilen</button>
+        ${svc.quelle.endlos ? '<button class="secondary" data-markt>Zurück zum Markt</button>' : `${svc.quelle.datum ? '' : '<button class="secondary" data-neu>Nächster Einsatz</button>'}<button class="secondary" data-haupt>Hauptmenü</button>`}</div>`, el => {
+      el.querySelector('[data-teilen]').onclick = () => teile(teiltext);
+      const m = el.querySelector('[data-markt]'); if (m) m.onclick = () => { svc = null; schliesseOverlay(); };
+      const n = el.querySelector('[data-neu]'); if (n) n.onclick = svcZufall;
+      const h = el.querySelector('[data-haupt]'); if (h) h.onclick = () => { svc = null; startbildschirm(); };
     }, { blockiert: true });
   }
 

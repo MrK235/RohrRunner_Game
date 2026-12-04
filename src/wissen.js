@@ -111,7 +111,25 @@
     { id: 'mss', icon: '🌡️', titel: 'Minimale stabile Überhitzung',
       text: 'Je kleiner die Überhitzung, desto mehr Verdampferfläche verdampft wirklich, und der Saugdruck darf höher liegen. Unterhalb der minimalen stabilen Überhitzung (MSS, oft 3–5 K) wird das Signal unruhig, und Flüssigkeit schwappt bis zum Verdichter. Gut eingestellte EEV fahren knapp über der MSS.' },
     { id: 'hochdruck_kennlinie', icon: '📈', titel: 'Hochdruck-Kennlinie',
-      text: 'Transkritisch gibt es keine Verflüssigungstemperatur, Druck und Gaskühleraustritt sind unabhängig. Für jede Austrittstemperatur gibt es einen Hochdruck mit maximalem COP. Faustformel: etwa 2,6 bar je Kelvin, also rund 80 bar bei 32 °C und 98 bar bei 38 °C. Der Hochdruckregler fährt diese Kennlinie über das Hochdruckventil.' }
+      text: 'Transkritisch gibt es keine Verflüssigungstemperatur, Druck und Gaskühleraustritt sind unabhängig. Für jede Austrittstemperatur gibt es einen Hochdruck mit maximalem COP. Faustformel: etwa 2,6 bar je Kelvin, also rund 80 bar bei 32 °C und 98 bar bei 38 °C. Der Hochdruckregler fährt diese Kennlinie über das Hochdruckventil.' },
+    { id: 'diagnose', icon: '🩺', titel: 'Erst messen, dann tauschen',
+      text: 'Die klassische Störungssuche läuft über wenige Werte: Hochdruck und Saugdruck (als Sättigungstemperatur), Unterkühlung am Verflüssigeraustritt, Überhitzung am Verdampfer und am Verbund, Schauglas und Sammlerstand. Kältemittelmangel: Blasen im Schauglas, Sammler leer, kaum Unterkühlung, Ventile ganz offen, Überhitzung hoch. Wer Teile auf Verdacht tauscht, zahlt doppelt.' },
+    { id: 'filtertrockner', icon: '🧽', titel: 'Filtertrockner zugesetzt',
+      text: 'Ein verstopfter Filtertrockner ist eine Drosselstelle in der Flüssigkeitsleitung: Dahinter fällt der Druck, ein Teil der Flüssigkeit verdampft (Flashgas). Das Schauglas zeigt Blasen wie bei Kältemittelmangel, aber der Sammler ist voll und der Filter fühlt sich kalt an. Mehr als 1–2 K Temperaturdifferenz über dem Filter heißt: tauschen, nicht nachfüllen.' },
+    { id: 'feuchteindikator', icon: '💧', titel: 'Feuchteindikator',
+      text: 'Der Farbpunkt im Schauglas zeigt die Feuchte im Kältemittel: grün trocken, gelb feucht. Freies Wasser friert im Expansionsventil aus, sobald dort unter 0 °C verdampft wird. Das Ventil setzt sich zeitweise zu, die Überhitzung springt. Abhilfe: Filtertrockner tauschen, bei viel Feuchte mehrfach. Bei CO₂ bildet Wasser zusätzlich Kohlensäure.' },
+    { id: 'hochdruck_ursachen', icon: '🌡️', titel: 'Hochdruck: drei Ursachen',
+      text: 'Zu hoher Verflüssigungsdruck hat meist drei Gründe: verschmutzte Lamellen (alle Lüfter laufen, kaum Luft), ein ausgefallener Lüfter (Lamellen sauber), oder zu viel Kältemittel. Bei Überfüllung staut sich Flüssigkeit im Verflüssiger zurück, die Fläche zum Verflüssigen fehlt: Sammler voll, Unterkühlung 8 K und mehr. Jedes Kelvin Verflüssigung kostet etwa 2–3 % Strom.' },
+    { id: 'fuehler', icon: '📌', titel: 'Der Fühler entscheidet',
+      text: 'Das Expansionsventil regelt nur auf das, was sein Fühler misst. Liegt der Fühler lose oder ohne Isolierung, misst er zu warm und meldet zu viel Überhitzung. Der Regler öffnet, bis Flüssigkeit durch die Saugleitung zum Verbund läuft: Sie ist bis zum Verdichter bereift, die Druckgastemperatur fällt, die Verdichter klackern. Mit dem Anlegefühler prüfen, ob die Anzeige stimmt. Fühler bei 4 Uhr an waagerechten Rohren, gut isoliert.' },
+    { id: 'abtauung', icon: '🧊', titel: 'Abtauung',
+      text: 'Am Verdampfer friert die Feuchte der Luft als Reif fest. Kühlmöbel tauen deshalb regelmäßig ab, elektrisch oder mit Umluft. Fällt eine Abtauheizung aus, wächst der Reif zu Eis, die Luft kommt nicht mehr durch, das Möbel wird warm, obwohl der Kreislauf in Ordnung ist. Der Regler meldet dann: Abtauende über Zeit.' },
+    { id: 'verdichter_ventil', icon: '⚙️', titel: 'Undichte Ventilplatte',
+      text: 'Ist ein Druckventil des Hubkolbenverdichters undicht, strömt verdichtetes Gas zurück in den Zylinder und wird noch einmal verdichtet. Der Verdichter wird sehr heiß, fördert aber kaum: hohe Druckgastemperatur bei auffallend wenig Strom. Die anderen Verdichter müssen die Arbeit übernehmen, an warmen Tagen reicht die Leistung nicht mehr.' },
+    { id: 'ejektor', icon: '🌪️', titel: 'Ejektor',
+      text: 'Ein Ejektor nutzt die Entspannung vom Hochdruck: Das Gas strömt durch eine Treibdüse, wird sehr schnell und saugt dabei Gas oder Flüssigkeit von der Saugseite an. Im Diffusor steigt der Druck wieder. So verdichtet der Ejektor einen Teil des Sauggases ohne Strom, oder er hält überflutete Verdampfer leer. Bei CO₂-Anlagen in warmen Regionen bringt das 10 bis 20 % Leistungszahl.' },
+    { id: 'waermerueckgewinnung', icon: '♨️', titel: 'Wärmerückgewinnung',
+      text: 'Ein Supermarkt-Verbund gibt im Jahr mehr Wärme ab, als der Markt zum Heizen braucht. Mit einem Wärmeübertrager vor dem Gaskühler heizt CO₂ Wasser auf 50 bis 70 °C: für Heizung und Warmwasser. Im Winter hebt der Regler dafür den Hochdruck bewusst an. Das kostet etwas Verdichterstrom, ersetzt aber die Gasheizung.' }
   ];
 
   const nachId = Object.fromEntries(KARTEN.map(k => [k.id, k]));

@@ -6,6 +6,7 @@
   const OEKONOMIE = {
     auftragsFaktor: 1.2,      // Auftragssumme = Referenzkosten × Faktor
     auftragsPauschale: 150,
+    fremdfirma: 600,          // Störung im Markt nicht selbst behoben
     wartungJeKuehlstelle: 30,
     fixkosten: 140,           // Löhne, Fahrzeug, Werkstatt je Quartal
     fixkostenJeKuehlstelle: 16,
@@ -178,6 +179,12 @@
         const b = modellVon(k).bewerte(mrAuftrag(k), m.design);
         if (b.mangelH > 0) meld.push({ titel: `⚠️ Dein ${k === 'BOOSTER' ? 'CO₂-Booster' : k + '-Verbund'} ist zu klein für die neue Last`, text: `Bei voller Sommerlast fehlen Verdichter. Öffne den Maschinenraum und erweitere ihn, sonst wird die Ware warm.` });
       }
+      // Akt III – Service: ab Bauabschnitt 4 gelegentlich ein Notruf aus dem Markt
+      state.stoerung = null;
+      if (mrFrei() && state.welle >= STOERUNG_AB_WELLE && rng() < STOERUNG_CHANCE) {
+        state.stoerung = { seed: (state.seed ^ Math.imul(state.welle, 40503)) >>> 0, offen: true };
+        meld.push({ titel: '🛠️ Notruf: Störung im Markt', text: `Der Betreiber meldet eine Störung an der Kälteanlage. Tippe oben auf die kW-Anzeige und dann auf „Störung beheben“. Gezielt messen, richtig reparieren: Prämie bis ${STOERUNG_PRAEMIE_MAX} €. Bleibt die Störung liegen, schickt der Betreiber zum Quartalsende eine Fremdfirma (−${OEKONOMIE.fremdfirma} €).` });
+      }
       for (const m of meld) if (m.wissen) wissen(m.wissen);
       if (state.welle === 2) wissen(state.co2 ? 'co2' : 'r513a');
       if (state.welle === 3) wissen('kupfer');
@@ -246,7 +253,7 @@
     }
 
     // ---------- Maschinenraum: F-Gas-Verbund (Schlüssel NK/TK) oder CO₂-Booster (Schlüssel BOOSTER) ----------
-    const MR_AB_WELLE = 3;
+    const MR_AB_WELLE = 3, STOERUNG_AB_WELLE = 4, STOERUNG_CHANCE = 0.35, STOERUNG_PRAEMIE_MAX = 840;
     const mb = () => G.mbModell || (G.mbModell = G.maschinenraum.erstelleBooster(kp()));
     const mrFrei = () => state.modus !== 'daily' && state.welle >= MR_AB_WELLE;
     const modellVon = sl => sl === 'BOOSTER' ? mb() : mr();
@@ -282,6 +289,24 @@
       if (!ibnOffen(sl)) return 0;
       const m = maschine(sl), praemie = Math.round(Math.max(0, punkte - 40) * 20 / 10) * 10;
       m.ibnOffen = false; m.ibnNote = note;
+      state.geld += praemie;
+      return praemie;
+    }
+    /** Offene Störung im Endlos-Markt als Service-Einsatz: { seed, opts } oder null */
+    function stoerungEinsatz() {
+      const st = state.stoerung;
+      if (!st || !st.offen || state.modus === 'daily') return null;
+      const co2 = !!state.co2, kreise = ['NK', 'TK'].filter(k => state.verbunde[k]);
+      const kreis = co2 || !kreise.length ? 'NK' : kreise[st.seed % kreise.length];
+      const namen = Array.from(new Set(state.kuehlstellen.filter(k => k.kreis === kreis).map(k => k.name)));
+      return { seed: st.seed, opts: { art: co2 ? 'booster' : 'verbund', kreis, medium: co2 ? 'R744' : N.medium(state, kreis), kuehlstellen: namen.length >= 3 ? namen : null } };
+    }
+    /** Störung behoben: Prämie nach Punkten (höchstens 840 €) */
+    function serviceAbschluss(punkte, note) {
+      const st = state.stoerung;
+      if (!st || !st.offen) return 0;
+      const praemie = Math.min(STOERUNG_PRAEMIE_MAX, Math.round(Math.max(0, punkte - 30) * 12 / 10) * 10);
+      st.offen = false; st.note = note;
       state.geld += praemie;
       return praemie;
     }
@@ -360,6 +385,8 @@
       const kreise = Object.values(a.kreise);
       for (const e of kreise) verbunden += Object.values(e.kuehlstellen).filter(k => k.verbunden).length;
       posten.push({ text: `Wartungsvertrag (${verbunden} Kühlstellen)`, betrag: verbunden * O.wartungJeKuehlstelle });
+      if (state.stoerung && state.stoerung.offen) { posten.push({ text: 'Notdienst Fremdfirma (Störung nicht selbst behoben)', betrag: -O.fremdfirma }); wissen('diagnose'); }
+      state.stoerung = null;
       for (const e of kreise) {
         const warm = e.probleme.filter(p => p.art === 'warm' || p.art === 'offen');
         if (warm.length) {
@@ -485,7 +512,7 @@
       energie: saison => energie(analyse(), saison),
       kreisprozess: kp,
       lerne: id => wissen(id),
-      ibnOffen, ibnAbschluss, eingebaut,
+      ibnOffen, ibnAbschluss, eingebaut, stoerungEinsatz, serviceAbschluss,
       kannNeuStarten: () => !!state.startSnap && state.phase === 'bau',
       kannRueckgaengig: () => undo.length > 0,
       neueWissen: () => neueWissen.splice(0),
