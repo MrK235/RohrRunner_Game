@@ -48,6 +48,8 @@
     { id: 'co2_service', icon: '🫧', titel: 'CO₂-Kundendienst', text: 'Hochdruck- oder Flashgas-Bypassventil eines CO₂-Boosters als Ursache gefunden.', svc: true, test: (p, e) => e.geloest && (e.stoerung === 'hpv' || e.stoerung === 'fgbv') },
     { id: 'alle_stoerungen', icon: '🧰', titel: 'Alles schon gesehen', text: 'Jede der 12 Störungsarten mindestens einmal behoben.', svc: true, test: (p) => Object.keys(p.service.geloest).length >= (G.service ? Object.keys(G.service.STOERUNGEN).length : 12) },
     { id: 'service_serie3', icon: '📟', titel: 'Bereitschaftswoche', text: 'Drei Tage in Folge die Tages-Störung gelöst.', svc: true, test: (p) => (p.service.serie || 0) >= 3 },
+    { id: 'bereitschaft', icon: '📟', titel: 'Rufbereitschaft', text: 'Einen Notdienst in der Reaktionszeit erledigt.', bt: true, test: (p) => Object.values((p.betrieb || {}).erledigt || {}).some(x => x && x.rechtzeitig && !x.verpasst) },
+    { id: 'bereitschaft5', icon: '🦺', titel: 'Auf dich ist Verlass', text: 'Fünf Bereitschafts-Einsätze in Folge, keiner verpasst.', bt: true, test: (p) => ((p.betrieb || {}).serie || 0) >= 5 },
     { id: 'wissen10', icon: '📚', titel: 'Wissensdurst', text: '10 Wissenskarten gesammelt.', test: (p) => p.wissen.length >= 10 },
     { id: 'wissen_alle', icon: '🎓', titel: 'Bibliothekar', text: 'Alle Wissenskarten gesammelt.', test: (p) => G.wissen && p.wissen.length >= G.wissen.KARTEN.length },
     { id: 'tagesaufgabe', icon: '📅', titel: 'Tagesaufgabe', text: 'Erste Tagesaufgabe gelöst.', test: (p, b, s) => s.modus === 'daily' && b.note.note !== '6' && b.note.note !== '5' },
@@ -73,6 +75,8 @@
     if (p.maschinenraum && typeof p.maschinenraum === 'object') neu.maschinenraum = { ...p.maschinenraum };
     if (p.inbetriebnahme && typeof p.inbetriebnahme === 'object') neu.inbetriebnahme = { ...p.inbetriebnahme };
     if (p.service && typeof p.service === 'object') neu.service = { einsaetze: { ...(p.service.einsaetze || {}) }, geloest: { ...(p.service.geloest || {}) }, ergebnisse: { ...(p.service.ergebnisse || {}) }, serie: p.service.serie || 0, letzterTag: p.service.letzterTag || null };
+    if (p.betrieb && typeof p.betrieb === 'object') neu.betrieb = JSON.parse(JSON.stringify(p.betrieb));
+    if (Number.isFinite(p.seed)) neu.seed = p.seed;
     if (Array.isArray(p.bestenliste)) neu.bestenliste = p.bestenliste.filter(e => e && Number.isFinite(e.welle)).slice(0, 10);
     neu.anleitungGesehen = !!p.anleitungGesehen;
     return neu;
@@ -120,7 +124,7 @@
     }
     const neu = [];
     for (const e of ERFOLGE) {
-      if (p.erfolge[e.id] || e.mr || e.ibn || e.svc) continue;
+      if (p.erfolge[e.id] || e.mr || e.ibn || e.svc || e.bt) continue;
       let ok = false;
       try { ok = !!e.test(p, b, s); } catch { ok = false; }
       if (ok) { p.erfolge[e.id] = s.datum || new Date().toISOString().slice(0, 10); neu.push(e); }
@@ -223,9 +227,19 @@
     return neu;
   }
 
+  /** Bereitschafts-Erfolge prüfen */
+  function pruefeBetrieb(p) {
+    const neu = [];
+    for (const e of ERFOLGE) {
+      if (!e.bt || p.erfolge[e.id]) continue;
+      if (e.test(p)) { p.erfolge[e.id] = new Date().toISOString().slice(0, 10); neu.push(e); }
+    }
+    return neu;
+  }
+
   function tagesSeed(iso) { let h = 2166136261; for (const c of iso) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h >>> 0) % 1000000000; }
 
   function heute(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
-  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, verbucheMaschinenraum, verbucheInbetriebnahme, verbucheService, spielEnde, eintragen, notenSchnitt, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
+  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, verbucheMaschinenraum, verbucheInbetriebnahme, verbucheService, pruefeBetrieb, spielEnde, eintragen, notenSchnitt, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

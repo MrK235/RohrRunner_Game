@@ -3,13 +3,13 @@
 Knobelspiel für Android (APK und PWA) auf Basis von [RohrRunner](https://github.com/MrK235/RohrRunner).
 Du bist Kälteanlagenbauer. Ein Supermarkt wächst Bauabschnitt für Bauabschnitt, und du verlegst die Saugleitungen vom Verbund zu jeder Kühlstelle. Zu dünn heißt, die Ware wird warm. Zu dick heißt teuer, und in der Steigleitung bleibt das Öl liegen. Ziel: das perfekte Netz, besser als das Planungsbüro.
 
-Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **0.9.1**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
+Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **0.9.2**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
 
 ## Android-APK
 
-Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.9.1.apk`](dist/RohrRunner-0.9.1.apk) (Android 7.0+, ca. 390 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
+Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.9.2.apk`](dist/RohrRunner-0.9.2.apk) (Android 7.0+, ca. 440 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
 
-Die APK ist eine schlanke Hülle (WebView) um dieselben Dateien wie die Web-Version, mit nativer Vibration, Teilen-Dialog und Zurück-Taste. Sie ist mit dem **Debug-Schlüssel** `android/debug.keystore` signiert (Passwort `android`, öffentlich bekannt). Das reicht zum Installieren und Testen, für den Play Store braucht es einen eigenen Release-Schlüssel.
+Die APK ist eine schlanke Hülle (WebView) um dieselben Dateien wie die Web-Version, mit nativer Vibration, Teilen-Dialog, Zurück-Taste und lokalen Bereitschafts-Benachrichtigungen (AlarmManager, übersteht Neustart; ab Android 13 fragt die App einmal nach der Erlaubnis). Sie ist mit dem **Debug-Schlüssel** `android/debug.keystore` signiert (Passwort `android`, öffentlich bekannt). Das reicht zum Installieren und Testen, für den Play Store braucht es einen eigenen Release-Schlüssel.
 
 ```bash
 # Voraussetzungen (Ubuntu/Debian):
@@ -46,6 +46,7 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 | **Maschinenraum CO₂-Booster**: MT- und LT-Verdichtergruppe, Gaskühler, Hochdruckventil und optionaler Parallelverdichter; nach dem CO₂-Umstieg und als eigener Auftrag | Mitteldrucksammler, Flashgas, transkritischer Hochdruck, Ventilkapazität ∝ √(ρ·Δp) |
 | **Inbetriebnahme**: Dichtheitsprüfung mit Lecksuche, Evakuieren, Befüllen, Einregeln von Verbundregler, Expansionsventil und Hochdruck im **Leitstand** (animiertes GLT-Fließbild, Live-Simulation im Zeitraffer, Regler im laufenden Betrieb); als eigener Einsatz, nach dem Maschinenraum und im Endlos-Markt | Gasgesetz, Leitwert und Wasserdampfdruck, Tripelpunkt, zeotrope Gemische, neutrale Zone und PI-Regler, MSS |
 | **Service**: Kundenanruf, Messkoffer (jede Messung kostet Zeit), Diagnose und Maßnahme bei 12 Störungen; als Einsatz, **Tages-Störung** und Notruf im Endlos-Markt | Unterkühlung und Überhitzung deuten, Schauglas und Sammler, Filtertrockner, Hochdruckursachen, Fühler, Abtauung, Ventilplatte, Hochdruck- und Bypassventil beim CO₂-Booster |
+| **Bereitschaft**: Die betreute Anlage läuft im Hintergrund weiter. Notdienst (2 h Reaktionszeit), tägliche Wartung und Energie-Checks melden sich als **Benachrichtigung** (Android-APK, lokal geplant, kein Server; nachts 21–8 Uhr Ruhe). Bonus-Rangpunkte und Bereitschafts-Serie, verpasste Einsätze brechen die Serie | Reaktionszeiten im Kälte-Notdienst, vorbeugende Wartung, Einregeln für Effizienz |
 | **Offline-Bestenliste** (Top 10) und Tagesaufgaben-Verlauf im Profil | kein Server, kein Konto |
 | **Kosten = Differenz der Materialwerte** | Tauschen kostet nur den Unterschied, Rückbau schreibt den Wert gut |
 | **≤ 20 m/s** | Strömungsgeräusch im Verkaufsraum |
@@ -56,7 +57,7 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 
 **Tagesaufgabe:** Jeden Tag ein Markt, der für alle gleich ist (Seed aus dem Datum). Abgeben, Note kassieren, Ergebnis als Emoji-Raster teilen (`❄️❄️🥵🔌`). Unbegrenzt Versuche, das beste Ergebnis zählt, Tage in Folge geben eine Serie.
 
-**Profil:** Rangpunkte (1+ = 5 … 4 = 1, Tagesaufgabe doppelt) führen vom 🔧 Azubi über Geselle, Kälteanlagenbauer und Meister zum 👑 Obermeister. Dazu 37 Erfolge und eine Notenstatistik. Alles liegt lokal auf dem Gerät.
+**Profil:** Rangpunkte (1+ = 5 … 4 = 1, Tagesaufgabe doppelt) führen vom 🔧 Azubi über Geselle, Kälteanlagenbauer und Meister zum 👑 Obermeister. Dazu 39 Erfolge und eine Notenstatistik. Alles liegt lokal auf dem Gerät.
 
 **Bedienung:** Zwei Finger zoomen und verschieben das Feld, bei Zoom schiebt ein Zug auf leerer Fläche. Außerdem ＋ − ⤢ am linken Rand.
 
@@ -87,9 +88,11 @@ Das ist ein Spielmodell und keine Auslegung. Für echte Anlagen gilt RohrRunner 
 | `src/maschinenraum.js` | Verbund- und Booster-Auslegung: Katalog, Jahreslastprofil, Regelung, Lebenszykluskosten, Optimum |
 | `src/inbetriebnahme.js` | Inbetriebnahme: Druckprobe, Vakuummodell, Befüllen, Regelstrecken (Saugdruck, Überhitzung), Hochdruck-Kennlinie, Bewertung |
 | `src/fliessbild.js` | Animiertes R&I-Fließbild (GLT-Stil): Verdichter, Lüfter, Strömung, Ventile, Messwert-Schilder |
+| `src/betrieb.js` | Bereitschaft: reproduzierbare Ereignisse aus Profil-Seed und Uhrzeit, Fristen, Serie |
+| `src/szene.js` | Animierte Startszene (Zahnräder, Kurbeltrieb, Kältemittelfluss) und Feier-Effekt |
 | `src/service.js` | Service: Störungsbilder aus dem Kreisprozess, Messungen, Maßnahmen, Bewertung |
 | `src/kreisprozess.js` / `src/diagramm.js` | Kreisprozessmodell (F-Gas-Verbund, CO₂-Booster), log p,h-Diagramm |
-| `android/` | Manifest, Ressourcen und `MainActivity` (WebView-Hülle) |
+| `android/` | Manifest, Ressourcen, `MainActivity` (WebView-Hülle) und `Bereitschaft` (Benachrichtigungen) |
 | `src/render.js` / `src/main.js` | Canvas-Darstellung, Touch-Eingabe, Oberfläche |
 
 ```bash

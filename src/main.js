@@ -81,6 +81,22 @@
       src.buffer = buf; src.connect(f).connect(g).connect(audio.destination); src.start(t);
     } catch { /* ohne Ton weiter */ }
   }
+  /** Erfolgs-Feier: Eiskristall-Regen, Dreiklang und kurzes Vibrieren */
+  function feier() {
+    vibriere(30);
+    try { if (G.szene) G.szene.feier(); } catch { /* nur Optik */ }
+    if (!einstellungen.ton) return;
+    try {
+      audio ||= new (root.AudioContext || root.webkitAudioContext)();
+      const t = audio.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const o = audio.createOscillator(), g = audio.createGain();
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t + i * 0.09); g.gain.linearRampToValueAtTime(0.16, t + i * 0.09 + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.09 + 0.6);
+        o.connect(g).connect(audio.destination); o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.65);
+      });
+    } catch { /* ohne Ton weiter */ }
+  }
   function teile(text) {
     if (native && native.share) { native.share(text); return; }
     if (navigator.share) { navigator.share({ text }).catch(() => {}); return; }
@@ -101,7 +117,9 @@
   // ---------- Overlay / Sheet / Toast ----------
   function overlay(html, bind, opts = {}) {
     blockiert = !!opts.blockiert;
-    $('overlayKarte').innerHTML = html; $('overlay').classList.remove('hidden');
+    const k = $('overlayKarte'); k.innerHTML = html; $('overlay').classList.remove('hidden');
+    // Übergang bei jedem Inhaltswechsel neu abspielen
+    k.style.animation = 'none'; void k.offsetWidth; k.style.animation = '';
     $('overlayKarte').scrollTop = 0;
     bind && bind($('overlayKarte'));
   }
@@ -188,8 +206,9 @@
   function startbildschirm() {
     inStart = true; schliesseSheet();
     const saved = laden(SPEICHER), hatSpiel = saved && saved.version === 1 && saved.phase !== 'ende' && saved.welle > 0;
-    const r = G.profil.rang(profil.punkte), heute = G.profil.heute(), tag = profil.daily.ergebnisse[heute], svcTagErg = profil.service.ergebnisse[heute];
+    const r = G.profil.rang(profil.punkte), heute = G.profil.heute(), tag = profil.daily.ergebnisse[heute], svcTagErg = profil.service.ergebnisse[heute], btL = btOffene(), btZahl = btL.length, btEilig = btL.some(e => e.eilig && e.art === 'notdienst');
     overlay(`
+      <div data-szene></div>
       <div class="eyebrow">ROHRRUNNER · KÄLTETECHNIK-KNOBELEI</div>
       <div class="gross-titel">Die Baustelle wächst</div>
       <p>Du bist Kälteanlagenbauer. Ein Supermarkt wächst Quartal für Quartal, und du verlegst die <b>Saugleitungen</b> vom Verbund zu jeder Kühlstelle. Zu dünn: Die Ware wird warm. Zu dick: teuer, und in der Steigleitung bleibt das Öl liegen.</p>
@@ -203,6 +222,7 @@
           <button class="secondary" data-svc>🛠️ Service-Einsatz</button>
         </div>
         <button class="secondary" data-daily>📅 Tagesaufgabe${tag ? ` · heute Note ${tag.note}` : ''}${profil.daily.serie > 0 ? ` · 🔥 ${profil.daily.serie}` : ''}</button>
+        <button class="${btZahl ? 'primary bt-knopf' : 'secondary'}${btEilig ? ' eilig' : ''}" data-bereitschaft>📟 Bereitschaft${btZahl ? ` · ${btZahl} offen` : profil.betrieb.an ? ' · alles ruhig' : ' · aus'}${profil.betrieb.serie ? ` · 🔥 ${profil.betrieb.serie}` : ''}</button>
         <button class="secondary" data-svctag>📟 Tages-Störung${svcTagErg ? ` · heute Note ${svcTagErg.note}` : ''}${profil.service.serie > 0 ? ` · 🔥 ${profil.service.serie}` : ''}</button>
         <div class="raster">
           <button class="secondary" data-profil>🏆 Profil & Bestenliste</button>
@@ -211,12 +231,14 @@
           <button class="secondary" data-einstellungen>⚙ Einstellungen</button>
         </div>
       </div>`, el => {
+      try { if (G.szene) G.szene.maschinenraum(el.querySelector('[data-szene]')); } catch { /* nur Optik */ }
       const w = el.querySelector('[data-weiter]'); if (w) w.onclick = () => weiterspielen(saved);
       el.querySelector('[data-neu]').onclick = () => hatSpiel ? bestaetige('Neues Endlos-Spiel?', 'Der gespeicherte Markt geht verloren.', neuesEndlos, startbildschirm) : neuesEndlos();
       el.querySelector('[data-daily]').onclick = () => dailyStarten(false);
       el.querySelector('[data-mr]').onclick = () => { overlay('<div class="eyebrow">MASCHINENRAUM</div><h1>📐 Auftrag wird vorbereitet …</h1><p>Das Planungsbüro rechnet die beste Lösung aus.</p>', null, { blockiert: true }); setTimeout(() => zufallsAuftragOeffnen(), 30); };
       el.querySelector('[data-ibn]').onclick = () => ibnZufall();
       el.querySelector('[data-svc]').onclick = () => { klack(); svcZufall(); };
+      el.querySelector('[data-bereitschaft]').onclick = () => { klack(); btPosteingang(); };
       el.querySelector('[data-svctag]').onclick = () => { klack(); svcTag(); };
       el.querySelector('[data-profil]').onclick = profilSeite;
       el.querySelector('[data-wissen]').onclick = () => wissenSammlung(startbildschirm);
@@ -290,7 +312,7 @@
         <button class="secondary" data-reset>🗑 Profil und Spielstände löschen</button>
         <button class="primary" data-ok>Zurück</button>
       </div>
-      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.9.1'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
+      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.9.2'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
       const neu = () => { sichern(EINSTELLUNG, einstellungen); einstellungsSeite(zurueck); };
       el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; neu(); };
       el.querySelector('[data-haptik]').onclick = () => { einstellungen.haptik = !einstellungen.haptik; neu(); };
@@ -877,6 +899,25 @@
     if (a.art === 'booster') boosterFenster({ art: 'auftrag', seed }); else maschinenraumFenster({ art: 'auftrag', seed });
   }
 
+  /** Fließbild der eigenen Auslegung im Auslegungspunkt (Sommertag) */
+  function mrFliessbild(box, auftrag, design, booster) {
+    if (!box || !G.fliessbild) return;
+    try {
+      const K = G.maschinenraum, liste = booster ? design.mt.map(v => ({ name: K.BOOSTER.mt[v.k].id, fu: !!v.fu })) : design.verdichter.map(v => ({ name: K.KATALOG.verdichter[v.k].id, fu: !!v.fu }));
+      liste.sort((a, c) => c.fu - a.fu);
+      const ks = booster ? ['MT-Kühlung', 'LT-Kühlung'] : [auftrag.kreis === 'TK' ? 'Tiefkühlung' : 'Pluskühlung'];
+      const cfg = { art: booster ? 'booster' : 'verbund', medium: auftrag.medium, verdichter: liste, kuehlstellen: ks, kompakt: true };
+      const bp = ibnBetrieb({ art: booster ? 'booster' : 'verbund', auftrag }), KP = bp.KP;
+      const te = booster ? auftrag.teMT : auftrag.teV, q = auftrag.qTag, tSet = booster ? 2 : auftrag.kreis === 'TK' ? -22 : 2;
+      const nAn = Math.max(1, liste.length - (auftrag.nPlus1 ? 1 : 0));   // Reserve bei N+1 steht still
+      const w = { verdichter: liste.map((v, i) => ({ an: i < nAn, hz: v.fu ? 55 : 50 })), p0: KP.pSat(auftrag.medium, te) - 1.013, t0: te, pc: bp.pc, tc: bp.tc, pm: bp.pm,
+        hpv: booster ? 50 : null, fgbv: booster ? 30 : null, q0: q, pel: q / bp.cop, mKgS: q / bp.q0, mRel: 1.1, luefter: 0.7, sammler: 40,
+        kuehlstellen: ks.map((_, i) => ({ T: booster && i ? -21 : tSet, soll: booster && i ? -21 : tSet, offen: true })), uhr: `${auftrag.markt} · Volllast bei 15 °C` };
+      const fb = G.fliessbild.erstelle(box, cfg); fb.setze(w);
+      vollbildKnopf(fb.el, '🖥️ Deine Anlage', b2 => G.fliessbild.erstelle(b2, { ...cfg, kompakt: false }).setze(w));
+    } catch (err) { box.remove(); }
+  }
+
   function maschinenraumErgebnis(auftrag, design, b, ref, art = 'verbund') {
     const K = G.maschinenraum.KATALOG, n = G.maschinenraum.note(b, ref.bewertung);
     const booster = art === 'booster';
@@ -889,6 +930,7 @@
       <h1>${b.gueltig ? '❄️ Ein Jahr Betrieb' : '💥 Das ging schief'}</h1>
       <div class="note"><div class="zahl n${nk}">${n.note}</div><div><b>Note</b><p>${n.text}</p>
         <div style="font-size:12px;color:var(--muted)">Deine Lebenszykluskosten ${eur(b.lcc)} · Optimum ${eur(ref.bewertung.lcc)}</div></div></div>
+      ${b.gueltig ? '<div class="fb-bericht" data-fbmr></div>' : ''}
       <table class="posten">
         <tr><td>Investition</td><td>${eur(b.invest)}</td></tr>
         ${booster ? `<tr><td>davon Grundausstattung (Sammler, Bypassventil, Sicherheit)</td><td>${eur(G.maschinenraum.BOOSTER.grundausstattung)}</td></tr>` : ''}
@@ -906,7 +948,9 @@
       el.querySelector('[data-neu]').onclick = () => zufallsAuftragOeffnen();
       el.querySelector('[data-haupt]').onclick = startbildschirm;
       const ib = el.querySelector('[data-ibn]'); if (ib) ib.onclick = () => { klack(); ibnStarten({ auftrag, design, seed: auftrag.seed, endlos: null }); };
+      mrFliessbild(el.querySelector('[data-fbmr]'), auftrag, design, booster);
     }, { blockiert: true });
+    if (b.gueltig && G.profil.notenRang(n.note) <= G.profil.notenRang('2')) feier();
   }
 
   // ---------- Inbetriebnahme (Akt III) ----------
@@ -1076,7 +1120,7 @@
       <dl class="werte">${zeilen.map(([a, b, k]) => `<dt>${a}</dt><dd class="${k || ''}">${b}</dd>`).join('')}</dl>
       ${(r.fehler || []).length ? r.fehler.map(f => `<div class="meldung warnung"><b>⚠️ Fehler</b><span>${f}</span></div>`).join('') : '<div class="meldung erfolg"><b>Sauber gearbeitet</b><span>Keine Fehler.</span></div>'}
       ${neu.length ? `<div class="eyebrow" style="margin-top:10px">NEUES WISSEN</div>${neu.map(k => wissensKarte(k)).join('')}` : ''}
-      <div class="aktionen"><button class="primary" data-weiter>Weiter</button></div>`, el => { el.querySelector('[data-weiter]').onclick = ibnUebersicht; }, { blockiert: true });
+      <div class="aktionen"><button class="primary" data-weiter>Weiter</button></div>`, el => { el.querySelector('[data-weiter]').onclick = ibn.quelle.bereitschaft ? btEnergieErgebnis : ibnUebersicht; }, { blockiert: true });
   }
 
   // ----- 1 Dichtheitsprüfung -----
@@ -1585,6 +1629,27 @@
     }, { blockiert: true });
   }
 
+  /** Fließbild im Einsatzbericht: die reparierte Anlage läuft wieder im Normalbetrieb */
+  function svcFliessbild(box, e) {
+    if (!box || !G.fliessbild) return;
+    const KP = G.kpModell || (G.kpModell = G.kreisprozess.erstelle(root.RohrKreisprozessDaten)), z = e.zustand, booster = e.art === 'booster';
+    const n = Number(e.verdichter) || 3, ks = (e.ks || []).slice(0, 4);
+    const cfg = { art: booster ? 'booster' : 'verbund', medium: e.medium, verdichter: Array.from({ length: n }, (_, i) => ({ name: `V${i + 1}${i ? '' : '·FU'}`, fu: i === 0 })), kuehlstellen: ks.map(k => k.name), kompakt: true };
+    try {
+      const fb = G.fliessbild.erstelle(box, cfg), te = z.teSoll, tA = e.wetter.tAussen;
+      const tc = booster ? (z.transkritisch ? null : Math.max(10, tA + 6)) : Math.max(20, tA + 10);
+      const pc = booster ? (z.pHDSoll != null ? z.pHDSoll : KP.pSat(e.medium, tc)) - 1.013 : KP.pSat(e.medium, tc) - 1.013;
+      const q0 = ks.length * (e.kreis === 'TK' ? 3.5 : 5), cop = z.copSoll || (e.kreis === 'TK' ? 1.8 : 3.2);
+      const p = booster ? null : KP.verbund(e.medium, { teVerbund: te, teKuehlstelle: te + 2, tAussen: tA });
+      const nAn = Math.max(1, Math.round(n * Math.min(1, 0.35 + tA / 45)));
+      const w = { verdichter: cfg.verdichter.map((v, i) => ({ an: i < nAn, hz: v.fu ? 42 : 50 })), p0: KP.pSat(e.medium, te) - 1.013, t0: te, pc, tc, pm: booster ? 34 : null,
+        hpv: booster ? 48 : null, fgbv: booster ? 32 : null, q0, pel: q0 / cop, mKgS: q0 / (p ? p.q0 : z.transkritisch ? 150 : 210), mRel: 1, luefter: Math.min(1, 0.3 + tA / 35), sammler: 42,
+        kuehlstellen: ks.map(k => ({ T: k.soll, soll: k.soll, offen: true })), uhr: `${e.wetter.icon} ${e.wetter.name} ${tA} °C · Normalbetrieb` };
+      fb.setze(w);
+      vollbildKnopf(fb.el, '🖥️ Anlage nach dem Einsatz', b => G.fliessbild.erstelle(b, { ...cfg, kompakt: false }).setze(w));
+    } catch (err) { box.remove(); }
+  }
+
   function svcErgebnis(text) {
     const { e, s, S } = svc, b = S.bewerte(s), ST = G.service.STOERUNGEN[e.stoerung];
     const karten = [ST.wissen, 'diagnose'];
@@ -1599,12 +1664,15 @@
       praemie = spiel.serviceAbschluss(b.punkte, b.note);
       karten.forEach(k => spiel.lerne(k)); spiel.neueWissen(); speichern(); hud();
     }
+    const btR = svc.quelle.bereitschaft ? btAbschluss(svc.quelle.bereitschaft, b.note) : null;
+    if (G.profil.notenRang(b.note) <= G.profil.notenRang('2')) feier();
     const M = G.service.MESSUNGEN, ideal = ST.beweis.map(id => `${M[id].icon} ${M[id].name}`).join(' · ');
     const nk = b.note.replace('+', '');
     const teiltext = `🛠️ RohrRunner Service${svc.quelle.datum ? ` · Tages-Störung ${svc.quelle.datum.split('-').reverse().join('.')}` : ''} · Note ${b.note}\n${'🔍'.repeat(Math.min(12, s.protokoll.length))}${s.falsch.length ? ' ' + '❌'.repeat(s.falsch.length) : ''} ✅\n⏱️ ${zeitText(s.minuten)} · ${svcAnlage(e)}`;
     overlay(`<div class="eyebrow">EINSATZBERICHT · ${svcAnlage(e).toUpperCase()}</div>
       <h1>✅ ${ST.name}</h1>
       <div class="meldung erfolg"><b>Behoben</b><span>${text}</span></div>
+      <div class="fb-bericht" data-fbsvc></div>
       <div class="note"><div class="zahl n${nk}">${b.note}</div><div><b>${b.punkte} Punkte</b><p>${b.text}</p></div></div>
       <dl class="werte">
         <dt>Messzeit</dt><dd class="${b.messMin <= b.zielMin + 3 ? 'gut' : b.messMin <= b.zielMin * 2 ? 'knapp' : 'schlecht'}">${b.messMin} min (gezielt: ${b.zielMin} min)</dd>
@@ -1612,19 +1680,136 @@
         <dt>Einsatz gesamt</dt><dd>${zeitText(b.minuten)}</dd>
       </dl>
       <div class="meldung"><b>🔎 Woran man es erkennt</b><span>${G.service.ERKLAERUNG[e.stoerung]}<br><small>Kürzester Weg: ${ideal}</small></span></div>
+      ${btMeldung(btR)}
       ${praemie > 0 ? `<div class="meldung erfolg"><b>💶 Notdienst-Prämie +${eur(praemie)}</b><span>Der Betreiber ist zufrieden.</span></div>` : ''}
       <div class="meldung"><b>${pv.punkte > 0 ? `+${pv.punkte} ⭐ Rangpunkte` : 'Keine Rangpunkte'}</b><span>Rangpunkte gibt es ab Note 2, je Einsatz einmal${svc.quelle.datum ? '; die Tages-Störung zählt doppelt' : ''}.${svc.quelle.datum && profil.service.serie > 0 ? ` 🔥 Serie: ${profil.service.serie} Tag${profil.service.serie > 1 ? 'e' : ''}` : ''}</span></div>
       ${pv.aufgestiegen ? `<div class="meldung erfolg"><b>🎉 Aufstieg: ${pv.rangNeu.icon} ${pv.rangNeu.name}</b><span>Glückwunsch!</span></div>` : ''}
       ${pv.neueErfolge.map(x => `<div class="meldung erfolg"><b>${x.icon} ${x.titel}</b><span>${x.text}</span></div>`).join('')}
       ${neu.length ? `<div class="eyebrow" style="margin-top:10px">NEUES WISSEN</div>${neu.map(k => wissensKarte(k)).join('')}` : ''}
       <div class="aktionen"><button class="primary" data-teilen>📤 Ergebnis teilen</button>
-        ${svc.quelle.endlos ? '<button class="secondary" data-markt>Zurück zum Markt</button>' : `${svc.quelle.datum ? '' : '<button class="secondary" data-neu>Nächster Einsatz</button>'}<button class="secondary" data-haupt>Hauptmenü</button>`}</div>`, el => {
+        ${svc.quelle.bereitschaft ? '<button class="secondary" data-btz>📟 Zur Bereitschaft</button>' : ''}${svc.quelle.endlos ? '<button class="secondary" data-markt>Zurück zum Markt</button>' : `${svc.quelle.datum || svc.quelle.bereitschaft ? '' : '<button class="secondary" data-neu>Nächster Einsatz</button>'}<button class="secondary" data-haupt>Hauptmenü</button>`}</div>`, el => {
+      svcFliessbild(el.querySelector('[data-fbsvc]'), e);
       el.querySelector('[data-teilen]').onclick = () => teile(teiltext);
       const m = el.querySelector('[data-markt]'); if (m) m.onclick = () => { svc = null; schliesseOverlay(); };
       const n = el.querySelector('[data-neu]'); if (n) n.onclick = svcZufall;
+      const bz = el.querySelector('[data-btz]'); if (bz) bz.onclick = () => { svc = null; btPosteingang(); };
       const h = el.querySelector('[data-haupt]'); if (h) h.onclick = () => { svc = null; startbildschirm(); };
     }, { blockiert: true });
   }
+
+  // ==================== Bereitschaft: die Anlage läuft im Hintergrund weiter ====================
+  const BT = G.betrieb;
+  function btInit() {
+    if (!Number.isFinite(profil.seed)) profil.seed = Math.floor(Math.random() * 1e9);
+    profil.betrieb = BT.normalisiere(profil.betrieb, Date.now());
+  }
+  /** Die betreute Anlage: der eigene Endlos-Markt, sonst ein fester Wartungskunde */
+  function btAnlage() {
+    const s = laden(SPEICHER);
+    if (s && s.version === 1 && s.welle > 0 && Array.isArray(s.kuehlstellen)) {
+      const co2 = !!s.co2, kreis = 'NK', namen = Array.from(new Set(s.kuehlstellen.filter(k => k.kreis === kreis).map(k => k.name)));
+      return { name: 'dein Supermarkt', opts: { art: co2 ? 'booster' : 'verbund', kreis, medium: co2 ? 'R744' : 'R513A', kuehlstellen: namen.length >= 3 ? namen : null } };
+    }
+    return { name: 'Frischemarkt Lindenstraße', opts: { art: (profil.seed % 3) === 0 ? 'booster' : 'verbund', kreis: 'NK' } };
+  }
+  const btText = e => {
+    const A = BT.ARTEN[e.art], an = btAnlage();
+    if (e.art === 'notdienst') { const x = svcModell().einsatz(e.seed, an.opts); return { titel: `${A.icon} Notdienst · ${an.name}`, text: x.anruf.replace(/^[^:]*: /, '') + ' Reaktionszeit 2 Stunden.' }; }
+    if (e.art === 'wartung') return { titel: `${A.icon} Wartung fällig · ${an.name}`, text: 'Vorbeugende Wartung: Messen, prüfen, beginnende Schäden finden. Rangpunkte und Bereitschafts-Serie warten.' };
+    return { titel: `${A.icon} Energie-Check · ${an.name}`, text: 'Der Betreiber will Strom sparen. Schaffst du es, den Verbund besser einzuregeln als das Planungsbüro?' };
+  };
+  /** Verpasste verbuchen und die Benachrichtigungen der nächsten 3 Tage neu planen */
+  function btAktualisieren() {
+    const jetzt = Date.now(), b = profil.betrieb;
+    const verp = BT.verbucheVerpasste(b, profil.seed, jetzt);
+    BT.aufraeumen(b, jetzt);
+    profilSpeichern();
+    if (native && native.plane) {
+      try { native.plane(JSON.stringify(b.an ? BT.kommende(b, profil.seed, jetzt).slice(0, 12).map(e => ({ id: e.id, zeit: e.zeit, ...btText(e) })) : [])); } catch { /* ohne Benachrichtigungen weiter */ }
+    }
+    return verp;
+  }
+  const btOffene = () => BT.offene(profil.betrieb, profil.seed, Date.now());
+  const restText = min => min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min` : `${min} min`;
+
+  function btPosteingang(zurueck = startbildschirm) {
+    const verp = btAktualisieren(), jetzt = Date.now(), b = profil.betrieb, offen = btOffene();
+    const naechstes = BT.kommende(b, profil.seed, jetzt)[0], an = btAnlage();
+    const uhr = ms => new Date(ms).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    overlay(`<div class="eyebrow">BEREITSCHAFT · ${an.name.toUpperCase()}</div>
+      <h1>📟 Bereitschaft</h1>
+      <p class="hinweis-klein">Deine Anlage läuft weiter, auch wenn die App zu ist. Störungen, Wartungen und Energie-Checks kommen als Benachrichtigung${native && native.plane ? '' : ' (in der Android-App; im Browser nur hier im Posteingang)'}. Nachts ist Ruhe (21–8 Uhr).</p>
+      ${verp.length ? `<div class="meldung warnung"><b>⏰ ${verp.length} Einsatz${verp.length > 1 ? 'e' : ''} verpasst</b><span>Die Fremdfirma war schneller. Deine Bereitschafts-Serie beginnt neu.</span></div>` : ''}
+      <div class="meldung rang"><b>🔥 Bereitschafts-Serie: ${b.serie}</b><span>Einsätze in Folge, keiner verpasst · verpasst gesamt: ${b.verpasst}</span></div>
+      ${b.an ? (offen.length ? offen.map(e => { const A = BT.ARTEN[e.art], t = btText(e); return `<div class="meldung bt-ereignis ${e.art}${e.eilig && e.art === 'notdienst' ? ' eilig' : ''}"><b>${t.titel}</b><span>${t.text}</span>
+        <span class="bt-frist">${e.eilig ? `⏱️ ${e.art === 'notdienst' ? 'Reaktionszeit' : 'Zeit'} noch ${restText(e.restMin)}` : `⌛ Frist noch ${restText(e.restMin)} (Bonus kleiner)`}</span>
+        <button class="primary breit" data-bt="${e.id}">${e.art === 'effizienz' ? '⚡ Energie-Check starten' : e.art === 'wartung' ? '🔧 Wartung starten' : '🚨 Ausrücken'}</button></div>`; }).join('')
+        : `<div class="meldung"><b>✅ Alles ruhig</b><span>${naechstes ? `Die Anlage läuft. Nächste Meldung voraussichtlich ${uhr(naechstes.zeit)}.` : 'Die Anlage läuft.'}</span></div>`)
+        : '<div class="meldung"><b>💤 Bereitschaft ausgeschaltet</b><span>Keine Benachrichtigungen, keine Einsätze.</span></div>'}
+      <div class="aktionen">
+        <button class="secondary" data-btan>${b.an ? '🔕 Bereitschaft ausschalten' : '🔔 Bereitschaft einschalten'}</button>
+        <button class="secondary" data-zurueck>Zurück</button></div>`, el => {
+      el.querySelectorAll('[data-bt]').forEach(x => x.onclick = () => { klack(); btStarten(x.dataset.bt); });
+      el.querySelector('[data-btan]').onclick = () => {
+        b.an = !b.an; if (b.an) { b.start = Math.min(b.start, Date.now()); if (native && native.erlaubnis) { try { native.erlaubnis(); } catch { /* egal */ } } }
+        btAktualisieren(); klack(); btPosteingang(zurueck);
+      };
+      el.querySelector('[data-zurueck]').onclick = zurueck;
+    }, { blockiert: true });
+  }
+
+  function btStarten(id) {
+    const e = btOffene().find(x => x.id === id);
+    if (!e) { toast('Dieser Einsatz ist nicht mehr offen.'); btPosteingang(); return; }
+    const an = btAnlage();
+    if (e.art === 'effizienz') {
+      overlay('<div class="eyebrow">ENERGIE-CHECK</div><h1>⚡ Anlage wird ausgelesen …</h1>', null, { blockiert: true });
+      setTimeout(() => {
+        const a = G.maschinenraum.zufallsAuftrag(e.seed), M = a.art === 'booster' ? mbModell() : mrModell(), I = ibnModell();
+        ibn = { I, e: I.einsatz(a, M.referenz(a).design, e.seed), quelle: { auftrag: a, seed: e.seed, endlos: null, bereitschaft: e }, punkte: {}, daten: {}, wissen: [], gezeigt: [] };
+        ibnEinregeln();
+      }, 30);
+      return;
+    }
+    svcStarten({ seed: e.seed, opts: { ...an.opts, ...(e.stoerung ? { stoerung: e.stoerung } : {}) }, datum: null, endlos: false, bereitschaft: e });
+  }
+
+  /** Abschluss eines Bereitschafts-Einsatzes: Bonus-Rangpunkte und Serie */
+  function btAbschluss(e, note) {
+    const r = BT.abschluss(profil.betrieb, e, note, Date.now());
+    profil.punkte += r.bonus;
+    const neu = G.profil.pruefeBetrieb(profil);
+    btAktualisieren();
+    return { ...r, neueErfolge: neu };
+  }
+  const btMeldung = r => r ? `<div class="meldung erfolg"><b>📟 Bereitschaft${r.bonus ? ` +${r.bonus} ⭐` : ''}</b><span>${r.rechtzeitig ? 'In der Reaktionszeit vor Ort. ' : ''}Serie: ${r.serie}</span></div>${r.neueErfolge.map(x => `<div class="meldung erfolg"><b>${x.icon} ${x.titel}</b><span>${x.text}</span></div>`).join('')}` : '';
+
+  /** Energie-Check abgeschlossen (nur Einregeln) */
+  function btEnergieErgebnis() {
+    const { quelle } = ibn, p = ibn.punkte.einregeln, g = ibn.I.gesamt({ einregeln: p });
+    const wert = G.profil.notenRang(g.note) <= G.profil.notenRang('2') ? G.profil.PUNKTE[g.note] : 0;
+    profil.punkte += wert;
+    profil.wissen = Array.from(new Set([...profil.wissen, ...ibn.wissen]));
+    const r = btAbschluss(quelle.bereitschaft, g.note);
+    profilSpeichern();
+    if (G.profil.notenRang(g.note) <= G.profil.notenRang('2')) feier();
+    const nk = g.note.replace('+', '');
+    overlay(`<div class="eyebrow">ENERGIE-CHECK · ERGEBNIS</div><h1>⚡ ${g.punkte >= 75 ? 'Strom gespart!' : 'Da geht noch was'}</h1>
+      <div class="note"><div class="zahl n${nk}">${g.note}</div><div><b>${g.punkte} Punkte</b><p>${g.text}</p></div></div>
+      <div class="meldung"><b>${wert ? `+${wert} ⭐ Rangpunkte` : 'Keine Rangpunkte'}</b><span>Rangpunkte ab Note 2.</span></div>
+      ${btMeldung(r)}
+      <div class="aktionen"><button class="primary" data-bt>📟 Zur Bereitschaft</button><button class="secondary" data-haupt>Hauptmenü</button></div>`, el => {
+      el.querySelector('[data-bt]').onclick = () => { ibn = null; btPosteingang(); };
+      el.querySelector('[data-haupt]').onclick = () => { ibn = null; startbildschirm(); };
+    }, { blockiert: true });
+  }
+
+  /** Aus einer Benachrichtigung geöffnet */
+  root.RROeffne = id => {
+    if (!id) return;
+    const e = btOffene().find(x => x.id === id);
+    if (e && !svc && !ibn) btPosteingang(); else if (!e) toast('Der Einsatz ist schon erledigt oder abgelaufen.');
+  };
 
   /** „−180 € (neu 760 € − alt 580 €)“ bzw. Gutschrift */
   function kostenText(k) {
@@ -1781,7 +1966,7 @@
     if (spiel && !inStart && !sim) { menue(); return true; }
     return false;
   };
-  root.RRPause = function () { speichern(); profilSpeichern(); };
+  root.RRPause = function () { speichern(); profilSpeichern(); try { btAktualisieren(); } catch { /* egal */ } };
 
   // ---------- Schleife ----------
   function frame(t) {
@@ -1824,8 +2009,12 @@
     canvas.addEventListener('contextmenu', e => e.preventDefault());
     $('overlay').addEventListener('click', e => { if (e.target.id === 'overlay' && kannSchliessen()) schliesseOverlay(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) root.RRPause(); });
+    btInit(); btAktualisieren();
     startbildschirm();
     requestAnimationFrame(frame);
+    const st = native && native.startEreignis ? native.startEreignis() : '';
+    if (st) root.RROeffne(st);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && inStart) startbildschirm(); });
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 

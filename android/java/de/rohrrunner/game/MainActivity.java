@@ -3,6 +3,8 @@ package de.rohrrunner.game;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Vibrator;
 import android.view.View;
@@ -56,6 +58,7 @@ public class MainActivity extends Activity {
             }
         });
 
+        merkeEreignis(getIntent());
         if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
         } else {
@@ -63,8 +66,53 @@ public class MainActivity extends Activity {
         }
     }
 
+    private String startEreignis = null;
+
+    /** Ereignis aus einer angetippten Benachrichtigung merken */
+    private void merkeEreignis(Intent i) {
+        if (i != null && i.hasExtra(Bereitschaft.EXTRA_ID)) {
+            startEreignis = i.getStringExtra(Bereitschaft.EXTRA_ID);
+            i.removeExtra(Bereitschaft.EXTRA_ID);
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        merkeEreignis(intent);
+        if (startEreignis != null && web != null) {
+            String id = startEreignis.replaceAll("[^A-Za-z0-9_-]", "");
+            startEreignis = null;
+            web.evaluateJavascript("window.RROeffne && window.RROeffne('" + id + "')", null);
+        }
+    }
+
     /** Brücke zum Spiel (window.RRNative). */
     public class Bridge {
+        /** Plant die Bereitschafts-Benachrichtigungen neu: [{id, zeit, titel, text}] */
+        @JavascriptInterface
+        public void plane(String json) {
+            Bereitschaft.plane(MainActivity.this, json);
+        }
+
+        /** Ab Android 13 muss der Nutzer Benachrichtigungen erlauben */
+        @JavascriptInterface
+        public boolean erlaubnis() {
+            if (Build.VERSION.SDK_INT < 33) return true;
+            final String recht = "android.permission.POST_NOTIFICATIONS";
+            if (checkSelfPermission(recht) == PackageManager.PERMISSION_GRANTED) return true;
+            runOnUiThread(new Runnable() { public void run() { requestPermissions(new String[] { recht }, 7); } });
+            return false;
+        }
+
+        /** Ereignis, über das die App geöffnet wurde (einmalig), sonst leer */
+        @JavascriptInterface
+        public String startEreignis() {
+            String id = startEreignis;
+            startEreignis = null;
+            return id == null ? "" : id;
+        }
+
         @JavascriptInterface
         public void vibrate(int ms) {
             Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);

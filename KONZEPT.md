@@ -1,6 +1,6 @@
 # RohrRunner – Gesamtkonzept
 
-> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.9.1**.
+> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.9.2**.
 >
 > RohrRunner ist ein Knobelspiel für Android (APK über GitHub und PWA), abgeleitet vom Fachprogramm RohrRunner. Es ist ein Spielmodell zum Lernen und Knobeln, keine Auslegung und keine Anleitung für echte Arbeiten an Kälteanlagen.
 
@@ -322,6 +322,7 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | 0.8 | Inbetriebnahme: Dichtheitsprüfung mit Lecksuche, Evakuieren, Befüllen, Einregeln (Saugdruck, Überhitzung, Hochdruck), Protokoll; eigenständig, nach dem Maschinenraum und im Endlos-Markt |
 | 0.9 | Service: Störungseinsätze mit Messkoffer und 12 Störungen, Tages-Störung, Notrufe im Endlos-Markt; Ejektor und Wärmerückgewinnung als Wissenskarten |
 | 0.9.1 | Leitstand: animiertes R&I-Fließbild im GLT-Stil (Hubkolbenverdichter mit Kurbeltrieb, Lüfter, Strömung ∝ Massenstrom, Ventilöffnungen, Sammlerstand, Messwert-Schilder), Live-Simulation beim Einregeln mit Zeitraffer und laufendem Trend, Regler im laufenden Betrieb verstellbar; Anlage live im Verbund-Fenster; Vollbild für Fließbild, log p,h, Trends und Dauerlinie (im Hochformat automatisch quer) |
+| 0.9.2 | Bereitschaft und Polish: Die Anlage läuft im Hintergrund weiter, Notdienst, Wartung und Energie-Check als lokale Android-Benachrichtigung (Reaktionszeit, Frist, Nachtruhe, Serie, Bonus-Rangpunkte); animierte Startszene mit Zahnrädern und Kurbeltrieb, Feier-Effekt mit Klang, Übergänge, Fließbild im Einsatzbericht und im Maschinenraum-Ergebnis |
 
 ### 8.2 Nächste Phasen
 
@@ -329,8 +330,7 @@ Reihenfolge nach Abhängigkeit: Jede Phase baut technisch auf der vorherigen auf
 
 | Phase / Version | Inhalt | Spielbares Ergebnis | Baut auf |
 | --- | --- | --- | --- |
-| **0.9.2 „Polish“** | Optik aus einem Guss: animierter Startbildschirm (Maschinenraum-Szene), Übergänge, Partikel und Feier-Effekte, Fließbild auch im Maschinenraum und beim Service, Klang | „AAA-Gefühl“ | 0.9.1 |
-| **0.9.3 „Endausbau“** | Ejektor und Wärmerückgewinnung als Booster-Optionen im Maschinenraum (Kreisprozess-Bilanz, Heizwärmebedarf), weitere Einregel-Größen (Mitteldruck, Gaskühlerlüfter, Abtau-Staffelung), Befüllen und Service mit Fließbild | restliche Konzeptpunkte | 0.9.2 |
+| **0.9.3 „Endausbau“** | Ejektor und Wärmerückgewinnung als Booster-Optionen im Maschinenraum (Kreisprozess-Bilanz, Heizwärmebedarf), weitere Einregel-Größen (Mitteldruck, Gaskühlerlüfter, Abtau-Staffelung), Befüllen mit Fließbild | restliche Konzeptpunkte | 0.9.2 |
 | **5 · 1.0 „Kampagne & Release“** | Kampagne (Abschnitt 4) als geführter Einstieg in alle drei Akte, eigener Signaturschlüssel, **APK als GitHub-Release** (kein Store), Fachprüfung der Annahmen (Abschnitt 10) | veröffentlichte 1.0 auf GitHub | 4 |
 | optional | Schaltschema-Puzzle (Expertenmodus), Ghost/Replay, Glykol-Kapitel, Monteur-Run, Kosmetik | nach Bedarf | – |
 
