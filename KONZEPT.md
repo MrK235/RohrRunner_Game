@@ -1,6 +1,6 @@
 # RohrRunner – Gesamtkonzept
 
-> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.9.3**.
+> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.9.4**.
 >
 > RohrRunner ist ein Knobelspiel für Android (APK über GitHub und PWA), abgeleitet vom Fachprogramm RohrRunner. Es ist ein Spielmodell zum Lernen und Knobeln, keine Auslegung und keine Anleitung für echte Arbeiten an Kälteanlagen.
 
@@ -248,7 +248,7 @@ Ein Störungseinsatz ist ein Diagnose-Knobel in zwei bis drei Minuten: Der Kunde
 | Zugang | Hauptmenü „Service-Einsatz“ (zufällig), **Tages-Störung** (für alle gleich, Rangpunkte doppelt, eigene Serie), im Endlos-Markt ab Bauabschnitt 4 als Notruf (35 % je Bauabschnitt, Prämie bis 840 €, sonst Fremdfirma −600 € zum Quartalsende) |
 | Inhalte | 9 Wissenskarten (Diagnose, Filtertrockner, Feuchteindikator, Hochdruck-Ursachen, Fühler, Abtauung, Ventilplatte, Ejektor, Wärmerückgewinnung), 5 Erfolge (Notdienst, Spürnase, CO₂-Kundendienst, Alles schon gesehen, Bereitschaftswoche) |
 
-Ehrlich offen: Ejektor und Wärmerückgewinnung gibt es in 0.9 als Wissenskarten (bei CO₂-Einsätzen je nach Wetter). Als auslegbare Booster-Option im Maschinenraum fehlen sie noch. Dafür bräuchte das Kreisprozessmodell eine Ejektor-Bilanz und einen Heizwärmebedarf des Marktes, das ist für eine spätere Version vorgemerkt.
+Seit 0.9.4 sind Ejektor und Wärmerückgewinnung auch auslegbare Booster-Optionen im Maschinenraum. Der Kreisprozess bilanziert die Ejektor-Saugleistung (Wirkungsgrad 0,25, Treibstrom ∝ √(ρ·Δp) wie beim Hochdruckventil) und die Wärme zwischen Druckgas und 30 °C Heizungsrücklauf; der Markt hat einen Heizwärmebedarf nach Außentemperatur. Vereinfachung: Der Ejektor wirkt nur bei mindestens 20 bar Druckgefälle und überflutet dann die MT-Verdampfer (+2 K).
 
 ### 6.2 Weitere Ideen (nicht umgesetzt)
 
@@ -324,6 +324,7 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | 0.9.1 | Leitstand: animiertes R&I-Fließbild im GLT-Stil (Hubkolbenverdichter mit Kurbeltrieb, Lüfter, Strömung ∝ Massenstrom, Ventilöffnungen, Sammlerstand, Messwert-Schilder), Live-Simulation beim Einregeln mit Zeitraffer und laufendem Trend, Regler im laufenden Betrieb verstellbar; Anlage live im Verbund-Fenster; Vollbild für Fließbild, log p,h, Trends und Dauerlinie (im Hochformat automatisch quer) |
 | 0.9.2 | Bereitschaft und Polish: Die Anlage läuft im Hintergrund weiter, Notdienst, Wartung und Energie-Check als lokale Android-Benachrichtigung (Reaktionszeit, Frist, Nachtruhe, Serie, Bonus-Rangpunkte); animierte Startszene mit Zahnrädern und Kurbeltrieb, Feier-Effekt mit Klang, Übergänge, Fließbild im Einsatzbericht und im Maschinenraum-Ergebnis |
 | 0.9.3 | Expansionsventil als Herzstück: Ventilgröße bei der Inbetriebnahme wählen (Probelauf mit Abtauende und Ladenschluss, Bewertung von Zeit am Sitz und am Anschlag), drei Ventil-Störungen im Service mit eigener Prüfung (Spule, Handbetrieb), Wissenskarten Expansionsventil und Ventilgröße, Erfolg „Ventilflüsterer“; Startszene mit halbhermetischem Hubkolbenverdichter (E-Motor, Kurbelwelle, Pleuel, Ventilplatte), Verdampfer mit Ventilatoren, EEV mit Stellantrieb und Fühler, isolierte Saugleitung; Fließbild mit Motor, EEV-Antrieb, Überhitzung je Kühlstelle, gerundeten Rohren |
+| 0.9.4 | Endausbau: Multi-Ejektor (Treibstrom aus dem Hochdruck, Sauggas auf Mitteldruck, überflutete MT-Verdampfer, nur mit Parallelverdichter) und Wärmerückgewinnung (Enthitzung, WRG bis 80/90 bar mit angehobenem Hochdruck) als Booster-Optionen; Heizwärmebedarf des Marktes (Heizgrenze 16 °C, Auslegung −12 °C, Warmwasser), Wärmeerlös 11 ct/kWh in den Lebenszykluskosten und im Endlos-Quartal; Einregeln mit Abtauplan (elektrische Abtauung, Lastspitze im 15-min-Mittel, Leistungspreis) und neuem Tab Lüfterregelung bzw. Gaskühler & Mitteldruck (Lüfterleistung ∝ Drehzahl³, Mindest-Verflüssigung für das EEV-Druckgefälle, Mitteldruck zwischen EEV, Sicherheitsventil und HD-Ventil im Winter); Befüllen mit Fließbild (Stillstandsdruck, Sammlerstand, Schauglas mit Blasen, Füllflasche am Anschluss); 3 Wissenskarten, 2 Erfolge |
 
 ### 8.2 Nächste Phasen
 
@@ -331,8 +332,7 @@ Reihenfolge nach Abhängigkeit: Jede Phase baut technisch auf der vorherigen auf
 
 | Phase / Version | Inhalt | Spielbares Ergebnis | Baut auf |
 | --- | --- | --- | --- |
-| **0.9.4 „Endausbau“** | Ejektor und Wärmerückgewinnung als Booster-Optionen im Maschinenraum (Kreisprozess-Bilanz, Heizwärmebedarf), weitere Einregel-Größen (Mitteldruck, Gaskühlerlüfter, Abtau-Staffelung), Befüllen mit Fließbild | restliche Konzeptpunkte | 0.9.3 |
-| **5 · 1.0 „Kampagne & Release“** | Kampagne (Abschnitt 4) als geführter Einstieg in alle drei Akte, eigener Signaturschlüssel, **APK als GitHub-Release** (kein Store), Fachprüfung der Annahmen (Abschnitt 10) | veröffentlichte 1.0 auf GitHub | 4 |
+| **5 · 1.0 „Kampagne & Release“** | Kampagne (Abschnitt 4) als geführter Einstieg in alle drei Akte, eigener Signaturschlüssel, **APK als GitHub-Release** (kein Store), Fachprüfung der Annahmen (Abschnitt 10) | veröffentlichte 1.0 auf GitHub | 0.9.4 |
 | optional | Schaltschema-Puzzle (Expertenmodus), Ghost/Replay, Glykol-Kapitel, Monteur-Run, Kosmetik | nach Bedarf | – |
 
 Das Schaltschema-Puzzle ist bewusst optional und nach hinten gerückt. Es ist sehr aufwendig in der Bedienung auf dem Handy, und die Kältetechnik lässt sich zuerst über die Auslegung (Phasen 2–3) spielbar machen.

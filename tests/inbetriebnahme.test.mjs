@@ -199,3 +199,26 @@ test('Expansionsventil-Größe: zu klein steht am Anschlag, zu groß am Sitz, pa
   const ref = I.ueberhitzungReferenz(e);
   assert.ok([130, 200].includes(ref.par.kap), `Planungsbüro wählt ${ref.par.kap}`);
 });
+
+test('Einregeln 0.9.4: Abtau-Staffelung, Lüfterregelung und Mitteldruck', () => {
+  // gleichzeitiges Abtauen: Heizstäbe aller Möbel zusammen → deutlich höhere Lastspitze
+  const e = einsatz(1), basis = { sp: e.teV + 2, nz: 1.5, delay: 90, kp: 25, tn: 120 };
+  const gleich = I.saugdruckSim(e, { ...basis, staffel: 0 }, { dt: 5 }), versetzt = I.saugdruckSim(e, { ...basis, staffel: 2 }, { dt: 5 });
+  assert.ok(new Set(gleich.gruppenAbtau).size === 1 && new Set(versetzt.gruppenAbtau).size === versetzt.gruppenAbtau.length);
+  assert.ok(gleich.spitze > versetzt.spitze * 1.4 && gleich.kosten > versetzt.kosten);
+  assert.equal(I.werkseinstellung(e).staffel, 0);
+  // Booster: Mitteldruck zu tief → MT-Expansionsventile ohne Druckgefälle, zu hoch → Sicherheitsventil bzw. HD-Ventil im Winter
+  const ref = I.rueckkuehlungReferenz(e);
+  assert.ok(ref.mangelH === 0 && !ref.svProblem && ref.par.pMD >= 31 && ref.par.pMD <= 40);
+  assert.ok(I.rueckkuehlung(e, { dT: 5, pMD: 30 }).mangelH > 0);
+  assert.ok(I.rueckkuehlung(e, { dT: 5, pMD: 42 }).svProblem);
+  assert.equal(I.bewerteRueckkuehlung(e, ref.par, ref).wert, 100);
+  // Lüfter: zu kleiner Abstand kostet Lüfterstrom, zu großer Verdichterstrom
+  const klein = I.rueckkuehlung(e, { ...ref.par, dT: 2 }), gross = I.rueckkuehlung(e, { ...ref.par, dT: 15 });
+  assert.ok(klein.energie > ref.energie && gross.energie > ref.energie);
+  assert.ok(klein.punkte.at(-1).luefter > gross.punkte.at(-1).luefter);
+  // Verbund R513A: Mindest-Verflüssigung zu tief → Expansionsventile hungern im Winter
+  const v = einsatz(2), rv = I.rueckkuehlungReferenz(v);
+  assert.equal(v.medium, 'R513A');
+  assert.ok(I.rueckkuehlung(v, { dT: 6, tcMin: 20 }).punkte[0].probleme.includes('eev') && rv.par.tcMin > 20);
+});

@@ -312,7 +312,7 @@
         <button class="secondary" data-reset>🗑 Profil und Spielstände löschen</button>
         <button class="primary" data-ok>Zurück</button>
       </div>
-      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.9.3'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
+      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.9.4'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
       const neu = () => { sichern(EINSTELLUNG, einstellungen); einstellungsSeite(zurueck); };
       el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; neu(); };
       el.querySelector('[data-haptik]').onclick = () => { einstellungen.haptik = !einstellungen.haptik; neu(); };
@@ -803,9 +803,9 @@
   // Startvorschlag „eines Kollegen“ für eigenständige Aufträge: knapp daneben (je eine Nummer kleiner, kleinerer Wärmeübertrager, ohne Parallelverdichter)
   const kleiner = l => l.map(v => ({ k: Math.max(0, v.k - 1), fu: v.fu }));
   const kollegenVorschlag = d => ({ verdichter: kleiner(d.verdichter), verfluessiger: Math.max(0, d.verfluessiger - 2) });
-  const kollegenVorschlagBooster = d => ({ mt: kleiner(d.mt), lt: kleiner(d.lt), pv: null, gk: Math.max(0, d.gk - 1), hpv: d.hpv });
+  const kollegenVorschlagBooster = d => ({ mt: kleiner(d.mt), lt: kleiner(d.lt), pv: null, gk: Math.max(0, d.gk - 1), hpv: d.hpv, ej: null, wrg: null });
   const mbModell = () => G.mbModell || (G.mbModell = G.maschinenraum.erstelleBooster(G.kpModell || (G.kpModell = G.kreisprozess.erstelle(root.RohrKreisprozessDaten))));
-  const boosterText = d => { const B = G.maschinenraum.BOOSTER; return `MT ${d.mt.map(v => B.mt[v.k].id + (v.fu ? ' + FU' : '')).join(' · ')}${d.lt.length ? ` | LT ${d.lt.map(v => B.lt[v.k].id + (v.fu ? ' + FU' : '')).join(' · ')}` : ''} | ${d.pv == null ? 'Bypassventil' : 'Parallelverdichter ' + B.pv[d.pv].id} | ${B.gk[d.gk].id} | ${B.hpv[d.hpv].id}`; };
+  const boosterText = d => { const B = G.maschinenraum.BOOSTER; return `MT ${d.mt.map(v => B.mt[v.k].id + (v.fu ? ' + FU' : '')).join(' · ')}${d.lt.length ? ` | LT ${d.lt.map(v => B.lt[v.k].id + (v.fu ? ' + FU' : '')).join(' · ')}` : ''} | ${d.pv == null ? 'Bypassventil' : 'Parallelverdichter ' + B.pv[d.pv].id} | ${B.gk[d.gk].id} | ${B.hpv[d.hpv].id}${d.ej != null && d.pv != null ? ` | ${B.ej[d.ej].id}` : ''}${d.wrg != null ? ` | ${B.wrg[d.wrg].id}` : ''}`; };
   const kgs = v => `${zahl(v, 3)} kg/s`;
 
   /** CO₂-Booster auslegen. kontext: { art: 'endlos' } oder { art: 'auftrag', seed } */
@@ -814,14 +814,15 @@
     const B = G.maschinenraum.BOOSTER, A = G.maschinenraum.ANNAHMEN, MB = mbModell();
     const endlos = kontext.art === 'endlos';
     const auftrag = endlos ? spiel.mrAuftrag('BOOSTER') : G.maschinenraum.boosterAuftrag(kontext.seed);
-    const cache = MB.vorberechnen(auftrag), ref = MB.referenz(auftrag), m = endlos ? spiel.maschine('BOOSTER') : null;
+    const ref = MB.referenz(auftrag), cache = ref.cache, m = endlos ? spiel.maschine('BOOSTER') : null;
     const d = JSON.parse(JSON.stringify(vorgabe || (endlos ? (m.eigen && m.design ? m.design : ref.design)
       : kollegenVorschlagBooster(ref.design))));
     const eingebaut = endlos ? JSON.stringify(d) : null;
     const sI = Math.max(0, auftrag.zustaende.findIndex(z => z.q_ === 3 && z.tag && !z.hitze));
     const hI = auftrag.zustaende.findIndex(z => z.hitze);
     const zeichnen = () => {
-      const b = MB.bewerte(auftrag, d, cache), bps = cache[d.gk][d.pv == null ? 0 : d.pv + 1], bp = bps[sI];
+      const b = MB.bewerte(auftrag, d, cache), bps = MB.punkte(auftrag, cache, d), bp = bps[sI];
+      const ejHitze = bps[hI] && bps[hI].ejAnteil > 0 ? bps[hI].e.omega : 0;
       const gruppe = (key, katalog, min, max, titel, bedarf) => `
         <h2>${titel} (${d[key].length} von ${max})</h2>
         <p class="hinweis-klein">Sommer-Tag: nötig ${kgs(bedarf)} · ${key === 'mt' ? `Ansauggas ${zahl(bp.e.rhoMT, 0)} kg/m³ (Mischung mit LT-Druckgas${d.pv == null ? ' und Flashgas' : ''})` : `Sauggas ${zahl(bp.e.rhoLT, 0)} kg/m³ bei ${auftrag.teLT} °C`}</p>
@@ -847,6 +848,13 @@
         <h2>Flashgas</h2>
         <p class="hinweis-klein">Am Hitzetag ${zahl(flashHitze * 100, 0)} % Flashgas im Sammler. Ein Parallelverdichter (mit FU) saugt es bei 35 bar ab, sonst geht es über das Bypassventil zur MT-Saugseite.</p>
         <div class="groessen"><button class="groesse${d.pv == null ? ' aktiv' : ''}" data-pv="-1">Bypass<small>inklusive</small></button>${B.pv.map((x, i) => `<button class="groesse${d.pv === i ? ' aktiv' : ''}" data-pv="${i}">${x.id.replace('CP ', '')} m³/h<small>${eur(x.preis)}</small></button>`).join('')}</div>
+        <h2>Ejektor</h2>
+        <p class="hinweis-klein">Der Hochdruck-Gasstrom treibt eine Strahlpumpe: Sie saugt MT-Sauggas an und hebt es ohne Motor auf Sammlerdruck – der Parallelverdichter schiebt es weiter. Dazu laufen die MT-Verdampfer überflutet (+${B.ejFlutK} K). Arbeitet nur, wenn der Hochdruck mindestens 20 bar über dem Sammler liegt.${d.pv == null ? ' <b>Braucht einen Parallelverdichter.</b>' : ejHitze > 0 ? ` Am Hitzetag saugt er ${zahl(ejHitze * 100, 0)} % des Treibstroms mit.` : ''}</p>
+        <div class="groessen"><button class="groesse${d.ej == null ? ' aktiv' : ''}" data-ej="-1">ohne<small>–</small></button>${B.ej.map((x, i) => `<button class="groesse${d.ej === i ? ' aktiv' : ''}" data-ej="${i}" ${d.pv == null ? 'disabled' : ''}>${x.id.replace('Ejektor ', '')}<small>${eur(x.preis)}</small></button>`).join('')}</div>
+        <h2>Wärmerückgewinnung</h2>
+        <p class="hinweis-klein">Heizlast des Markts ${zahl(auftrag.heizKW || 0, 0)} kW bei −12 °C (Heizgrenze ${B.heizung.grenzC} °C) plus Warmwasser. Wärme ersetzt Gas zu ${zahl(A.waermepreis * 100, 0)} ct/kWh – ein höherer Hochdruck liefert mehr Wärme, kostet aber Verdichterstrom.</p>
+        <div class="groessen"><button class="groesse${d.wrg == null ? ' aktiv' : ''}" data-wrg="-1">ohne<small>–</small></button>${B.wrg.map((x, i) => `<button class="groesse${d.wrg === i ? ' aktiv' : ''}" data-wrg="${i}">${x.id.replace('WRG ', '')}<small>${eur(x.preis)}</small></button>`).join('')}</div>
+        ${d.wrg != null ? `<p class="hinweis-klein">${B.wrg[d.wrg].text}.</p>` : ''}
         <h2>Gaskühler (Nennwärme bei 3 K)</h2>
         <div class="groessen">${chips('gk', B.gk, x => `${x.qNenn} kW`)}</div>
         <h2>Hochdruckventil</h2>
@@ -854,6 +862,8 @@
         <dl class="werte" style="margin-top:10px">
           <dt>Investition (inkl. Grundausstattung ${eur(B.grundausstattung)})</dt><dd>${eur(b.invest)}</dd>
           <dt>Stromkosten je Jahr</dt><dd>${eur(b.energieJahr)}</dd>
+          ${d.wrg != null ? `<dt>Wärmerückgewinnung je Jahr</dt><dd class="${b.waermeKWh >= 0.9 * b.heizKWh ? 'gut' : ''}">${zahl(b.waermeKWh / 1000, 0)} von ${zahl(b.heizKWh / 1000, 0)} MWh · −${eur(b.waermeErloes)}</dd>` : ''}
+          ${d.ej != null && d.pv != null ? `<dt>Ejektor aktiv</dt><dd>${zahl(b.ejH, 0)} h/Jahr</dd>` : ''}
           <dt>Jahresleistungszahl (SCOP)</dt><dd>${zahl(b.scop, 2)}</dd>
           <dt>Transkritisch</dt><dd>${zahl(b.transH, 0)} h/Jahr · bis ${zahl(b.pMax, 0)} bar</dd>
           <dt>Gaskühleraustritt Hitzetag</dt><dd>${zahl(b.zustaende[hI].tGK, 1)} °C</dd>
@@ -879,7 +889,9 @@
         el.querySelectorAll('[data-fu]').forEach(x => x.onclick = () => neu(() => { const l = d[x.dataset.g], i = +x.dataset.fu, an = !l[i].fu; l.forEach(v => { v.fu = false; }); l[i].fu = an; }));
         el.querySelectorAll('[data-weg]').forEach(x => x.onclick = () => neu(() => { d[x.dataset.g].splice(+x.dataset.weg, 1); }));
         el.querySelectorAll('[data-neu]').forEach(x => x.onclick = () => neu(() => { d[x.dataset.g].push({ k: Math.min(3, kat(x.dataset.g).length - 1), fu: false }); }));
-        el.querySelectorAll('[data-pv]').forEach(x => x.onclick = () => neu(() => { d.pv = +x.dataset.pv < 0 ? null : +x.dataset.pv; }));
+        el.querySelectorAll('[data-pv]').forEach(x => x.onclick = () => neu(() => { d.pv = +x.dataset.pv < 0 ? null : +x.dataset.pv; if (d.pv == null) d.ej = null; }));
+        el.querySelectorAll('[data-ej]').forEach(x => x.onclick = () => neu(() => { d.ej = +x.dataset.ej < 0 ? null : +x.dataset.ej; }));
+        el.querySelectorAll('[data-wrg]').forEach(x => x.onclick = () => neu(() => { d.wrg = +x.dataset.wrg < 0 ? null : +x.dataset.wrg; }));
         el.querySelectorAll('[data-feld]').forEach(x => x.onclick = () => neu(() => { d[x.dataset.feld] = +x.dataset.i; }));
         const u = el.querySelector('[data-uebernehmen]');
         if (u) u.onclick = () => { const r = spiel.setzeMaschine('BOOSTER', d); if (r.ok) { klack(2); toast(`Booster umgebaut · ${r.kosten > 0 ? '−' : '+'}${eur(Math.abs(r.kosten))}`); speichern(); hud(); neueWissenMelden(); schliesseOverlay(); } else toast(r.grund, 'warn'); };
@@ -921,9 +933,9 @@
   function maschinenraumErgebnis(auftrag, design, b, ref, art = 'verbund') {
     const K = G.maschinenraum.KATALOG, n = G.maschinenraum.note(b, ref.bewertung);
     const booster = art === 'booster';
-    const pv = G.profil.verbucheMaschinenraum(profil, { seed: auftrag.seed, art, note: n.note, gueltig: b.gueltig, pv: booster && design.pv != null,
+    const pv = G.profil.verbucheMaschinenraum(profil, { seed: auftrag.seed, art, note: n.note, gueltig: b.gueltig, pv: booster && design.pv != null, wrg: booster && design.wrg != null,
       fu: booster ? [...design.mt, ...design.lt].some(v => v.fu) : design.verdichter.some(v => v.fu), nPlus1Gefordert: auftrag.nPlus1 });
-    profil.wissen = Array.from(new Set([...profil.wissen, 'verdichter', 'fu', 'schaltspiele', 'lcc', 'dauerlinie', ...(booster ? ['booster', 'gaskuehler', 'hochdruckventil', 'flashgas', 'kritischer_punkt', ...(design.pv != null ? ['parallelverdichter'] : [])] : ['verfluessiger']), ...(auftrag.nPlus1 ? ['redundanz'] : [])]));
+    profil.wissen = Array.from(new Set([...profil.wissen, 'verdichter', 'fu', 'schaltspiele', 'lcc', 'dauerlinie', ...(booster ? ['booster', 'gaskuehler', 'hochdruckventil', 'flashgas', 'kritischer_punkt', ...(design.pv != null ? ['parallelverdichter'] : []), ...(design.ej != null && design.pv != null ? ['ejektor'] : []), ...(design.wrg != null ? ['waermerueckgewinnung'] : [])] : ['verfluessiger']), ...(auftrag.nPlus1 ? ['redundanz'] : [])]));
     profilSpeichern();
     const nk = n.note.replace('+', ''), opt = ref.design;
     overlay(`<div class="eyebrow">MASCHINENRAUM · ${booster ? 'CO₂-BOOSTER · ' : ''}JAHRESERGEBNIS</div>
@@ -936,6 +948,7 @@
         ${booster ? `<tr><td>davon Grundausstattung (Sammler, Bypassventil, Sicherheit)</td><td>${eur(G.maschinenraum.BOOSTER.grundausstattung)}</td></tr>` : ''}
         <tr><td>Strom (${G.maschinenraum.ANNAHMEN.jahre} Jahre, SCOP ${zahl(b.scop, 2)})</td><td>${eur(b.energieJahr * G.maschinenraum.ANNAHMEN.jahre)}</td></tr>
         <tr><td>Wartung</td><td>${eur(b.wartung * G.maschinenraum.ANNAHMEN.jahre)}</td></tr>
+        ${b.waermeErloes > 0 ? `<tr><td>Wärmerückgewinnung (${zahl(b.waermeKWh / 1000, 0)} MWh/Jahr ersetzen Gas)</td><td class="plus">−${eur(b.waermeErloes * G.maschinenraum.ANNAHMEN.jahre)}</td></tr>` : ''}
         ${b.strafe > 0 ? `<tr><td>Risiken (Mangel, Verschleiß, N+1)</td><td class="minus">${eur(b.strafe)}</td></tr>` : ''}
         <tr class="summe"><td>Lebenszykluskosten</td><td>${eur(b.lcc)}</td></tr>
       </table>
@@ -1348,6 +1361,7 @@
           <div class="meldung"><span>${z.laeuft ? '🛢️ Sammlerstand (Anzeige)' : '🔘 Druck im Stillstand'}</span><b>${z.laeuft ? `${zahl(L, 0)} %` : `${zahl(p, 1)} bar abs.`}</b>${z.laeuft ? `<div class="balken sammler"><i style="width:${Math.round(L)}%"></i></div>` : ''}</div>
           <div class="meldung"><span>👁 Schauglas</span><b>${!z.laeuft ? '–' : L < 10 ? '🫧 Blasen' : 'klar'}</b></div>
         </div>
+        <div class="fb-bericht" data-fbf></div>
         <h2>Flasche</h2><div class="groessen"><button class="groesse${phase === 'gas' ? ' aktiv' : ''}" data-ph="gas">gasförmig<small>Ventil oben, langsam</small></button><button class="groesse${phase === 'fluessig' ? ' aktiv' : ''}" data-ph="fluessig">flüssig<small>Steigrohr, schnell</small></button></div>
         <h2>Anschluss</h2><div class="groessen"><button class="groesse${anschluss === 'fluessig' ? ' aktiv' : ''}" data-an="fluessig">Sammler / Flüssigkeitsseite</button><button class="groesse${anschluss === 'saug' ? ' aktiv' : ''}" data-an="saug">Saugseite</button></div>
         <div class="raster" style="margin-top:8px">
@@ -1356,6 +1370,7 @@
         </div>
         <div class="meldung"><span>${log.slice(-3).join('<br>') || 'Anlage evakuiert, Waage tariert.'}</span></div>
         <div class="aktionen">${z.laeuft ? '' : '<button class="primary" data-start>▶ Verbund starten</button>'}<button class="${z.laeuft ? 'primary' : 'secondary'}" data-fertig>✔ Füllung abschließen</button></div>`, el => {
+        fuellFliessbild(el.querySelector('[data-fbf]'), e, z, p, phase, anschluss, log);
         el.querySelectorAll('[data-ph]').forEach(b => b.onclick = () => { klack(); phase = b.dataset.ph; zeichnen(); });
         el.querySelectorAll('[data-an]').forEach(b => b.onclick = () => { klack(); anschluss = b.dataset.an; zeichnen(); });
         el.querySelectorAll('[data-kg]').forEach(b => b.onclick = () => {
@@ -1390,6 +1405,37 @@
     zeichnen();
   }
 
+  /** Fließbild beim Befüllen: Stillstand mit Ausgleichsdruck, nach dem Start Betriebsdrücke, Sammlerstand und Schauglas */
+  function fuellFliessbild(box, e, z, pStill, phase, anschluss, log) {
+    if (!box || !G.fliessbild) return;
+    try {
+      const KP = G.kpModell || (G.kpModell = G.kreisprozess.erstelle(root.RohrKreisprozessDaten)), booster = e.art === 'booster';
+      const ks = e.straenge.slice(1, 5).map(s => s.name);
+      const cfg = { art: booster ? 'booster' : 'verbund', medium: e.medium, verdichter: e.regel.stufen.map(st => ({ name: st.id, fu: st.fu })), kuehlstellen: ks, kompakt: true };
+      const fb = G.fliessbild.erstelle(box, cfg), L = z.anzeige, tSet = e.kreis === 'TK' ? -22 : 2;
+      let w;
+      if (z.laeuft) {
+        const a = e.auftrag, te = e.teV;
+        const pr = booster ? KP.booster({ teMT: a.teMT, teMTk: a.teMT + a.dtMT, teLT: a.teLT, teLTk: a.teLT + a.dtLT, qMT: a.qTag, qLT: a.qLT, tAussen: e.tRaum })
+          : KP.verbund(e.medium, { teVerbund: te, teKuehlstelle: te + e.dT, tAussen: e.tRaum });
+        const duenn = L < 10;   // zu wenig Füllung: Gas in der Flüssigkeitsleitung, Kühlstellen hungern
+        w = { verdichter: cfg.verdichter.map((v, i) => ({ an: i < Math.max(1, Math.ceil(cfg.verdichter.length / 2)), hz: v.fu ? 40 : 50 })),
+          p0: KP.pSat(e.medium, te - (duenn ? 4 : 0)) - 1.013, t0: te - (duenn ? 4 : 0), pc: pr.pHD - 1.013, tc: booster ? (pr.transkritisch ? null : pr.tKond) : pr.tc, pm: booster ? 34 : null,
+          hpv: booster ? 45 : null, fgbv: booster ? 25 : null, sammler: L, schauglas: duenn ? 'blasen' : 'klar', mRel: 0.8, luefter: 0.5,
+          kuehlstellen: ks.map(() => ({ T: tSet + (duenn ? 6 : 1.5), soll: tSet, offen: true, eev: duenn ? 100 : 55, uh: duenn ? 14 : 6 })) };
+      } else {
+        const fl = Math.max(0, z.kg - z.kgGas);
+        w = { verdichter: cfg.verdichter.map(() => ({ an: false })), p0: pStill - 1.013, t0: null, pc: pStill - 1.013, tc: null, pm: booster ? pStill - 1.013 : null,
+          sammler: Math.min(100, fl / e.sammlerKg * 60), mRel: 0, luefter: 0, kuehlstellen: ks.map(() => ({ T: e.tRaum, soll: tSet, offen: false })),
+          alarm: e.medium === 'R744' && pStill < G.inbetriebnahme.ANNAHMEN.tripelBar && phase === 'fluessig' ? '⚠ unter 5,2 bar – Tripelpunkt!' : '' };
+      }
+      w.flasche = { anschluss, phase, text: `${zahl(z.kg, 0)} kg` };
+      w.q0 = null; w.uhr = `Befüllen · ${zeitText(z.t)} · ${z.laeuft ? 'Verbund läuft' : 'Stillstand'}`;
+      if (/Trockeneis|🔨|zeotrop/.test(log[log.length - 1] || '')) w.alarm = log[log.length - 1].slice(0, 2) + ' Störung beim Füllen';
+      fb.setze(w);
+    } catch (err) { box.remove(); }
+  }
+
   // ----- 4 Einregeln -----
   function ibnEinregeln() {
     const { e, I } = ibn;
@@ -1399,6 +1445,8 @@
       const refU = ibn.refUeber || (ibn.refUeber = I.ueberhitzungReferenz(e));
       const booster = e.art === 'booster', hatFU = e.regel.stufen.some(s => s.fu);
       const ps = I.werkseinstellung(e), pu = { sp: 6, kp: 12, tn: 15, kap: e.ventilKap }, hd = [90, 90, 90];
+      const prk = { ...I.RK.werk[booster ? 'booster' : 'verbund'] }, refRK = ibn.refRK || (ibn.refRK = I.rueckkuehlungReferenz(e));
+      const rkBewertung = () => I.bewerteRueckkuehlung(e, prk, refRK);
       const best = { saug: null, ueber: null };
       let tab = 'saug', letzteS = null, letzteU = null, hdWahl = 0;
       const live = { tempo: 900, pause: false, sim: null };
@@ -1408,16 +1456,17 @@
         <div class="live-werte" data-livewerte></div>
         <canvas class="trend live"></canvas>
         <p class="hinweis-klein">Stell die Regler unten direkt im laufenden Betrieb um und beobachte, wie die Anlage reagiert. Bewertet wird der ${m === 'saug' ? '24-Stunden' : '2-Stunden'}-Probelauf.</p></div>`;
-      const tabs = [['saug', '🧭 Saugdruck'], ['ueber', '🌡️ Überhitzung'], ...(booster ? [['hd', '📈 Hochdruck']] : [])];
+      const tabs = [['saug', '🧭 Saugdruck'], ['ueber', '🌡️ Überhitzung'], ...(booster ? [['hd', '📈 Hochdruck']] : []), ['rk', booster ? '🌀 Gaskühler & MD' : '🌀 Lüfter']];
       const stepper = (obj, key, titel, schritt, min, max, einheit, n = 1) => `<div class="stepper"><span>${titel}</span><button data-s="${key}" data-d="${-schritt}" ${obj[key] <= min ? 'disabled' : ''}>−</button><b>${zahl(obj[key], n)} ${einheit}</b><button data-s="${key}" data-d="${schritt}" ${obj[key] >= max ? 'disabled' : ''}>+</button></div>`;
-      const grenzen = { saug: { sp: [e.teV - 6, e.teV + 6], nz: [0.5, 4], delay: [10, 300], kp: [5, 100], tn: [10, 600] }, ueber: { sp: [1, 12], kp: [0.5, 20], tn: [10, 300] } };
+      const grenzen = { saug: { sp: [e.teV - 6, e.teV + 6], nz: [0.5, 4], delay: [10, 300], kp: [5, 100], tn: [10, 600] }, ueber: { sp: [1, 12], kp: [0.5, 20], tn: [10, 300] }, rk: { dT: [2, 15], tcMin: [20, 35], pMD: [28, 44] } };
       const punkteSaug = r => I.bewerteSaugdruck(r, refS), punkteUeber = r => I.bewerteUeberhitzung(r, refU);
       const hdBewertung = () => booster ? I.bewerteHochdruck(e, hd) : null;
       const gesamtPunkte = () => {
         const s = best.saug != null ? best.saug : punkteSaug(I.saugdruckSim(e, ps));
         const u = best.ueber != null ? best.ueber : punkteUeber(I.ueberhitzungSim(e, pu));
-        const l = [s, u, ...(booster ? [hdBewertung().wert] : [])];
-        return { s, u, h: booster ? l[2] : null, punkte: Math.round(l.reduce((a, b) => a + b, 0) / l.length) };
+        const h = booster ? hdBewertung().wert : null, rk = rkBewertung().wert;
+        const l = [s, u, ...(booster ? [h] : []), rk];
+        return { s, u, h, rk, punkte: Math.round(l.reduce((a, b) => a + b, 0) / l.length) };
       };
       const zeichnen = () => {
         const y = $('overlayKarte').scrollTop;
@@ -1426,6 +1475,9 @@
           inhalt = `${leitstandHtml('saug')}<p class="hinweis-klein">Der Verbundregler hält den Saugdruck (als Verdampfungstemperatur t₀). Außerhalb der neutralen Zone schaltet er nach der Verzögerung eine Stufe zu oder ab${hatFU ? ', dazwischen regelt der Frequenzumrichter per PI-Regler' : ''}. Höherer Sollwert spart Strom, aber die Kühlstellen müssen ihre Temperatur halten.</p>
             ${stepper(ps, 'sp', 'Sollwert t₀', 0.5, ...grenzen.saug.sp, '°C')}${stepper(ps, 'nz', 'Neutrale Zone ±', 0.5, ...grenzen.saug.nz, 'K')}${stepper(ps, 'delay', 'Stufenverzögerung', 10, ...grenzen.saug.delay, 's', 0)}
             ${hatFU ? `${stepper(ps, 'kp', 'FU Verstärkung Kp', 5, ...grenzen.saug.kp, '%/K', 0)}${stepper(ps, 'tn', 'FU Nachstellzeit Tn', 10, ...grenzen.saug.tn, 's', 0)}` : '<p class="hinweis-klein">Kein Frequenzumrichter: nur Stufenschaltung.</p>'}
+            <div class="ventilwahl"><span>Abtauplan (${e.regel.gruppen.length} Kühlstellen, je ${zahl(G.inbetriebnahme.ANNAHMEN.abtauDauerH * 60, 0)} min elektrisch, alle 12 h)</span>
+              <div class="raster4 raster5">${G.inbetriebnahme.ANNAHMEN.abtauStaffel.map(st => `<button class="chip${ps.staffel === st ? ' aktiv' : ''}" data-staffel="${st}">${st === 0 ? 'alle 1:00' : `+${st} h`}</button>`).join('')}</div>
+              <small>Werkseinstellung: alle Kühlstellen tauen gleichzeitig ab. Dann laufen alle Heizstäbe zusammen, danach ziehen alle Möbel gleichzeitig herunter – eine teure Lastspitze für den Leistungspreis. Gestaffelt: je Kühlstelle um die gewählte Zeit versetzt.</small></div>
             <button class="primary breit" data-lauf>▶ 24-Stunden-Probelauf</button>
             ${letzteS ? `<canvas class="trend"></canvas><p class="hinweis-klein">Gelb: t₀ · Band: neutrale Zone · Grün (rechte Achse): laufende Verdichter</p>
             <dl class="werte">
@@ -1433,6 +1485,7 @@
               <dt>Verdichterstarts</dt><dd class="${letzteS.startsMaxH > 8 ? 'schlecht' : 'gut'}">${letzteS.starts.reduce((a, b) => a + b, 0)} · max. ${letzteS.startsMaxH} /h (Grenze 8)</dd>
               <dt>Ware zu warm</dt><dd class="${letzteS.ware > 0.5 ? 'schlecht' : 'gut'}">${zahl(letzteS.ware, 1)} K·h</dd>
               <dt>Niederdruckstörungen</dt><dd class="${letzteS.lp ? 'schlecht' : 'gut'}">${letzteS.lp}</dd>
+              <dt>Lastspitze (15-min-Mittel)</dt><dd class="${letzteS.spitze > refS.ergebnis.spitze * 1.3 ? 'schlecht' : letzteS.spitze > refS.ergebnis.spitze * 1.1 ? 'knapp' : 'gut'}">${zahl(letzteS.spitze, 1)} kW · Abtau ${letzteS.gruppenAbtau.map(h => h + ':00').join(' ')}</dd>
               <dt>Regelabweichung (RMS)</dt><dd>${zahl(letzteS.rms, 2)} K</dd>
               <dt>Betriebskosten</dt><dd><b>${eur(Math.round(letzteS.kosten))} /Tag</b></dd>
               <dt>Ziel (Planungsbüro)</dt><dd>≈ ${eur(Math.round(refS.ergebnis.kosten))} /Tag</dd>
@@ -1454,6 +1507,22 @@
               <dt>Ventil am Anschlag (100 %)</dt><dd class="${letzteU.anschlagAnteil > 0.1 ? 'schlecht' : letzteU.anschlagAnteil > 0.05 ? 'knapp' : 'gut'}">${zahl(letzteU.anschlagAnteil * 100, 0)} % der Zeit</dd>
               <dt>Punkte (bester Lauf)</dt><dd>${punkteUeber(letzteU)} (${best.ueber})</dd>
             </dl>` : '<p class="hinweis-klein">Werkseinstellung: 6 K, Kp 12 %/K, Tn 15 s. Der Probelauf enthält ein Abtauende (Volllast) und ab Minute 85 den Ladenschluss mit Nachtrollos (Teillast).</p>'}`;
+        } else if (tab === 'rk') {
+          const b = rkBewertung(), A2 = I.RK;
+          const prob = { eev: 'EEV: zu wenig Δp', hpv: 'HD-Ventil: zu wenig Δp' };
+          inhalt = `<p class="hinweis-klein">${booster
+            ? `Die Gaskühler-Lüfter halten den Austritt einen Abstand über der Außenluft. Kleiner Abstand senkt den Hochdruck, aber Lüfterleistung wächst mit der Drehzahl hoch drei. Der <b>Mitteldruck</b> im Sammler ist der zweite Hebel: höher entlastet den Parallelverdichter, braucht aber Abstand zum Sicherheitsventil (${A2.sicherheitsventil} bar) und im Winter genug Druckgefälle am Hochdruckventil (≥ ${A2.dpHPV} bar). Die MT-Expansionsventile brauchen ≥ ${A2.dpEEV} bar über dem Saugdruck.`
+            : `Die Verflüssiger-Lüfter halten die Verflüssigung einen Abstand über der Außenluft. Kleiner Abstand senkt den Verflüssigungsdruck und spart Verdichterstrom, aber Lüfterleistung wächst mit der Drehzahl hoch drei. Im Winter begrenzt der <b>Mindest-Verflüssigungsdruck</b>: Die Expansionsventile brauchen ≥ ${A2.dpEEV} bar Druckgefälle, sonst hungern die Kühlstellen.`}</p>
+            ${stepper(prk, 'dT', booster ? 'Abstand Gaskühler' : 'Abstand Verflüssigung', 1, ...grenzen.rk.dT, 'K', 0)}
+            ${booster ? stepper(prk, 'pMD', 'Mitteldruck Sammler', 1, ...grenzen.rk.pMD, 'bar', 0) : stepper(prk, 'tcMin', 'Mindest-Verflüssigung', 1, ...grenzen.rk.tcMin, '°C', 0)}
+            <table class="posten rk"><tr><td><b>Außen</b></td><td><b>Verdichter</b></td><td><b>Lüfter</b></td><td><b>Hochdruck</b></td></tr>
+              ${b.punkte.map(x => `<tr class="${x.probleme.length ? 'schlecht' : ''}"><td>${x.ta} °C · ${zahl(x.h, 0)} h</td><td>${zahl(x.pel, 1)} kW</td><td>${zahl(x.luefter, 2)} kW</td><td>${zahl(x.pHD, 1)} bar${x.probleme.length ? `<br><small class="minus">${x.probleme.map(q => prob[q]).join(', ')}</small>` : ''}</td></tr>`).join('')}</table>
+            <dl class="werte">
+              <dt>Strom Verdichter + Lüfter</dt><dd>${zahl(b.energie / 1000, 1)} MWh/Jahr</dd>
+              <dt>Ziel (Planungsbüro)</dt><dd>≈ ${zahl(refRK.energie / 1000, 1)} MWh/Jahr</dd>
+              ${b.svProblem ? `<dt>Sicherheitsventil</dt><dd class="schlecht">Mitteldruck zu nah an ${A2.sicherheitsventil} bar – es bläst ab</dd>` : ''}
+              ${b.mangelH > 0 ? `<dt>Kühlstellen unterversorgt</dt><dd class="schlecht">${zahl(b.mangelH, 0)} h/Jahr</dd>` : ''}
+              <dt>Punkte</dt><dd>${b.wert}</dd></dl>`;
         } else {
           const b = hdBewertung(), pkt = b.punkte[hdWahl];
           inhalt = `<p class="hinweis-klein">Über dem kritischen Punkt (31 °C) gibt es keine Verflüssigung mehr. Hochdruck und Gaskühleraustritt sind unabhängig, und der Regler braucht eine Kennlinie: Welcher Hochdruck bei welcher Austrittstemperatur? Zu niedrig bricht die Kälteleistung ein, zu hoch kostet Verdichterarbeit.</p>
@@ -1476,11 +1545,12 @@
           });
           if (tab === 'saug' || tab === 'ueber') leitstandStarten(el.querySelector('.leitstand'), e, tab, tab === 'saug' ? ps : pu, live); else stopTakt();
           el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
-            klack(); const o = tab === 'saug' ? ps : pu, k = b.dataset.s, [mi, ma] = grenzen[tab][k];
+            klack(); const o = tab === 'saug' ? ps : tab === 'rk' ? prk : pu, k = b.dataset.s, [mi, ma] = grenzen[tab][k];
             o[k] = Math.round(Math.min(ma, Math.max(mi, o[k] + +b.dataset.d)) * 10) / 10; zeichnen();
           });
           el.querySelectorAll('[data-hd]').forEach(b => b.onclick = ev => { ev.stopPropagation(); klack(); const i = +b.dataset.hd; hd[i] = Math.min(120, Math.max(74, hd[i] + +b.dataset.d)); hdWahl = i; zeichnen(); });
           el.querySelectorAll('[data-kap]').forEach(b => b.onclick = () => { klack(); pu.kap = +b.dataset.kap; zeichnen(); });
+          el.querySelectorAll('[data-staffel]').forEach(b => b.onclick = () => { klack(); ps.staffel = +b.dataset.staffel; zeichnen(); });
           el.querySelectorAll('[data-hdw]').forEach(b => b.onclick = () => { hdWahl = +b.dataset.hdw; zeichnen(); });
           const l = el.querySelector('[data-lauf]');
           if (l) l.onclick = () => {
@@ -1507,14 +1577,16 @@
           if (lp) { const KP = G.kpModell, pr = hdBewertung().punkte[hdWahl].prozess; G.diagramm.zeichne(lp, { glocke: KP.glocke('R744'), kritisch: KP.kritisch('R744'), prozess: pr }); }
           el.querySelector('[data-fertig]').onclick = () => {
             const gp = gesamtPunkte();
-            ibn.daten.einregeln = { ps: { ...ps }, pu: { ...pu }, hd: hd.slice(), ...gp };
+            ibn.daten.einregeln = { ps: { ...ps }, pu: { ...pu }, hd: hd.slice(), rk: { ...prk }, ...gp };
             ibnStationFertig('einregeln', { punkte: gp.punkte, fehler: [] }, [
-              ['Saugdruckregelung', `${gp.s} Punkte · t₀ ${zahl(ps.sp, 1)} °C ±${zahl(ps.nz, 1)} K, ${ps.delay} s${hatFU ? `, Kp ${ps.kp}, Tn ${ps.tn} s` : ''}`, gp.s >= 85 ? 'gut' : gp.s >= 50 ? 'knapp' : 'schlecht'],
+              ['Saugdruckregelung', `${gp.s} Punkte · t₀ ${zahl(ps.sp, 1)} °C ±${zahl(ps.nz, 1)} K, ${ps.delay} s${hatFU ? `, Kp ${ps.kp}, Tn ${ps.tn} s` : ''}, Abtau ${ps.staffel ? `+${ps.staffel} h` : 'gleichzeitig'}`, gp.s >= 85 ? 'gut' : gp.s >= 50 ? 'knapp' : 'schlecht'],
               ['Überhitzung', `${gp.u} Punkte · Ventil ${pu.kap} %${pu.kap !== e.ventilKap ? ' (getauscht)' : ''}, ${zahl(pu.sp, 1)} K, Kp ${zahl(pu.kp, 1)}, Tn ${pu.tn} s`, gp.u >= 85 ? 'gut' : gp.u >= 50 ? 'knapp' : 'schlecht'],
               ...(booster ? [['Hochdruck-Kennlinie', `${gp.h} Punkte · ${hd.join(' / ')} bar`, gp.h >= 85 ? 'gut' : gp.h >= 50 ? 'knapp' : 'schlecht']] : []),
+              [booster ? 'Gaskühler & Mitteldruck' : 'Lüfterregelung', `${gp.rk} Punkte · Abstand ${prk.dT} K, ${booster ? `Mitteldruck ${prk.pMD} bar` : `min. ${prk.tcMin} °C`}`, gp.rk >= 85 ? 'gut' : gp.rk >= 50 ? 'knapp' : 'schlecht'],
               ['Planungsbüro Saugdruck', `t₀ ${zahl(refS.par.sp, 1)} °C ±${zahl(refS.par.nz, 1)} K, ${refS.par.delay} s${hatFU ? `, Kp ${refS.par.kp}, Tn ${refS.par.tn} s` : ''}`],
-              ['Planungsbüro Überhitzung', `Ventil ${refU.par.kap} %, ${zahl(refU.par.sp, 1)} K, Kp ${zahl(refU.par.kp, 1)}, Tn ${refU.par.tn} s`]
-            ], ['neutrale_zone', hatFU ? 'pi_regler' : null, 'expansionsventil', 'ventilgroesse', 'mss', booster ? 'hochdruck_kennlinie' : null]);
+              ['Planungsbüro Überhitzung', `Ventil ${refU.par.kap} %, ${zahl(refU.par.sp, 1)} K, Kp ${zahl(refU.par.kp, 1)}, Tn ${refU.par.tn} s`],
+              ['Planungsbüro Rückkühlung', `Abstand ${refRK.par.dT} K, ${booster ? `Mitteldruck ${refRK.par.pMD} bar` : `min. ${refRK.par.tcMin} °C`}, Abtau +${refS.par.staffel} h`]
+            ], ['neutrale_zone', hatFU ? 'pi_regler' : null, 'expansionsventil', 'ventilgroesse', 'mss', booster ? 'hochdruck_kennlinie' : null, 'abtaustaffel', 'luefterregelung', booster ? 'mitteldruck' : null]);
           };
         }, { blockiert: true });
         $('overlayKarte').scrollTop = y;
@@ -1527,7 +1599,8 @@
   function ibnProtokoll() {
     const { e, I } = ibn, g = I.gesamt(ibn.punkte), d = ibn.daten;
     const pv = G.profil.verbucheInbetriebnahme(profil, { seed: e.seed, note: g.note, punkte: ibn.punkte, art: e.art,
-      leckGefunden: !!(e.leck && d.druckprobe && d.druckprobe.gefunden), halte: d.druckprobe ? d.druckprobe.halte : 0, straenge: e.straenge.length - 1, co2: e.medium === 'R744' });
+      leckGefunden: !!(e.leck && d.druckprobe && d.druckprobe.gefunden), halte: d.druckprobe ? d.druckprobe.halte : 0, straenge: e.straenge.length - 1, co2: e.medium === 'R744',
+      staffel: d.einregeln && d.einregeln.ps ? d.einregeln.ps.staffel : 0, rk: d.einregeln ? d.einregeln.rk : 0 });
     profil.wissen = Array.from(new Set([...profil.wissen, ...ibn.wissen]));
     G.profil.pruefeWissen(profil);
     profilSpeichern();

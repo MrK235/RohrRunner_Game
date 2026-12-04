@@ -542,6 +542,31 @@ test('CO₂-Booster-Maschinenraum: Physik, Planungsbüro-Optimum, Parallelverdic
   assert.ok(klein.mangelH > 0 && !klein.gueltig);
 });
 
+test('CO₂-Booster: Ejektor und Wärmerückgewinnung', () => {
+  const KP = G.kreisprozess.erstelle(ctx.RohrKreisprozessDaten), MB = G.maschinenraum.erstelleBooster(KP);
+  const a = G.maschinenraum.boosterAuftrag(5), ref = MB.referenz(a), c = ref.cache;
+  const hI = a.zustaende.findIndex(z => z.hitze), wI = a.zustaende.reduce((m, z, i) => z.ta < a.zustaende[m].ta ? i : m, 0);
+  const basis = { ...ref.design, ej: null, wrg: null, pv: 1 };
+  // Ejektor: nur mit Parallelverdichter, am Hitzetag weniger Strom, im Winter (kleines Druckgefälle) außer Betrieb
+  assert.equal(MB.punkte(a, c, { ...basis, pv: null, ej: 1 }), MB.punkte(a, c, { ...basis, pv: null }));
+  const ej = MB.punkte(a, c, { ...basis, ej: 1 }), ohne = MB.punkte(a, c, basis);
+  assert.ok(ej[hI].ejAnteil > 0 && ej[hI].e.omega > 0 && ej[hI].cop > ohne[hI].cop);
+  assert.equal(ej[wI].ejAnteil, 0);
+  // WRG: Heizbedarf im Winter, Sommer fast nur Warmwasser; angehobener Hochdruck liefert mehr Wärme, kostet aber Strom
+  const enth = MB.punkte(a, c, { ...basis, wrg: 0 }), w80 = MB.punkte(a, c, { ...basis, wrg: 1 });
+  assert.ok(enth[wI].qH > enth[hI].qH * 5);
+  assert.ok(w80[wI].wrgNutz > enth[wI].wrgNutz && w80[wI].prozess.pHD > enth[wI].prozess.pHD && w80[wI].prozess.pHD <= 80);
+  assert.ok(w80[wI].wrgNutz <= w80[wI].qH + 1e-9);
+  const b0 = MB.bewerte(a, basis, c), b1 = MB.bewerte(a, { ...basis, wrg: 1 }, c);
+  assert.ok(b1.eKWh > b0.eKWh && b1.waermeErloes > 0 && b1.waermeKWh <= b1.heizKWh);
+  // Planungsbüro nutzt bei hohem Heizbedarf eine Wärmerückgewinnung und schlägt jede Option-Variante seines Designs
+  assert.ok(ref.design.wrg != null);
+  for (const ejx of [null, 0, 1, 2]) for (const w of [null, 0, 1, 2]) {
+    const b = MB.bewerte(a, { ...ref.design, ej: ejx, wrg: w }, c);
+    if (b.gueltig) assert.ok(b.lcc >= ref.bewertung.lcc - 1e-6);
+  }
+});
+
 test('CO₂-Booster im Endlos-Modus nach dem Umstieg', () => {
   const sp = G.spiel.erstelle(physik, G.welt.neuesSpiel(99));
   sp.starteBauabschnitt(); referenzUebernehmen(sp.state); sp.geaendert(); sp.quartal();

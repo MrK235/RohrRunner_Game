@@ -37,6 +37,8 @@
     { id: 'hochdruck_schein', icon: '🪪', titel: 'CO₂-Hochdruck-Schein', text: 'Ersten CO₂-Booster gültig ausgelegt.', mr: true, test: (p, e) => e.art === 'booster' && e.gueltig },
     { id: 'meisterbrief_booster', icon: '🥇', titel: 'Meisterbrief CO₂-Booster', text: 'Beim CO₂-Booster das Optimum gefunden.', mr: true, test: (p, e) => e.art === 'booster' && e.note === '1+' },
     { id: 'parallel_profi', icon: '🔀', titel: 'Parallelverdichter-Profi', text: 'Booster mit Parallelverdichter und Note 1 oder besser.', mr: true, test: (p, e) => e.art === 'booster' && e.pv && e.gueltig && notenRang(e.note) <= notenRang('1') },
+    { id: 'waermewende', icon: '♨️', titel: 'Wärmewende', text: 'Booster mit Wärmerückgewinnung und Note 2 oder besser: Der Markt heizt mit Abwärme.', mr: true, test: (p, e) => e.art === 'booster' && e.wrg && e.gueltig && notenRang(e.note) <= notenRang('2') },
+    { id: 'lastmanager', icon: '🕐', titel: 'Lastmanager', text: 'Inbetriebnahme mit gestaffelter Abtauung und mindestens 85 Punkten bei Lüftern bzw. Mitteldruck.', ibn: true, test: (p, e) => e.staffel > 0 && e.rk >= 85 },
     { id: 'inbetriebnehmer', icon: '🔑', titel: 'Inbetriebnehmer', text: 'Erste Inbetriebnahme mit mindestens Note 4 abgenommen.', ibn: true, test: (p, e) => notenRang(e.note) <= notenRang('4') },
     { id: 'leckjaeger', icon: '🫧', titel: 'Leckjäger', text: 'Ein Leck mit nicht mehr Halteprüfungen gefunden, als das Halbierungsverfahren braucht.', ibn: true, test: (p, e) => e.leckGefunden && e.halte <= Math.ceil(Math.log2(e.straenge + 1)) },
     { id: 'tripelpunkt', icon: '🧊', titel: 'Über dem Tripelpunkt', text: 'CO₂-Booster ohne Fehler befüllt.', ibn: true, test: (p, e) => e.co2 && e.punkte.fuellung >= 85 },

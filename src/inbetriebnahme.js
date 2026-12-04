@@ -19,7 +19,9 @@
     // Einregeln: Expansionsventil-Größen (Kapazität in % der Verdampfer-Nennleistung), Schrittauflösung 1 %
     ventilKap: [80, 130, 200, 350],
     // Einregeln
-    strompreis: 0.25, startKosten: 0.05, startsGrenze: 8, warenKosten: 15, warenGrenzeK: 4, lpAbschaltKosten: 20
+    strompreis: 0.25, startKosten: 0.05, startsGrenze: 8, warenKosten: 15, warenGrenzeK: 4, lpAbschaltKosten: 20,
+    // Leistungspreis des Netzbetreibers (Jahreshöchstlast, auf den Tag umgelegt) und Abtau-Staffelung
+    spitzeJeKW: 0.35, abtauStaffel: [0, 1, 2, 3, 4], abtauDauerH: 0.5, abtauHeizung: 1.0
   };
 
   // Typenschilder: zulässiger Druck PS der Bauteile auf der Saugseite (Spielannahme, plausible Werte)
@@ -355,7 +357,7 @@
     }
 
     // ==================== 4 Einregeln ====================
-    const WERKSEINSTELLUNG = { sp: null, nz: 0.5, delay: 20, kp: 60, tn: 20 };
+    const WERKSEINSTELLUNG = { sp: null, nz: 0.5, delay: 20, kp: 60, tn: 20, staffel: 0 };
     function werkseinstellung(e) { return { ...WERKSEINSTELLUNG, sp: e.teV - 2 }; }
     function gauss(rng) { const u = Math.max(1e-9, rng()), v = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
     function lastprofil(h) {
@@ -372,10 +374,13 @@
       const R = e.regel, dt = opt.dt || 2, dauer = (opt.stunden || 24) * 3600, rng = mulberry(e.seed * 7 + 3);
       const stufen = R.stufen, hatFU = stufen.some(s => s.fu), qd = e.q;
       const Cs = 12 * qd, totZeit = Math.round(10 / dt);   // Speichermasse Saugseite (Kältemittel, Verdampfer, Rohr)
-      const grp = R.gruppen.map(g => {
+      // Abtauplan: Werkseinstellung = alle Kühlstellen gleichzeitig; gestaffelt = je Gruppe um `staffel` Stunden versetzt
+      const grp = R.gruppen.map((g, i) => {
         const ua = 1.5 * 1.15 * g.base / (R.tSet - (R.t0n + R.dT));
-        return { ...g, ua, C: 600 * g.base, T: R.tSet + (rng() - 0.5), offen: false, rausch: 0 };
+        const abtau = par.staffel == null ? g.abtau : (1 + i * par.staffel) % 12;
+        return { ...g, abtau, ua, C: 600 * g.base, T: R.tSet + (rng() - 0.5), offen: false, rausch: 0 };
       });
+      let pel15 = 0, spitze = 0;
       let t0 = par.sp, y = 50, I = 0, fHz = 50, up = 0, down = 0, lp = 0, ware = 0, energie = 0, sumE2 = 0, n = 0;
       const an = stufen.map(() => false), seitWechsel = stufen.map(() => -1e9), starts = stufen.map(() => 0), stundenStarts = stufen.map(() => new Array(24).fill(0));
       const puffer = new Array(totZeit + 1).fill(par.sp);
@@ -383,12 +388,12 @@
       let s = 0, k = 0, qEv = 0, qV = 0, tmLetzt = par.sp;
       function schritt() {
         const h = s / 3600, prof = lastprofil(h % 24);
-        qEv = 0;
+        qEv = 0; let heiz = 0;
         for (const g of grp) {
           if (k % 30 === 0) g.rausch = klemm(g.rausch * 0.9 + gauss(rng) * 0.04, -0.2, 0.2);
-          const abtau = ((h % 12) >= g.abtau && (h % 12) < g.abtau + 0.5);
+          const abtau = ((h % 12) >= g.abtau && (h % 12) < g.abtau + A.abtauDauerH);
           const qInf = g.base * prof * (1 + g.rausch) + (abtau ? 0.3 * g.base : 0);
-          if (abtau) g.offen = false;
+          if (abtau) { g.offen = false; heiz += A.abtauHeizung * g.base; }
           else if (g.T > R.tSet + 1) g.offen = true;
           else if (g.T < R.tSet - 1) g.offen = false;
           const q = g.offen ? Math.max(0, g.ua * (g.T - (t0 + R.dT))) : 0;
@@ -400,7 +405,9 @@
         const faktor = 1 + 0.035 * (t0 - R.t0n);
         stufen.forEach((st, i) => { if (an[i]) qV += st.kW * (st.fu ? fHz / 50 : 1) * faktor; });
         t0 += (qEv - qV) * dt / Cs;
-        energie += qV / (R.cop * (1 + 0.03 * (t0 - R.t0n))) * dt / 3600;
+        const pel = qV / (R.cop * (1 + 0.03 * (t0 - R.t0n))) + heiz;   // Verdichter + elektrische Abtauheizungen
+        energie += pel * dt / 3600;
+        pel15 += (pel - pel15) * dt / 900; if (s > 1800) spitze = Math.max(spitze, pel15);   // gleitender 15-min-Mittelwert wie der Lastgangzähler
         // Messung mit Totzeit (Saugleitung, Messumformer)
         puffer.push(t0); const tm = puffer.shift(); tmLetzt = tm;
         const fehler = tm - par.sp;
@@ -439,14 +446,14 @@
       function ergebnis() {
       const startsMaxH = Math.max(...stundenStarts.map(l => Math.max(...l)));
       const ueberStarts = stundenStarts.reduce((sum, l) => sum + l.reduce((x, v) => x + Math.max(0, v - A.startsGrenze), 0), 0);
-      const kosten = energie * A.strompreis + starts.reduce((a, b) => a + b, 0) * A.startKosten + ueberStarts * 5 + ware * A.warenKosten + lp * A.lpAbschaltKosten;
-      return { verlauf, energie, starts, startsMaxH, ware, lp, rms: Math.sqrt(sumE2 / n), kosten, par };
+      const kosten = energie * A.strompreis + starts.reduce((a, b) => a + b, 0) * A.startKosten + ueberStarts * 5 + ware * A.warenKosten + lp * A.lpAbschaltKosten + spitze * A.spitzeJeKW;
+      return { verlauf, energie, starts, startsMaxH, ware, lp, rms: Math.sqrt(sumE2 / n), kosten, par, spitze, gruppenAbtau: grp.map(g => g.abtau) };
       }
       /** Momentaufnahme für das Fließbild (Leitstand) */
       function zustand() {
         const fu = stufen.findIndex(st => st.fu);
         return { s, h: s / 3600, t0, tm: tmLetzt, an: an.slice(), fHz: hatFU && an[fu] ? fHz : 0, y, qEv, qV, lp, ware, energie, starts: starts.reduce((a, b) => a + b, 0),
-          kuehlstellen: grp.map(g => ({ T: g.T, offen: g.offen, abtau: ((s / 3600 % 12) >= g.abtau && (s / 3600 % 12) < g.abtau + 0.5) })), tSet: R.tSet };
+          kuehlstellen: grp.map(g => ({ T: g.T, offen: g.offen, abtau: ((s / 3600 % 12) >= g.abtau && (s / 3600 % 12) < g.abtau + A.abtauDauerH) })), tSet: R.tSet, spitze: pel15 };
       }
       return { dt, dauer, schritt, lauf, ergebnis, zustand, verlauf, par, get s() { return s; } };
     }
@@ -459,9 +466,9 @@
     /** Planungsbüro: Koordinatensuche über die Reglerparameter */
     function saugdruckReferenz(e) {
       const sim = p => saugdruckSim(e, p, { dt: 5 }), alle = [];
-      let best = { sp: e.teV, nz: 1.5, delay: 90, kp: 25, tn: 120 }, bk = sim(best).kosten;
-      const raster = { sp: [-2, -1, 1, 2, 3, 4, 5, 6].map(d => e.teV + d), nz: [0.5, 1, 1.5, 2, 3], delay: [30, 60, 90, 150, 240], kp: [10, 25, 40, 60], tn: [30, 60, 120, 240, 400] };
-      for (const key of ['sp', 'nz', 'delay', 'kp', 'tn', 'sp']) for (const v of raster[key]) {
+      let best = { sp: e.teV, nz: 1.5, delay: 90, kp: 25, tn: 120, staffel: 2 }, bk = sim(best).kosten;
+      const raster = { sp: [-2, -1, 1, 2, 3, 4, 5, 6].map(d => e.teV + d), nz: [0.5, 1, 1.5, 2, 3], delay: [30, 60, 90, 150, 240], kp: [10, 25, 40, 60], tn: [30, 60, 120, 240, 400], staffel: A.abtauStaffel };
+      for (const key of ['staffel', 'sp', 'nz', 'delay', 'kp', 'tn', 'sp']) for (const v of raster[key]) {
         const p = { ...best, [key]: v }, k = sim(p).kosten;
         alle.push([k, p]);
         if (k < bk) { best = p; bk = k; }
@@ -564,6 +571,65 @@
       return { punkte, verlust, wert: Math.round(klemm(100 - verlust * 500, 0, 100)) };
     }
 
+    /**
+     * Rückkühlung: Lüfterregelung von Verflüssiger bzw. Gaskühler und (CO₂) Mitteldruck.
+     * Verbund par: { dT (K über Außentemperatur), tcMin (°C) } · Booster par: { dT, pMD (bar) }
+     * Kleiner Abstand = Lüfter schneller (Leistung ∝ Drehzahl³), dafür niedrigerer Hochdruck.
+     */
+    const RK = {
+      zustaende: [{ ta: -2, h: 1800, last: 0.55 }, { ta: 8, h: 3200, last: 0.7 }, { ta: 16, h: 2400, last: 0.85 }, { ta: 24, h: 1100, last: 0.95 }, { ta: 32, h: 260, last: 1 }],
+      // Lüfter auf 100 %: 3 % der Auslegungs-Wärme; dabei schafft der Wärmeübertrager bei Volllast 5 K Abstand (bei Teillast weniger)
+      luefterAnteil: 0.03, dTVoll: 5, nMin: 0.15,
+      dpEEV: 4, sicherheitsventil: 45, svAbstand: 0.9, dpHPV: 8,
+      dT: [3, 4, 5, 6, 7, 8, 10, 12, 15], tcMin: [20, 22, 24, 26, 28, 30, 35], pMD: [30, 32, 34, 36, 38, 40, 42],
+      werk: { verbund: { dT: 10, tcMin: 30 }, booster: { dT: 10, pMD: 35 } }
+    };
+    function rueckkuehlung(e, par) {
+      const a = e.auftrag, booster = e.art === 'booster', punkte = [];
+      let energie = 0, mangelH = 0;
+      const qNenn = (a.qTag + (booster ? a.qLT : 0)) * 1.4;
+      for (const z of RK.zustaende) {
+        // Abstand bei Lüfter 100 % hängt von der abzugebenden Wärme ab (geschätzt, dann nachgerechnet)
+        let dTvoll = RK.dTVoll * z.last, dTist = Math.max(par.dT, dTvoll);
+        let pel, waerme, p, probleme = [];
+        if (booster) {
+          p = KP.booster({ teMT: a.teMT, teMTk: a.teMT + a.dtMT, teLT: a.teLT, teLTk: a.teLT + a.dtLT, qMT: a.qTag * z.last, qLT: a.qLT * z.last, tAussen: z.ta, tGK: z.ta + dTist,
+            pMD: par.pMD, pvAnteil: e.design && e.design.pv != null ? 1 : 0 });
+          const b = p.betrieb; pel = b.wLT + b.wMT + b.wPV; waerme = a.qTag * z.last + a.qLT * z.last + pel;
+          if (par.pMD - b.pMT < RK.dpEEV) probleme.push('eev');
+          if (p.pHD - par.pMD < RK.dpHPV) probleme.push('hpv');
+        } else {
+          p = KP.verbund(a.medium, { teVerbund: a.teV, teKuehlstelle: a.teV + a.dT, tAussen: z.ta, tc: z.ta + dTist, tcMin: par.tcMin });
+          const q = a.qTag * z.last; pel = q / p.cop; waerme = q + pel;
+          if (p.pHD - p.pSaug < RK.dpEEV) probleme.push('eev');
+        }
+        // Drehzahl ∝ 1/Abstand (Luftmenge), Leistung ∝ Drehzahl³; hält der Mindestdruck die Verflüssigung hoch, laufen die Lüfter langsamer
+        const dTeff = booster ? Math.max(dTist, (p.tKond != null ? p.tKond : p.tGK) - z.ta) : Math.max(dTist, p.tc - z.ta);
+        const n = Math.max(RK.nMin, Math.min(1, RK.dTVoll * waerme / qNenn / dTeff));
+        const luefter = RK.luefterAnteil * qNenn * n * n * n;
+        energie += (pel + luefter) * z.h;
+        if (probleme.length) mangelH += z.h;
+        punkte.push({ ta: z.ta, h: z.h, pel, luefter, pHD: p.pHD, tc: booster ? null : p.tc, cop: p.cop, probleme });
+      }
+      const svProblem = booster && par.pMD > RK.sicherheitsventil * RK.svAbstand;
+      return { energie, mangelH, svProblem, punkte, par };
+    }
+    function rueckkuehlungReferenz(e) {
+      const booster = e.art === 'booster', liste2 = booster ? RK.pMD : RK.tcMin, key = booster ? 'pMD' : 'tcMin';
+      let best = null;
+      for (const dT of RK.dT) for (const v of liste2) {
+        const r = rueckkuehlung(e, { dT, [key]: v });
+        if (r.mangelH > 0 || r.svProblem) continue;
+        if (!best || r.energie < best.energie) best = r;
+      }
+      return best || rueckkuehlung(e, RK.werk[booster ? 'booster' : 'verbund']);
+    }
+    function bewerteRueckkuehlung(e, par, ref = rueckkuehlungReferenz(e)) {
+      const r = rueckkuehlung(e, par), mehr = r.energie / ref.energie - 1;
+      const strafe = 60 * r.mangelH / 8760 + (r.svProblem ? 40 : 0) + (r.mangelH > 0 ? 20 : 0);
+      return { ...r, ref, mehr, wert: Math.round(klemm(100 - Math.max(0, mehr) * 500 - strafe, 0, 100)) };
+    }
+
     // ==================== Gesamt ====================
     const GEWICHTE = { druckprobe: 0.2, vakuum: 0.2, fuellung: 0.2, einregeln: 0.4 };
     function gesamt(punkte) {
@@ -579,7 +645,8 @@
       saugvermoegen, evakuierStart, evakuiere, heizen, haltetest, entscheideVakuum, evakuierZielMin, bewerteVakuum, pWasser,
       fuellStart, fuelle, starte, warte, druckStillstand, sammlerWahr, bewerteFuellung, fuellZielMin, fgasPflichten,
       werkseinstellung, saugdruckStart, ueberhitzungStart, saugdruckSim, saugdruckReferenz, bewerteSaugdruck, ueberhitzungSim,
-      ueberhitzungReferenz, bewerteUeberhitzung, HD_PUNKTE, hochdruckPunkt, bewerteHochdruck, gesamt, GEWICHTE };
+      ueberhitzungReferenz, bewerteUeberhitzung, HD_PUNKTE, hochdruckPunkt, bewerteHochdruck, gesamt, GEWICHTE,
+      RK, rueckkuehlung, rueckkuehlungReferenz, bewerteRueckkuehlung };
   }
 
   G.inbetriebnahme = { ANNAHMEN, BAUTEILE, erstelle, pWasser };

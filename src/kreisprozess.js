@@ -72,10 +72,20 @@
      * Optionen: tGK = Gaskühler-/Verflüssigeraustritt (sonst Außenluft + 3 K), pvAnteil = Anteil des Flashgases,
      * den ein Parallelverdichter direkt ab Sammlerdruck verdichtet (Rest über das Bypassventil), schritt = Suchschritt Hochdruck.
      */
-    function booster({ teMT, teMTk, teLT, teLTk, qMT, qLT, tAussen, pHD = null, tGK: tGKVorgabe = null, pvAnteil = 0, schritt = 0.5 }) {
-      const m = M.R744, R = m.sammler;
+    /*
+     * Weitere Optionen (0.9.4):
+     *  pMD      Sammlerdruck (bar abs., Standard 35). Siede- und Taudaten aus der Glocke.
+     *  ejektor  { anteil, eta }: Anteil des Gaskühlerstroms als Treibstrom durch den Ejektor, Ejektorwirkungsgrad.
+     *           Der Ejektor saugt Gas von der MT-Saugseite an und hebt es auf Sammlerdruck (Saugstrom = ω · Treibstrom,
+     *           ω = η · Δh_Treib,is / Δh_Hub,is). Der Parallelverdichter verdichtet es dann ab Sammlerdruck.
+     *  wrg      { tRueck }: Wärmerückgewinnung vor dem Gaskühler, das Gas kühlt bis Heizungsrücklauf + 2 K ab.
+     *  Mit vorgegebenem Hochdruck ≥ 74 bar läuft die Anlage auch im Winter transkritisch (Wärmerückgewinnung).
+     */
+    function booster({ teMT, teMTk, teLT, teLTk, qMT, qLT, tAussen, pHD = null, tGK: tGKVorgabe = null, pvAnteil = 0, schritt = 0.5, pMD = null, ejektor = null, wrg = null }) {
+      const m = M.R744;
+      const R = pMD == null || Math.abs(pMD - m.sammler.p) < 1e-9 ? m.sammler : sammlerBei(m, pMD);
       const tGK = tGKVorgabe != null ? tGKVorgabe : tAussen + GASKUEHLER.abstandK;
-      const subkritisch = tGK <= GASKUEHLER.subkritischBisC;
+      const subkritisch = tGK <= GASKUEHLER.subkritischBisC && !(pHD != null && pHD >= 74);
       const auswerten = p => {
         let hGK, tKond = null, rhoGK;
         if (subkritisch) {
@@ -83,25 +93,47 @@
           p = satDruck(tKond); // Verflüssigungsdruck aus der Siedelinie
           hGK = bilin(m.gk.p, m.gk.t, m.gk.h, p, tKond - GASKUEHLER.unterkuehlungK); rhoGK = bilin(m.gk.p, m.gk.t, m.gk.rho, p, tKond - GASKUEHLER.unterkuehlungK);
         } else { hGK = bilin(m.gk.p, m.gk.t, m.gk.h, p, tGK); rhoGK = bilin(m.gk.p, m.gk.t, m.gk.rho, p, tGK); }
-        const x = Math.min(1, Math.max(0, (hGK - R.hl) / (R.hv - R.hl)));
         const pMT = pSat(m, teMT), pLT = pSat(m, teLT);
         const h1LT = lin(m.te, m.h1, teLT), h5LT = lin(m.te, m.h5, teLTk), h5MT = lin(m.te, m.h5, teMTk), h1MT = lin(m.te, m.h1, teMT);
         const h2LT = bilin(m.te, m.p2, m.h2, teLT, pMT), t2LT = bilin(m.te, m.p2, m.t2, teLT, pMT);
         const mLT = qLT > 0 ? qLT / (h5LT - R.hl) : 0, mMT = qMT / (h5MT - R.hl);
-        const mGes = (mLT + mMT) / (1 - x), mFlash = mGes * x;
-        // Flashgas: Anteil pvAnteil verdichtet der Parallelverdichter ab Sammlerdruck, der Rest geht über das Bypassventil zur MT-Saugseite
-        const mPV = mFlash * Math.min(1, Math.max(0, pvAnteil)), mFGBV = mFlash - mPV, mMTv = mMT + mLT + mFGBV;
-        const hMix = (mMT * h1MT + mLT * h2LT + mFGBV * R.hv) / mMTv;
+        // Ejektor: Treibstrahl entspannt von Hochdruck auf Sammlerdruck und saugt MT-Sauggas an
+        let omega = 0, ejA = 0;
+        if (ejektor && ejektor.anteil > 0 && p - R.p > 20) {
+          const dhTreib = (p - R.p) * 100 / (0.75 * rhoGK);                     // ∫v dp, kJ/kg (Näherung mittlere Dichte)
+          const uehS = uebVonH(teMT, h1MT), hEin = bilin(m.mt.te, m.mt.ueh, m.mt.hEin, teMT, uehS);
+          const dhHub = (trilin(teMT, uehS, R.p) - hEin) * m.eta;               // isentroper Hub MT-Saugdruck → Sammlerdruck
+          omega = dhHub > 0.5 ? Math.min(0.6, (ejektor.eta || 0.25) * dhTreib / dhHub) : 0;
+          ejA = Math.min(1, ejektor.anteil);
+        }
+        const fEj = omega * ejA;                                                    // Saugstrom je kg Gaskühlerstrom
+        const hEinSammler = (hGK + fEj * h1MT) / (1 + fEj);
+        const x = Math.min(1, Math.max(0, (hEinSammler - R.hl) / (R.hv - R.hl)));
+        const mGes = (mLT + mMT) / ((1 - x) * (1 + fEj)), mEj = fEj * mGes, mFlash = x * (1 + fEj) * mGes;
+        // Gas im Sammler: Anteil pvAnteil verdichtet der Parallelverdichter ab Sammlerdruck, der Rest geht über das Bypassventil zur MT-Saugseite
+        const mPV = mFlash * Math.min(1, Math.max(0, pvAnteil)), mFGBV = mFlash - mPV, mMTv = Math.max(0.05 * (mMT + mLT), mMT + mLT + mFGBV - mEj);
+        const hMix = (mMT * h1MT + mLT * h2LT + mFGBV * R.hv - mEj * h1MT) / (mMT + mLT + mFGBV - mEj > 0 ? mMT + mLT + mFGBV - mEj : 1);
         // MT-Verdichter: Eintrittsüberhitzung aus der Mischenthalpie bestimmen, dann Verdichtung
         const ueh = uebVonH(teMT, hMix);
         const h2MT = trilin(teMT, ueh, p), t2MT = trilin(teMT, ueh, p, 't2');
-        // Parallelverdichter: Sammlerdampf (Taupunkt ≈ 0 °C bei 35 bar) auf Hochdruck
-        const h2PV = mPV > 0 ? trilin(0, 0, p) : null, t2PV = mPV > 0 ? trilin(0, 0, p, 't2') : null;
-        const wLT = mLT * (h2LT - h1LT), wMT = mMTv * (h2MT - hMix), wPV = mPV > 0 ? mPV * (h2PV - R.hv) : 0;
+        // Parallelverdichter: Sammlerdampf (Taupunkt) auf Hochdruck. Tabelle reicht bis 0 °C Ansaugung (35 bar);
+        // für andere Sammlerdrücke wird die Verdichterarbeit mit ln(Druckverhältnis) umgerechnet.
+        const teR = Math.min(0, R.t), pTab = pSat(m, teR), fPV = Math.log(p / R.p) / Math.log(p / pTab);
+        const hvTab = bilin(m.mt.te, m.mt.ueh, m.mt.hEin, teR, 0);
+        const dhPV = mPV > 0 ? (trilin(teR, 0, p) - hvTab) * fPV : 0;
+        const h2PV = mPV > 0 ? R.hv + dhPV : null, t2PV = mPV > 0 ? trilin(teR, 0, p, 't2') : null;
+        const wLT = mLT * (h2LT - h1LT), wMT = mMTv * (h2MT - hMix), wPV = mPV > 0 ? mPV * dhPV : 0;
         // Dichten am Verdichtereintritt (für Hubvolumen × Liefergrad)
-        const rhoLT = lin(m.te, m.rho1, teLT), rhoMT = rhoMt(teMT, ueh), rhoPV = rhoMt(0, 0);
-        return { p, hGK, x, pMT, pLT, h1LT, h5LT, h5MT, h1MT, h2LT, t2LT, hMix, h2MT, t2MT, h2PV, t2PV, mLT, mMT, mGes, mFlash, mPV, mFGBV, mMTv,
-          wLT, wMT, wPV, rhoLT, rhoMT, rhoPV, rhoGK, tKond, ueh, cop: (qMT + qLT) / (wLT + wMT + wPV) };
+        const rhoLT = lin(m.te, m.rho1, teLT), rhoMT = rhoMt(teMT, ueh), rhoPV = rhoMt(teR, 0) * R.p / pTab;
+        // Wärmerückgewinnung: Druckgas kühlt im Plattenwärmeübertrager bis Rücklauf + 2 K ab
+        let qWRG = 0;
+        if (wrg) {
+          const hD = (mMTv * h2MT + (mPV > 0 ? mPV * h2PV : 0)) / (mMTv + mPV);
+          const hAus = bilin(m.gk.p, m.gk.t, m.gk.h, p, (wrg.tRueck != null ? wrg.tRueck : 30) + 2);
+          qWRG = Math.max(0, mGes * (hD - Math.max(hAus, hGK)));
+        }
+        return { p, hGK, x, pMT, pLT, pMD: R.p, h1LT, h5LT, h5MT, h1MT, h2LT, t2LT, hMix, h2MT, t2MT, h2PV, t2PV, mLT, mMT, mGes, mFlash, mPV, mFGBV, mMTv, mEj, omega,
+          wLT, wMT, wPV, rhoLT, rhoMT, rhoPV, rhoGK, tKond, ueh, qWRG, cop: (qMT + qLT) / (wLT + wMT + wPV) };
       };
       const satDruck = t => { // Siededruck aus der Glocke (Spalte 1 = Siedelinie)
         const g = m.glocke; let i = 0; while (i < g.length - 2 && g[i + 1][0] <= t) i++;
@@ -160,8 +192,16 @@
         transkritisch: !subkritisch, punkte: punkte.filter(x => !x.weg), linien: linien.filter(l => sichtbar.has(l[0]) && sichtbar.has(l[1])), mFlash: e.mFlash };
     }
 
+    /** Sättigungszustand im Sammler bei beliebigem Druck (aus der Glocke: [t, p', p'', h', h'']) */
+    function sammlerBei(m, p) {
+      const g = m.glocke; let i = 0; while (i < g.length - 2 && g[i + 1][1] <= p) i++;
+      const f = Math.max(0, Math.min(1, (p - g[i][1]) / (g[i + 1][1] - g[i][1])));
+      const z = k => g[i][k] + (g[i + 1][k] - g[i][k]) * f;
+      return { p, t: z(0), hl: z(3), hv: z(4) };
+    }
+
     const rhoGK = (p, t) => bilin(M.R744.gk.p, M.R744.gk.t, M.R744.gk.rho, p, t);
-    return { verbund, booster, rhoGK, glocke: medium => M[medium].glocke, kritisch: medium => M[medium].tKrit != null ? { t: M[medium].tKrit, p: M[medium].pKrit } : null, pSat: (medium, t) => pSat(M[medium], t), tSatVonP: (medium, p) => tSatVonP(M[medium], p) };
+    return { verbund, booster, rhoGK, sammlerBei: p => sammlerBei(M.R744, p), glocke: medium => M[medium].glocke, kritisch: medium => M[medium].tKrit != null ? { t: M[medium].tKrit, p: M[medium].pKrit } : null, pSat: (medium, t) => pSat(M[medium], t), tSatVonP: (medium, p) => tSatVonP(M[medium], p) };
   }
 
   /** Außentemperatur eines Quartals (Hitzewelle überschreibt) */

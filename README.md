@@ -3,11 +3,11 @@
 Knobelspiel für Android (APK und PWA) auf Basis von [RohrRunner](https://github.com/MrK235/RohrRunner).
 Du bist Kälteanlagenbauer. Ein Supermarkt wächst Bauabschnitt für Bauabschnitt, und du verlegst die Saugleitungen vom Verbund zu jeder Kühlstelle. Zu dünn heißt, die Ware wird warm. Zu dick heißt teuer, und in der Steigleitung bleibt das Öl liegen. Ziel: das perfekte Netz, besser als das Planungsbüro.
 
-Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **0.9.3**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
+Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **0.9.4**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
 
 ## Android-APK
 
-Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.9.3.apk`](dist/RohrRunner-0.9.3.apk) (Android 7.0+, ca. 450 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
+Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.9.4.apk`](dist/RohrRunner-0.9.4.apk) (Android 7.0+, ca. 450 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
 
 Die APK ist eine schlanke Hülle (WebView) um dieselben Dateien wie die Web-Version, mit nativer Vibration, Teilen-Dialog, Zurück-Taste und lokalen Bereitschafts-Benachrichtigungen (AlarmManager, übersteht Neustart; ab Android 13 fragt die App einmal nach der Erlaubnis). Sie ist mit dem **Debug-Schlüssel** `android/debug.keystore` signiert (Passwort `android`, öffentlich bekannt). Das reicht zum Installieren und Testen, für den Play Store braucht es einen eigenen Release-Schlüssel.
 
@@ -43,8 +43,8 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 | **log p,h-Diagramm** je Verbund (kW-Anzeige antippen), Jahreszeiten Winter bis Hitzetag, COP, Druckgastemperatur, CO₂-Booster transkritisch mit optimiertem Hochdruck | Kreisprozess aus CoolProp-Tabellen |
 | **Effizienzprämie aus dem Kreisprozess**: Stromersparnis durch Saugdruckanhebung bei geringem Saugverlust | gleitende Verflüssigung, Saisoneinfluss |
 | **Maschinenraum**: F-Gas-Verbund mit 2–4 Verdichtern, Frequenzumrichter und Verflüssiger auslegen, Jahresdauerlinie, Lebenszykluskosten gegen das exakte Optimum; im Endlos-Markt ab Bauabschnitt 3 und als eigener Auftrag | Liefergrad, Sauggasdichte, Wärmebilanz am Verflüssiger, Taktung, N+1 |
-| **Maschinenraum CO₂-Booster**: MT- und LT-Verdichtergruppe, Gaskühler, Hochdruckventil und optionaler Parallelverdichter; nach dem CO₂-Umstieg und als eigener Auftrag | Mitteldrucksammler, Flashgas, transkritischer Hochdruck, Ventilkapazität ∝ √(ρ·Δp) |
-| **Inbetriebnahme**: Dichtheitsprüfung mit Lecksuche, Evakuieren, Befüllen, Einregeln von Verbundregler, Expansionsventil (Ventilgröße wählen: zu klein am Anschlag, zu groß am Sitz) und Hochdruck im **Leitstand** (animiertes GLT-Fließbild, Live-Simulation im Zeitraffer, Regler im laufenden Betrieb); als eigener Einsatz, nach dem Maschinenraum und im Endlos-Markt | Gasgesetz, Leitwert und Wasserdampfdruck, Tripelpunkt, zeotrope Gemische, neutrale Zone und PI-Regler, MSS |
+| **Maschinenraum CO₂-Booster**: MT- und LT-Verdichtergruppe, Gaskühler, Hochdruckventil, optionaler Parallelverdichter, **Multi-Ejektor** und **Wärmerückgewinnung** (Heizbedarf des Markts, Wärmeerlös); nach dem CO₂-Umstieg und als eigener Auftrag | Mitteldrucksammler, Flashgas, transkritischer Hochdruck, Ventilkapazität ∝ √(ρ·Δp), Ejektor-Bilanz, Hochdruck-Anhebung für Heizwärme |
+| **Inbetriebnahme**: Dichtheitsprüfung mit Lecksuche, Evakuieren, Befüllen am Fließbild (Sammler, Schauglas, Füllflasche), Einregeln von Verbundregler mit Abtauplan, Expansionsventil (Ventilgröße wählen: zu klein am Anschlag, zu groß am Sitz) Hochdruck sowie Lüfterregelung bzw. Gaskühler & Mitteldruck im **Leitstand** (animiertes GLT-Fließbild, Live-Simulation im Zeitraffer, Regler im laufenden Betrieb); als eigener Einsatz, nach dem Maschinenraum und im Endlos-Markt | Gasgesetz, Leitwert und Wasserdampfdruck, Tripelpunkt, zeotrope Gemische, neutrale Zone und PI-Regler, MSS, Lastspitze und Leistungspreis, Lüfterleistung ∝ n³, Druckgefälle an EEV und HD-Ventil |
 | **Service**: Kundenanruf, Messkoffer (jede Messung kostet Zeit), Diagnose und Maßnahme bei 15 Störungen, davon drei am Expansionsventil (hängt zu, schließt nicht, pendelt); als Einsatz, **Tages-Störung** und Notruf im Endlos-Markt | Unterkühlung und Überhitzung deuten, Schauglas und Sammler, Filtertrockner, Hochdruckursachen, Fühler, Abtauung, Ventilplatte, Hochdruck- und Bypassventil beim CO₂-Booster |
 | **Bereitschaft**: Die betreute Anlage läuft im Hintergrund weiter. Notdienst (2 h Reaktionszeit), tägliche Wartung und Energie-Checks melden sich als **Benachrichtigung** (Android-APK, lokal geplant, kein Server; nachts 21–8 Uhr Ruhe). Bonus-Rangpunkte und Bereitschafts-Serie, verpasste Einsätze brechen die Serie | Reaktionszeiten im Kälte-Notdienst, vorbeugende Wartung, Einregeln für Effizienz |
 | **Offline-Bestenliste** (Top 10) und Tagesaufgaben-Verlauf im Profil | kein Server, kein Konto |
@@ -57,11 +57,11 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 
 **Tagesaufgabe:** Jeden Tag ein Markt, der für alle gleich ist (Seed aus dem Datum). Abgeben, Note kassieren, Ergebnis als Emoji-Raster teilen (`❄️❄️🥵🔌`). Unbegrenzt Versuche, das beste Ergebnis zählt, Tage in Folge geben eine Serie.
 
-**Profil:** Rangpunkte (1+ = 5 … 4 = 1, Tagesaufgabe doppelt) führen vom 🔧 Azubi über Geselle, Kälteanlagenbauer und Meister zum 👑 Obermeister. Dazu 40 Erfolge und eine Notenstatistik. Alles liegt lokal auf dem Gerät.
+**Profil:** Rangpunkte (1+ = 5 … 4 = 1, Tagesaufgabe doppelt) führen vom 🔧 Azubi über Geselle, Kälteanlagenbauer und Meister zum 👑 Obermeister. Dazu 42 Erfolge und eine Notenstatistik. Alles liegt lokal auf dem Gerät.
 
 **Bedienung:** Zwei Finger zoomen und verschieben das Feld, bei Zoom schiebt ein Zug auf leerer Fläche. Außerdem ＋ − ⤢ am linken Rand.
 
-**Ablauf:** Bauphase (in Ruhe planen, mit Rückgängig) → **Quartal in Betrieb nehmen** (Tag/Nacht-Simulation) → Quartalsbericht mit Abrechnung und **Planungsnote 1+ bis 6**. Die Note vergleicht die Materialkosten deines Netzes mit dem Planungsbüro. Drei Reklamationen oder ein Minus auf dem Konto beenden das Spiel. Unterwegs sammelst du **63 Wissenskarten** zur Kältetechnik.
+**Ablauf:** Bauphase (in Ruhe planen, mit Rückgängig) → **Quartal in Betrieb nehmen** (Tag/Nacht-Simulation) → Quartalsbericht mit Abrechnung und **Planungsnote 1+ bis 6**. Die Note vergleicht die Materialkosten deines Netzes mit dem Planungsbüro. Drei Reklamationen oder ein Minus auf dem Konto beenden das Spiel. Unterwegs sammelst du **68 Wissenskarten** zur Kältetechnik.
 
 ## Physik
 

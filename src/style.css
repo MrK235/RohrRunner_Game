@@ -308,3 +308,20 @@ canvas.feier { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-e
 .bt-frist { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 700; color: #ffd08a; font-variant-numeric: tabular-nums; }
 .bt-ereignis.eilig .bt-frist { color: #ff8a7a; }
 @media (prefers-reduced-motion: reduce) { .eilig, .gross-titel, .karte { animation: none !important; } }
+/* 0.9.4: Auswahlraster (Ventilgröße, Abtauplan) und Rückkühlungs-Tabelle */
+.ventilwahl { display: grid; gap: 6px; margin: 12px 0; }
+.ventilwahl > span { font-weight: 700; font-size: 13px; }
+.ventilwahl > small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.raster4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.raster4.raster5 { grid-template-columns: repeat(5, 1fr); }
+.raster4 .chip { padding: 7px 4px; text-align: center; }
+.posten.rk td { font-size: 12px; vertical-align: top; }
+.posten.rk tr.schlecht td:first-child { color: var(--red); }
+.groessen.tabs { flex-wrap: wrap; overflow: visible; }
+.groessen.tabs .groesse { flex: 1 1 40%; }
+.fb-schauglas { fill: rgba(143,227,255,.18); stroke: #dfe9eb; stroke-width: 1.2; }
+.fb-feuchte { fill: #2fd19a; opacity: .85; }
+.fb-blase { fill: #fff; opacity: .9; }
+.fb-flasche { fill: #24434c; stroke: #8fa9b0; stroke-width: 1; }
+.fb-flaschefl { fill: #ffb347; opacity: .6; }
+.fb-schlauch { fill: none; stroke: #c9d6d9; stroke-width: 1.4; stroke-dasharray: 3 2; }

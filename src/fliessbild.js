@@ -12,7 +12,8 @@
    * cfg: { art: 'verbund'|'booster', medium, verdichter: [{ name, fu }], kuehlstellen: [Namen] (höchstens 4), titel, kompakt }
    * Gibt { el, setze(w), stopp() } zurück. w (alles optional):
    *  verdichter: [{ an, hz }], p0, t0, pc, tc, pm, mKgS, q0, pel, cop, luefter (0..1), sammler (%),
-   *  hpv (%), fgbv (%), kuehlstellen: [{ T, soll, offen, abtau, eev (%), uh }], alarm: Text, uhr: Text
+   *  hpv (%), fgbv (%), kuehlstellen: [{ T, soll, offen, abtau, eev (%), uh }], alarm: Text, uhr: Text,
+   *  schauglas: 'klar'|'blasen'|null, flasche: { anschluss: 'fluessig'|'saug', phase: 'gas'|'fluessig', text } (Befüllen)
    */
   function erstelle(container, cfg) {
     const booster = cfg.art === 'booster';
@@ -67,6 +68,17 @@
       <rect x="342" y="84" width="52" height="22" fill="${FARBE.fl}" opacity=".55" clip-path="url(#fbSammlerClip)" data-sammler/>
       <text x="368" y="99" class="fb-wert" text-anchor="middle" data-t="sammler">–</text>
       <text x="368" y="115" class="fb-klein" text-anchor="middle">${booster ? 'MD-Sammler' : 'Sammler'}</text></g>`;
+    // Schauglas mit Feuchteindikator in der Flüssigkeitsleitung
+    s += `<g transform="translate(372 166)"><circle r="6" class="fb-schauglas"/><circle r="2.2" class="fb-feuchte"/>
+      <g data-blasen style="display:none">${[[-2.5, 2], [2, -1], [0.5, 3.2], [-1, -3]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.1" class="fb-blase"/>`).join('')}</g></g>
+      <text x="381" y="164" class="fb-klein">SG</text><text x="381" y="174" class="fb-wert" data-t="sg"></text>`;
+    // Füllflasche (nur beim Befüllen sichtbar): am Sammler bzw. an der Saugleitung
+    const flasche = (id, x, y, schlauch) => `<g data-flasche="${id}" style="display:none"><path d="${schlauch}" class="fb-schlauch"/>
+      <g transform="translate(${x} ${y})"><rect x="-7" y="0" width="14" height="26" rx="5" class="fb-flasche"/><rect x="-3" y="-4" width="6" height="5" rx="1" class="fb-flasche"/>
+      <rect x="-5.5" y="12" width="11" height="12.5" rx="3.5" class="fb-flaschefl" data-flfl/></g>
+      <text x="${x}" y="${y + 35}" class="fb-klein" text-anchor="middle" data-fltext></text></g>`;
+    s += flasche('fluessig', 350, 124, 'M350 120 Q350 136 360 136 H372');   // Füllventil in der Flüssigkeitsleitung
+    s += flasche('saug', 286, 160, 'M286 156 V152');
     if (booster) s += `<g transform="translate(320 92) rotate(90)">${ventil('fgbv')}</g><text x="320" y="82" class="fb-klein" text-anchor="middle">FGBV</text><text x="322" y="108" class="fb-wert" text-anchor="middle" data-t="fgbv">–</text>`;
     // Verdichter: Zylinder, Kolben, Pleuel, Kurbelscheibe
     V.forEach((v, i) => {
@@ -116,7 +128,8 @@
     const q = sel => el.querySelector(sel), qa = sel => Array.from(el.querySelectorAll(sel));
     const T = id => q(`[data-t="${id}"]`);
     const ref = {
-      fluss: qa('[data-fluss]'), luefter: qa('[data-luefter]'), sammler: q('[data-sammler]'),
+      fluss: qa('[data-fluss]'), luefter: qa('[data-luefter]'), sammler: q('[data-sammler]'), blasen: q('[data-blasen]'),
+      flasche: { fluessig: q('[data-flasche="fluessig"]'), saug: q('[data-flasche="saug"]') },
       v: V.map((_, i) => { const g = q(`[data-verdichter="${i}"]`); return { g, staebe: Array.from(g.querySelectorAll('[data-rotor] line')), x0: vx(i) + 4, kolben: g.querySelector('[data-kolben]'), pleuel: g.querySelector('[data-pleuel]'), kurbel: g.querySelector('[data-kurbel]'), led: g.querySelector('[data-led]'), cx: vx(i) + vW / 2, w: 0 }; }),
       ks: K.map((_, i) => { const g = q(`[data-ks="${i}"]`); return { g, box: g.querySelector('[data-ksbox]'), luefter: Array.from(g.querySelectorAll('[data-ksluefter]')), w: 0 }; })
     };
@@ -148,6 +161,13 @@
       });
       T('uhr').textContent = w.uhr || '';
       T('alarm').textContent = w.alarm || '';
+      T('sg').textContent = w.schauglas === 'blasen' ? '🫧' : w.schauglas === 'klar' ? 'klar' : '';
+      ref.blasen.style.display = w.schauglas === 'blasen' ? '' : 'none';
+      for (const [k, g] of Object.entries(ref.flasche)) {
+        const an = !!w.flasche && w.flasche.anschluss === k;
+        g.style.display = an ? '' : 'none';
+        if (an) { g.querySelector('[data-fltext]').textContent = w.flasche.text || ''; g.querySelector('[data-flfl]').style.display = w.flasche.phase === 'gas' ? 'none' : ''; }
+      }
       // Strömungsgeschwindigkeit der Linien (Pixel je Sekunde)
       const mRel = w.mRel != null ? w.mRel : Math.min(1.5, m / 0.3);
       zustand.ziel = { hd: mRel, fl: mRel, nass: mRel, saug: mRel, md: booster ? (w.fgbv || 0) / 100 : 0 };
@@ -179,6 +199,8 @@
         // Läuferstäbe des Motors auf derselben Welle
         r.staebe.forEach((l, j) => { const a = r.w + j * Math.PI / 3, y = 123.5 + 3.6 * Math.sin(a); l.setAttribute('y1', (y - 1).toFixed(2)); l.setAttribute('y2', (y + 1).toFixed(2)); l.style.opacity = Math.cos(a) > 0 ? 0.9 : 0.25; });
       });
+      // Blasen im Schauglas tanzen mit der Strömung
+      if (w.schauglas === 'blasen') Array.from(ref.blasen.children).forEach((c, j) => { const t = jetzt / 1000 * (2 + j * 0.7) + j; c.setAttribute('cx', (3.2 * Math.sin(t)).toFixed(2)); c.setAttribute('cy', (3.2 * Math.cos(t * 1.3)).toFixed(2)); });
       // Lüfter
       const lw = (w.luefter != null ? w.luefter : 0.7) * 9;
       zustand.luefterW = (zustand.luefterW + lw * dt * 60) % 360;

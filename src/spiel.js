@@ -413,7 +413,9 @@
         if (!v) continue;
         const mangel = v.eigen.defizitKWh > 1;
         // Ersparnis nur bei voller Leistung: ein zu kleiner Verbund spart Strom, weil er zu wenig kühlt
-        const ersparnis = mangel ? Math.min(0, (v.ref.eKWh - v.eigen.eKWh) * G.maschinenraum.ANNAHMEN.strompreis * 0.5) : (v.ref.eKWh - v.eigen.eKWh) * G.maschinenraum.ANNAHMEN.strompreis * 0.5;
+        // Netto-Energiekosten: Strom minus Erlös aus Wärmerückgewinnung (ersetzt Heizöl/Gas)
+        const AN = G.maschinenraum.ANNAHMEN, netto = x => x.eKWh * AN.strompreis - (x.waermeKWh || 0) * AN.waermepreis;
+        const ersparnis = (mangel ? Math.min(0, netto(v.ref) - netto(v.eigen)) : netto(v.ref) - netto(v.eigen)) * 0.5;
         if (Math.abs(ersparnis) >= 1) posten.push({ text: `Maschinenraum ${k === 'BOOSTER' ? 'Booster' : k}: ${ersparnis >= 0 ? 'Energieersparnis' : 'Mehrverbrauch'} gegenüber Planungsbüro (Anteil 50 %)`, betrag: Math.round(ersparnis) });
         if (mangel) { posten.push({ text: `Leistungsmangel ${k === 'BOOSTER' ? 'Booster' : k}: ${G.welt.fmt(v.eigen.defizitKWh)} kWh Kälte fehlen, Ware zu warm`, betrag: -Math.min(2500, Math.max(O.warenverlust, Math.round(v.eigen.defizitKWh * G.maschinenraum.ANNAHMEN.mangelStrafe))) /* höchstens der Warenwert eines Quartals */ }); reklamation++; wissen('verdichter'); }
         if (v.eigen.startsMax > G.maschinenraum.ANNAHMEN.startsMax) { posten.push({ text: `Verschleiß ${k === 'BOOSTER' ? 'Booster' : k}: Verdichter takten ${v.eigen.startsMax.toFixed(0)}× pro Stunde`, betrag: -150 }); wissen('schaltspiele'); }
