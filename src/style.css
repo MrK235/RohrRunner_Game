@@ -325,3 +325,15 @@ canvas.feier { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-e
 .fb-flasche { fill: #24434c; stroke: #8fa9b0; stroke-width: 1; }
 .fb-flaschefl { fill: #ffb347; opacity: .6; }
 .fb-schlauch { fill: none; stroke: #c9d6d9; stroke-width: 1.4; stroke-dasharray: 3 2; }
+/* 1.0: Kampagne */
+.kamp-knopf { background: linear-gradient(135deg, #2fd19a, #38bfe0); color: #06151a; }
+.kapitel-liste { display: grid; gap: 8px; margin: 10px 0; }
+.kapitel-akt { margin: 8px 0 0; }
+.kapitel { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; color: inherit; }
+.kapitel .kap-icon { font-size: 26px; text-align: center; }
+.kapitel .kap-text { display: grid; gap: 2px; }
+.kapitel .kap-text small { color: var(--muted); font-size: 12px; }
+.kapitel .kap-sterne { color: #ffd166; font-size: 15px; letter-spacing: 1px; white-space: nowrap; }
+.kapitel.geschafft { border-color: rgba(47,209,154,.5); }
+.kapitel.zu { opacity: .45; }
+.kamp-ergebnis b { font-size: 15px; }

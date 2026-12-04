@@ -1,6 +1,6 @@
 # RohrRunner – Gesamtkonzept
 
-> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 0.9.4**.
+> Einziges Konzeptdokument des Spiels (zusammengeführt am 02.12.2026 aus dem ursprünglichen Spielkonzept und der Ausbaustufe „Maschinenraum“). Stand des Spiels: **Version 1.0.0**.
 >
 > RohrRunner ist ein Knobelspiel für Android (APK über GitHub und PWA), abgeleitet vom Fachprogramm RohrRunner. Es ist ein Spielmodell zum Lernen und Knobeln, keine Auslegung und keine Anleitung für echte Arbeiten an Kälteanlagen.
 
@@ -106,8 +106,8 @@ Dazu kommt die Geometrie: das kürzeste rechtwinklige Netz mit klug gesetzten T-
 | --- | --- | --- |
 | **Endlos „Die Baustelle wächst“** | Markt wächst Quartal für Quartal: neue Kühlstellen, Ausbaustufen, Lasterhöhung, Umzug, Hitzewelle, Tiefkühlung, CO₂-Umstieg. Ende bei 3 Reklamationen oder Insolvenz. | ✅ |
 | **Tagesaufgabe** | täglich ein Markt für alle (Seed aus dem Datum), unbegrenzte Versuche, bestes Ergebnis zählt, Serie, Emoji-Ergebnis zum Teilen | ✅ |
-| **Kampagne „Vom Azubi zum Obermeister“** | handgemachte Lernlevel, je Kapitel **eine** neue Mechanik, führt auch in Akt II und III ein (Abschnitt 8, Phase 6) | 💡 |
-| **Service-Einsätze** | Störungssuche als Tagesaufgabe (Akt III) | 💡 |
+| **Kampagne „Vom Azubi zum Obermeister“** | handgemachte Lernlevel, je Kapitel **eine** neue Mechanik, führt auch in Akt II und III ein | ✅ 1.0 |
+| **Service-Einsätze** | Störungssuche als Tagesaufgabe (Akt III) | ✅ 0.9 |
 | **Monteur-Run** (Roguelite) | mehrere Baustellen am Stück mit Perks und Zufallsereignissen | 💭 optional, nach 1.0 |
 
 Kapitel der Kampagne (aktualisiert):
@@ -120,7 +120,9 @@ Kapitel der Kampagne (aktualisiert):
 7. CO₂-Booster
 8. Maschinenraum: Verdichterstufung
 9. Inbetriebnahme: Tripelpunkt
-10. Rechenzentrum: Glykolkreis, optional
+10. Meisterprüfung: Störungssuche (Service)
+
+Umsetzung in 1.0 (`src/kampagne.js`): Kapitel 1–7 sind feste Märkte mit platzierten Kühlstellen, Hindernissen und Kellerzellen. Sie werden wie die Tagesaufgabe gegen das Planungsbüro benotet, mit Budget = 1,6 × Referenz. Kapitel 8–10 öffnen einen festen Maschinenraum-Auftrag, eine Inbetriebnahme bzw. einen Service-Einsatz. Jedes Kapitel hat ein Briefing mit Ziel und Wissenskarten. Bestanden ist es ab Note 3: Note 1/1+ gibt ★★★, Note 2 ★★, Note 3 ★. Danach wird das nächste Kapitel frei. Rangpunkte gibt es nur für Verbesserungen, dazu die Erfolge Gesellenbrief (Akt I), Meisterbrief (alle Kapitel) und Mit Auszeichnung (30 Sterne). Ein Glykol-Kapitel (Rechenzentrum) bleibt optional.
 
 ---
 
@@ -324,6 +326,7 @@ Bewertet werden Regelgüte, Energie, Ware, Schaltspiele und Sicherheit.
 | 0.9.1 | Leitstand: animiertes R&I-Fließbild im GLT-Stil (Hubkolbenverdichter mit Kurbeltrieb, Lüfter, Strömung ∝ Massenstrom, Ventilöffnungen, Sammlerstand, Messwert-Schilder), Live-Simulation beim Einregeln mit Zeitraffer und laufendem Trend, Regler im laufenden Betrieb verstellbar; Anlage live im Verbund-Fenster; Vollbild für Fließbild, log p,h, Trends und Dauerlinie (im Hochformat automatisch quer) |
 | 0.9.2 | Bereitschaft und Polish: Die Anlage läuft im Hintergrund weiter, Notdienst, Wartung und Energie-Check als lokale Android-Benachrichtigung (Reaktionszeit, Frist, Nachtruhe, Serie, Bonus-Rangpunkte); animierte Startszene mit Zahnrädern und Kurbeltrieb, Feier-Effekt mit Klang, Übergänge, Fließbild im Einsatzbericht und im Maschinenraum-Ergebnis |
 | 0.9.3 | Expansionsventil als Herzstück: Ventilgröße bei der Inbetriebnahme wählen (Probelauf mit Abtauende und Ladenschluss, Bewertung von Zeit am Sitz und am Anschlag), drei Ventil-Störungen im Service mit eigener Prüfung (Spule, Handbetrieb), Wissenskarten Expansionsventil und Ventilgröße, Erfolg „Ventilflüsterer“; Startszene mit halbhermetischem Hubkolbenverdichter (E-Motor, Kurbelwelle, Pleuel, Ventilplatte), Verdampfer mit Ventilatoren, EEV mit Stellantrieb und Fühler, isolierte Saugleitung; Fließbild mit Motor, EEV-Antrieb, Überhitzung je Kühlstelle, gerundeten Rohren |
+| 1.0 | Kampagne & Release: Kampagne „Vom Azubi zum Obermeister“ mit 10 Kapiteln durch alle drei Akte (Briefing, Sterne, Freischaltung, 3 Erfolge), eigener Release-Schlüssel, APK als GitHub-Release, Fachprüfung der F-Gase-Annahmen (Abschnitt 10) |
 | 0.9.4 | Endausbau: Multi-Ejektor (Treibstrom aus dem Hochdruck, Sauggas auf Mitteldruck, überflutete MT-Verdampfer, nur mit Parallelverdichter) und Wärmerückgewinnung (Enthitzung, WRG bis 80/90 bar mit angehobenem Hochdruck) als Booster-Optionen; Heizwärmebedarf des Marktes (Heizgrenze 16 °C, Auslegung −12 °C, Warmwasser), Wärmeerlös 11 ct/kWh in den Lebenszykluskosten und im Endlos-Quartal; Einregeln mit Abtauplan (elektrische Abtauung, Lastspitze im 15-min-Mittel, Leistungspreis) und neuem Tab Lüfterregelung bzw. Gaskühler & Mitteldruck (Lüfterleistung ∝ Drehzahl³, Mindest-Verflüssigung für das EEV-Druckgefälle, Mitteldruck zwischen EEV, Sicherheitsventil und HD-Ventil im Winter); Befüllen mit Fließbild (Stillstandsdruck, Sammlerstand, Schauglas mit Blasen, Füllflasche am Anschluss); 3 Wissenskarten, 2 Erfolge |
 
 ### 8.2 Nächste Phasen
@@ -332,7 +335,6 @@ Reihenfolge nach Abhängigkeit: Jede Phase baut technisch auf der vorherigen auf
 
 | Phase / Version | Inhalt | Spielbares Ergebnis | Baut auf |
 | --- | --- | --- | --- |
-| **5 · 1.0 „Kampagne & Release“** | Kampagne (Abschnitt 4) als geführter Einstieg in alle drei Akte, eigener Signaturschlüssel, **APK als GitHub-Release** (kein Store), Fachprüfung der Annahmen (Abschnitt 10) | veröffentlichte 1.0 auf GitHub | 0.9.4 |
 | optional | Schaltschema-Puzzle (Expertenmodus), Ghost/Replay, Glykol-Kapitel, Monteur-Run, Kosmetik | nach Bedarf | – |
 
 Das Schaltschema-Puzzle ist bewusst optional und nach hinten gerückt. Es ist sehr aufwendig in der Bedienung auf dem Handy, und die Kältetechnik lässt sich zuerst über die Auslegung (Phasen 2–3) spielbar machen.
@@ -350,11 +352,11 @@ Das Schaltschema-Puzzle ist bewusst optional und nach hinten gerückt. Es ist se
 | Kreisprozess | eigene CoolProp-Tabellen inkl. transkritischem CO₂ (`data/kreisprozess.js`, parallel erzeugbar), Modell in `src/kreisprozess.js`, Diagramm in `src/diagramm.js` |
 | Ab Phase 2 | Verdichterpolynome, Wärmeübertrager als Approach-/ε-NTU-Modell, Jahressimulation |
 | Ab Phase 4 | dynamische Simulation mit 10–20 Hz, deterministisch über Seed |
-| Release | APK als GitHub-Release, signiert mit eigenem Schlüssel (der Debug-Schlüssel ist öffentlich). Kein Store. |
+| Release | APK als GitHub-Release, signiert mit eigenem Schlüssel (`RR_KEYSTORE`/`RR_KS_PASS`, nicht im Repository; der Debug-Schlüssel ist öffentlich und nur zum Testen). Kein Store. |
 
 ---
 
-## 10. Rechtslage F-Gase (Recherche Dezember 2026, vor dem Release am Verordnungstext prüfen)
+## 10. Rechtslage F-Gase (Recherche und Fachprüfung Dezember 2026)
 
 | Regel | Inhalt | Folge im Spiel |
 | --- | --- | --- |
@@ -362,11 +364,13 @@ Das Schaltschema-Puzzle ist bewusst optional und nach hinten gerückt. Es ist se
 | Wartungsverbot GWP ≥ 2500 (seit 2025) | frisch verboten, Recycling bis 2030 | Wissenskarte (R404A verschwand) |
 | Wartungsverbot GWP ≥ 750 (ab 2032, ortsfeste Kälteanlagen außer Kaltwassersätzen) | frisch verboten, Recycling erlaubt | trifft R448A, nicht R513A |
 | HFKW-Phase-down | Quote sinkt bis auf null | steigende Preise |
-| Dichtheitskontrollen | nach CO₂-Äquivalent | **Intervalle im Spiel sind Annahmen und müssen geprüft werden** |
+| Dichtheitskontrollen (Art. 5) | ab 5 t CO₂e alle 12 Monate, ab 50 t alle 6, ab 500 t alle 3 Monate; mit Leckage-Erkennungssystem doppelt so lange | Spiel nutzt 12/6/3 Monate ohne Erkennungssystem (Vereinfachung) |
 
 GWP (Anhang I, AR4): R513A 631 · R448A 1387 · R134a 1430 · R404A 3922 · R744 1.
 
 Quellen: [EUR-Lex 2024/573](https://eur-lex.europa.eu/eli/reg/2024/573/oj/eng), [Anhang IV](https://service.betterregulation.com/document/714979), [EU-Kommission](https://climate.ec.europa.eu/areas-action/fluorinated-greenhouse-gases/climate-friendly-alternatives-f-gases/refrigeration_en), [Forum Verlag](https://www.forum-verlag.com/fachwissen/bau-und-gebaeudemanagement/f-gase-verordnung/), [fgasprep](https://www.fgasprep.co.uk/de/topics/eu2-fgas-law/). Maßgeblich ist der Verordnungstext.
+
+**Fachprüfung zu 1.0 (04.12.2026):** Die Annahmen des Spiels wurden gegen die Verordnung (EU) 2024/573 abgeglichen: 40-kW-Grenze für gewerbliche Verbundanlagen mit GWP < 150 und die Kaskaden-Ausnahme GWP < 1500 (Anhang IV Nr. 6), Wartungsverbote GWP ≥ 2500 seit 2025 und GWP ≥ 750 ab 2032 für ortsfeste Kälteanlagen außer Kaltwassersätzen, recyceltes oder aufbereitetes Kältemittel weiter erlaubt (Art. 13), Dichtheitskontrollen nach CO₂-Äquivalent (Art. 5) und die GWP-Werte. Ergebnis: Die Spielregeln stimmen überein. Vereinfacht sind die Intervalle ohne Leckage-Erkennungssystem und die Übergangsfristen für recyceltes Kältemittel, die das Spiel nicht nennt. Einschränkung: Der Amtsblatt-Text auf EUR-Lex war aus der Build-Umgebung nicht abrufbar. Der Abgleich stützt sich auf Fachquellen ([VDI/DKV-Vortrag](https://www.vdi.de/fileadmin/pages/vdi_de/redakteure/vor_ort/bv/karlsruher-bv/2024F-GasVO_DKVKarlsruhe_230424anAlle.pdf), [Infraserv](https://www.infraserv.com/de/leistungen/facility-management/expertenwissen/f-gase/kaeltemittel/), [Westfalen](https://westfalen.com/de/de/gase-gasgemische-kaeltemittel/kaeltemittel/f-gas-verordnung), [Castel](https://castel.it/wp-content/uploads/2024/03/2024_NEW_F_GAS_Regulation_Castel.pdf), [Umweltbundesamt](https://www.umweltbundesamt.de/en/node/18612)). Das Spiel ist keine Rechtsberatung.
 
 **Spielregeln gegen Schlupflöcher:** Je Kreis gibt es genau einen Verbund. Das künstliche Aufteilen auf mehrere kleine F-Gas-Verbunde wird nicht angeboten. Steckerfertige Kühlmöbel (z. B. R290) wären eine spätere Spielidee, die eigene Regeln hat und vorher geprüft werden muss.
 
@@ -394,4 +398,4 @@ Quellen: [EUR-Lex 2024/573](https://eur-lex.europa.eu/eli/reg/2024/573/oj/eng), 
 ### 11.2 Offen
 
 1. **Name:** „RohrRunner“ oder ein eigener Spielname?
-2. **GitHub-Release:** wann die erste APK als Release veröffentlicht wird (vor 1.0 als Vorabversion?) und ob das Repository dafür öffentlich wird
+2. **Sichtbarkeit:** ob das Repository öffentlich wird, damit der Release-Link ohne GitHub-Zugang funktioniert (1.0 ist als GitHub-Release veröffentlicht)

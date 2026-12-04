@@ -121,6 +121,13 @@
     return ks;
   }
 
+  /** Kühlstelle an fester Stelle (Kampagne): Feld muss frei und unbelegt sein */
+  function neueKuehlstelleFix(state, typ, opts) {
+    if (G.netz.zellTyp(state.welt, opts.x, opts.y) !== G.ZELLE.FREI) return null;
+    if (G.netz.belegteZellen(state).has(G.netz.xy(opts.x, opts.y))) return null;
+    return neueKuehlstelle(state, typ, () => 0.5, opts);
+  }
+
   /**
    * Wendet den nächsten Bauabschnitt an. Liefert eine Liste von Meldungen
    * {titel, text, wissen?} für das Briefing.
@@ -208,5 +215,5 @@
     };
   }
 
-  G.welt = { W, H, STUFEN, TYPEN, neuesSpiel, naechsterBauabschnitt, baueStufe, findePlatz, fmt };
+  G.welt = { W, H, STUFEN, TYPEN, neuesSpiel, naechsterBauabschnitt, baueStufe, findePlatz, neueKuehlstelleFix, fmt };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

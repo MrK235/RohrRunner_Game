@@ -2,7 +2,7 @@
 (function (root) {
   const G = root.RRGame;
   const N = G.netz, eur = G.spiel.eur, fmtK = G.spiel.fmtK;
-  const SPEICHER = 'rohrrunner-game.v1', DAILY = 'rohrrunner-game.daily.v1', PROFIL = 'rohrrunner-game.profil.v1', EINSTELLUNG = 'rohrrunner-game.einstellungen.v1';
+  const SPEICHER = 'rohrrunner-game.v1', DAILY = 'rohrrunner-game.daily.v1', KAMP = 'rohrrunner-game.kampagne.v1', PROFIL = 'rohrrunner-game.profil.v1', EINSTELLUNG = 'rohrrunner-game.einstellungen.v1';
 
   const physik = G.erstellePhysik(root.RohrPhysikDaten);
   G.physikAktiv = physik;
@@ -52,7 +52,8 @@
   const canvas = $('feld'), renderer = G.render.erstelle(canvas);
   const native = root.RRNative || null;
 
-  let spiel = null, modus = 'endlos', inStart = true, blockiert = false;
+  let spiel = null, modus = 'endlos', inStart = true, blockiert = false, kampagneAktiv = null;
+  const einzel = () => modus === 'daily' || modus === 'kampagne';   // ein Markt, eine Abgabe (Tagesaufgabe, Kampagne)
   let tool = 'verlegen', gi = 2, kreisAktiv = 'NK', entwurf = null, sim = null, hervorheben = null, toastTimer = 0;
   let einstellungen = { ton: true, haptik: true };
 
@@ -105,7 +106,7 @@
   }
 
   // ---------- Speichern ----------
-  function speichern() { if (spiel) sichern(modus === 'daily' ? DAILY : SPEICHER, spiel.state); }
+  function speichern() { if (spiel) sichern(modus === 'daily' ? DAILY : modus === 'kampagne' ? KAMP : SPEICHER, spiel.state); }
   function syncWissen() {
     if (!spiel) return;
     profil.wissen = Array.from(new Set([...profil.wissen, ...spiel.state.wissen]));
@@ -156,12 +157,12 @@
   const datumKurz = iso => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
   function hud() {
     if (!spiel) return;
-    const s = spiel.state, a = spiel.analyse(), daily = modus === 'daily';
+    const s = spiel.state, a = spiel.analyse(), daily = einzel(), kamp = modus === 'kampagne' && G.kampagne.nachId[s.kapitel];
     const geld = $('hudGeld');
     geld.textContent = daily ? `Budget ${eur(s.geld)}` : eur(s.geld); geld.classList.toggle('minus', s.geld < 0);
-    $('hudWelle').textContent = daily ? `Markt ${datumKurz(s.datum)}` : `Bauabschnitt ${s.welle}`;
+    $('hudWelle').textContent = kamp ? `Kapitel ${kamp.nr} · ${kamp.titel}` : daily ? `Markt ${datumKurz(s.datum)}` : `Bauabschnitt ${s.welle}`;
     const kal = spiel.kalender();
-    $('hudPhase').textContent = `${sim ? 'BETRIEB' : daily ? 'TAGESAUFGABE' : 'BAUPHASE'}${daily ? '' : ` · Q${kal.q}/${kal.jahr}`}`;
+    $('hudPhase').textContent = `${sim ? 'BETRIEB' : kamp ? 'KAMPAGNE' : daily ? 'TAGESAUFGABE' : 'BAUPHASE'}${daily ? '' : ` · Q${kal.q}/${kal.jahr}`}`;
     $('hudStrikes').style.display = daily ? 'none' : '';
     $('hudStrikes').innerHTML = Array.from({ length: G.spiel.OEKONOMIE.maxReklamationen }, (_, i) => `<i class="${i < s.reklamationen ? 'an' : ''}"></i>`).join('');
     const tk = document.querySelector('.kreis.tk');
@@ -204,7 +205,7 @@
 
   // ---------- Hauptmenü & Unterseiten ----------
   function startbildschirm() {
-    inStart = true; schliesseSheet();
+    inStart = true; schliesseSheet(); kampagneAktiv = null;
     const saved = laden(SPEICHER), hatSpiel = saved && saved.version === 1 && saved.phase !== 'ende' && saved.welle > 0;
     const r = G.profil.rang(profil.punkte), heute = G.profil.heute(), tag = profil.daily.ergebnisse[heute], svcTagErg = profil.service.ergebnisse[heute], btL = btOffene(), btZahl = btL.length, btEilig = btL.some(e => e.eilig && e.art === 'notdienst');
     overlay(`
@@ -215,7 +216,8 @@
       <div class="meldung rang"><b>${r.icon} ${r.name}</b><span>${profil.punkte} Punkte${r.naechster ? ` · nächster Rang ab ${r.naechster.ab}` : ' · höchster Rang'} · Rekord: Bauabschnitt ${profil.besteWelle || '–'}</span><div class="balken"><i style="width:${Math.round(r.anteil * 100)}%"></i></div></div>
       <div class="aktionen">
         ${hatSpiel ? `<button class="primary" data-weiter>▶ Weiterspielen · Bauabschnitt ${saved.welle}</button>` : ''}
-        <button class="${hatSpiel ? 'secondary' : 'primary'}" data-neu>Neues Endlos-Spiel</button>
+        <button class="${hatSpiel ? 'secondary' : 'primary'} kamp-knopf" data-kampagne>🎓 Kampagne · ${kampStandText()}</button>
+        <button class="secondary" data-neu>Neues Endlos-Spiel</button>
         <button class="secondary" data-mr>⚙️ Maschinenraum-Auftrag</button>
         <div class="raster">
           <button class="secondary" data-ibn>🔑 Inbetriebnahme</button>
@@ -235,6 +237,7 @@
       const w = el.querySelector('[data-weiter]'); if (w) w.onclick = () => weiterspielen(saved);
       el.querySelector('[data-neu]').onclick = () => hatSpiel ? bestaetige('Neues Endlos-Spiel?', 'Der gespeicherte Markt geht verloren.', neuesEndlos, startbildschirm) : neuesEndlos();
       el.querySelector('[data-daily]').onclick = () => dailyStarten(false);
+      el.querySelector('[data-kampagne]').onclick = () => { klack(); kampagneSeite(); };
       el.querySelector('[data-mr]').onclick = () => { overlay('<div class="eyebrow">MASCHINENRAUM</div><h1>📐 Auftrag wird vorbereitet …</h1><p>Das Planungsbüro rechnet die beste Lösung aus.</p>', null, { blockiert: true }); setTimeout(() => zufallsAuftragOeffnen(), 30); };
       el.querySelector('[data-ibn]').onclick = () => ibnZufall();
       el.querySelector('[data-svc]').onclick = () => { klack(); svcZufall(); };
@@ -292,6 +295,7 @@
         <div class="meldung"><b>${profil.quartale}</b><span>Quartale betrieben</span></div>
         <div class="meldung"><b>${profil.spiele}</b><span>Spiele beendet</span></div>
         <div class="meldung"><b>🔥 ${profil.daily.serie || 0}</b><span>Tagesserie</span></div>
+        <div class="meldung"><b>🎓 ${K().stand(profil).bestanden}/${K().KAPITEL.length}</b><span>Kampagne · ${K().stand(profil).sterne}/${K().stand(profil).maxSterne} ★</span></div>
       </div>
       <h2>Meine Noten</h2>
       <div class="hist">${G.profil.NOTEN.map(n => `<div><span>${profil.noten[n] || 0}</span><i class="n${n.replace('+', '')}" style="height:${Math.max(3, Math.round((profil.noten[n] || 0) / max * 64))}px"></i><b>${n}</b></div>`).join('')}</div>
@@ -312,7 +316,7 @@
         <button class="secondary" data-reset>🗑 Profil und Spielstände löschen</button>
         <button class="primary" data-ok>Zurück</button>
       </div>
-      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.9.4'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
+      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '1.0.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
       const neu = () => { sichern(EINSTELLUNG, einstellungen); einstellungsSeite(zurueck); };
       el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; neu(); };
       el.querySelector('[data-haptik]').onclick = () => { einstellungen.haptik = !einstellungen.haptik; neu(); };
@@ -327,7 +331,7 @@
     overlay(`<div class="eyebrow">MENÜ</div><h1>Pause</h1>
       <div class="aktionen">
         <button class="primary" data-weiter>Weiterspielen</button>
-        ${spiel.kannNeuStarten() ? `<button class="secondary" data-neustart>↺ ${modus === 'daily' ? 'Tagesaufgabe' : `Bauabschnitt ${spiel.state.welle}`} neu starten</button>` : ''}
+        ${spiel.kannNeuStarten() ? `<button class="secondary" data-neustart>↺ ${modus === 'daily' ? 'Tagesaufgabe' : modus === 'kampagne' ? 'Kapitel' : `Bauabschnitt ${spiel.state.welle}`} neu starten</button>` : ''}
         <button class="secondary" data-anleitung>❓ Anleitung</button>
         <button class="secondary" data-wissen>📚 Wissenskarten</button>
         <button class="secondary" data-profil>🏆 Profil</button>
@@ -336,7 +340,7 @@
       </div>`, el => {
       el.querySelector('[data-weiter]').onclick = schliesseOverlay;
       const ns = el.querySelector('[data-neustart]');
-      if (ns) ns.onclick = () => bestaetige('Neu starten?', `Alle Rohre dieses ${modus === 'daily' ? 'Versuchs' : 'Bauabschnitts'} werden entfernt und der Kontostand auf den Anfang zurückgesetzt. Rohre aus früheren Bauabschnitten bleiben.`, () => {
+      if (ns) ns.onclick = () => bestaetige('Neu starten?', `Alle Rohre dieses ${einzel() ? 'Versuchs' : 'Bauabschnitts'} werden entfernt und der Kontostand auf den Anfang zurückgesetzt. Rohre aus früheren Bauabschnitten bleiben.`, () => {
         spiel.neuStarten(); schliesseSheet(); schliesseOverlay(); speichern(); hud(); toast('Neu gestartet.');
       }, menue);
       el.querySelector('[data-anleitung]').onclick = () => anleitung(menue);
@@ -389,6 +393,103 @@
       const t = el.querySelector('[data-trasse]');
       const sv = el.querySelector('[data-svc]'); if (sv) sv.onclick = () => { klack(); svcEndlos(); };
       if (t) t.onclick = () => { const r = spiel.trasseUebernehmen(); schliesseOverlay(); if (r.ok) { klack(2); toast(`Trasse in kleinster K65-Größe verlegt · ${kostenText(r.kosten)}. Jetzt dimensionieren!`); tool = 'dimension'; werkzeugLeiste(); } nachAktion(); };
+    }, { blockiert: true });
+    hud();
+  }
+
+  // ---------- Kampagne „Vom Azubi zum Obermeister“ ----------
+  const K = () => G.kampagne;
+  const sternText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+  function kampStandText() { const st = K().stand(profil); return st.bestanden ? `${st.bestanden}/${K().KAPITEL.length} · ${st.sterne} ★` : 'Vom Azubi zum Obermeister'; }
+  function kampagneSeite() {
+    inStart = true; kampagneAktiv = null;
+    const st = K().stand(profil), noten = profil.kampagne || {};
+    const akte = { I: 'Akt I · Rohrnetz', II: 'Akt II · Maschinenraum', III: 'Akt III · Inbetriebnahme & Service' };
+    let aktZuletzt = null;
+    overlay(`<div class="eyebrow">KAMPAGNE · ${st.bestanden}/${K().KAPITEL.length} KAPITEL · ${st.sterne}/${st.maxSterne} ★</div>
+      <h1>🎓 Vom Azubi zum Obermeister</h1>
+      <p class="hinweis-klein">Zehn Kapitel, jedes bringt genau eine neue Mechanik. Bestanden ab Note 3, Sterne für Note 2 (★★) und Note 1 (★★★). Das nächste Kapitel öffnet, sobald das vorige bestanden ist.</p>
+      <div class="kapitel-liste">${K().KAPITEL.map((k, i) => {
+        const frei = K().frei(profil, i), n = noten[k.id], sz = K().sterne(n);
+        const kopf = k.akt !== aktZuletzt ? `<div class="eyebrow kapitel-akt">${akte[k.akt]}</div>` : ''; aktZuletzt = k.akt;
+        return `${kopf}<button class="kapitel${frei ? '' : ' zu'}${sz ? ' geschafft' : ''}" data-kap="${k.id}" ${frei ? '' : 'disabled'}>
+          <span class="kap-icon">${frei ? k.icon : '🔒'}</span><span class="kap-text"><b>${k.nr}. ${k.titel}</b><small>${k.mechanik}</small></span>
+          <span class="kap-sterne">${sz ? sternText(sz) : n ? `Note ${n}` : frei ? 'neu' : ''}</span></button>`;
+      }).join('')}</div>
+      ${st.fertig ? '<div class="meldung erfolg"><b>🎓 Meisterbrief</b><span>Du hast die Kampagne abgeschlossen. Endlos-Modus, Tagesaufgabe und Bereitschaft warten.</span></div>' : ''}
+      <div class="aktionen"><button class="secondary" data-haupt>Hauptmenü</button></div>`, el => {
+      el.querySelectorAll('[data-kap]').forEach(b => b.onclick = () => { klack(); kapitelBriefing(K().nachId[b.dataset.kap]); });
+      el.querySelector('[data-haupt]').onclick = startbildschirm;
+    }, { blockiert: true });
+  }
+  function kapitelBriefing(k) {
+    const n = (profil.kampagne || {})[k.id];
+    const neuWissen = (k.wissen || []).filter(id => G.wissen.nachId[id]);
+    overlay(`<div class="eyebrow">KAPITEL ${k.nr} · AKT ${k.akt} · ${k.rang.toUpperCase()}</div>
+      <h1>${k.icon} ${k.titel}</h1>
+      <div class="meldung"><b>Neu: ${k.mechanik}</b><span>${k.intro}</span></div>
+      <div class="meldung erfolg"><b>🎯 Ziel</b><span>${k.ziel}${n ? `<br>Bisher bestes Ergebnis: Note ${n} ${sternText(K().sterne(n))}` : ''}</span></div>
+      ${neuWissen.map(id => wissensKarte(id)).join('')}
+      <div class="aktionen"><button class="primary" data-los>Los geht's 🔧</button><button class="secondary" data-zurueck>Zur Kapitelübersicht</button></div>`, el => {
+      el.querySelector('[data-los]').onclick = () => { klack(2); kapitelStarten(k); };
+      el.querySelector('[data-zurueck]').onclick = kampagneSeite;
+    }, { blockiert: true });
+    profil.wissen = Array.from(new Set([...profil.wissen, ...neuWissen])); profilSpeichern();
+  }
+  function kapitelStarten(k) {
+    kampagneAktiv = k.id;
+    if (k.art === 'mr') { overlay('<div class="eyebrow">KAMPAGNE · MASCHINENRAUM</div><h1>📐 Auftrag wird vorbereitet …</h1>', null, { blockiert: true }); setTimeout(() => zufallsAuftragOeffnen(K().seedFuer(k)), 30); return; }
+    if (k.art === 'ibn') { ibnZufall(K().seedFuer(k)); return; }
+    if (k.art === 'svc') { svcStarten({ seed: k.seed, opts: k.opts, datum: null, endlos: false }); return; }
+    modus = 'kampagne'; inStart = false;
+    kreisAktiv = 'NK'; tool = 'verlegen'; werkzeugLeiste(); renderer.zurueckSetzen();
+    const saved = laden(KAMP);
+    spiel = G.spiel.erstelle(physik, saved && saved.kapitel === k.id && saved.phase === 'bau' ? saved : undefined);
+    if (saved && saved.kapitel === k.id && saved.phase === 'bau') { schliesseOverlay(); hud(); toast('Dein Versuch geht weiter.'); return; }
+    overlay('<div class="eyebrow">KAMPAGNE</div><h1>📐 Der Markt wird vorbereitet …</h1>', null, { blockiert: true });
+    setTimeout(() => {
+      const info = spiel.starteKampagne(k.id);
+      spiel.state.wissen = profil.wissen.slice();
+      speichern(); schliesseOverlay(); hud();
+      toast(`Budget ${eur(info.budget)} · Planungsbüro ${eur(info.referenz)}. Verbinde alle Kühlstellen.`);
+    }, 40);
+  }
+  /** Ergebnis eines Kapitels verbuchen; liefert HTML und einen Knopf zurück zur Kampagne */
+  function kampagneVerbuchen(note) {
+    const k = K().nachId[kampagneAktiv]; if (!k) return null;
+    const pv = G.profil.verbucheKampagne(profil, { kapitel: k.id, note });
+    profilSpeichern();
+    const sz = K().sterne(note), i = K().KAPITEL.indexOf(k), naechstes = K().KAPITEL[i + 1];
+    const offen = naechstes && K().frei(profil, i + 1);
+    if (sz) feier();
+    return { k, pv, sz, naechstes: offen ? naechstes : null,
+      html: `<div class="meldung ${sz ? 'erfolg' : ''} kamp-ergebnis"><b>🎓 Kapitel ${k.nr} · ${k.titel}: ${sz ? `bestanden ${sternText(sz)}` : 'noch nicht bestanden'}</b><span>${sz ? (offen ? `Kapitel ${naechstes.nr} „${naechstes.titel}“ ist frei.` : 'Die Kampagne ist abgeschlossen – Glückwunsch zum Meisterbrief!') : 'Ab Note 3 ist das Kapitel bestanden. Versuch es gleich nochmal.'}${pv.punkte ? ` · +${pv.punkte} ⭐` : ''}</span></div>
+        ${pv.neueErfolge.map(e => `<div class="meldung erfolg"><b>${e.icon} ${e.titel}</b><span>${e.text}</span></div>`).join('')}` };
+  }
+  const kampKnoepfe = r => r ? `${r.naechstes ? `<button class="primary" data-kampweiter>▶ Kapitel ${r.naechstes.nr}: ${r.naechstes.titel}</button>` : ''}<button class="${r.naechstes ? 'secondary' : 'primary'}" data-kampliste>🎓 Kapitelübersicht</button>${r.sz < 3 ? '<button class="secondary" data-kampnochmal>↺ Kapitel wiederholen</button>' : ''}` : '';
+  function kampBinden(el, r) {
+    if (!r) return;
+    const w = el.querySelector('[data-kampweiter]'); if (w) w.onclick = () => { ibn = null; svc = null; kapitelBriefing(r.naechstes); };
+    const l = el.querySelector('[data-kampliste]'); if (l) l.onclick = () => { ibn = null; svc = null; kampagneSeite(); };
+    const n = el.querySelector('[data-kampnochmal]'); if (n) n.onclick = () => { ibn = null; svc = null; localStorage.removeItem(KAMP); kapitelStarten(r.k); };
+  }
+  function kampagneNetzAbschluss() {
+    const b = spiel.tagesErgebnis(), s = spiel.state;
+    localStorage.removeItem(KAMP);
+    const r = kampagneVerbuchen(b.note.note);
+    profil.wissen = Array.from(new Set([...profil.wissen, ...(s.wissen || [])])); profilSpeichern();
+    const nk = b.note.note.replace('+', ''), anteil = b.materialwert > 0 ? Math.min(1, b.referenz / b.materialwert) : 0;
+    const fehler = b.probleme.filter(p => p.art !== 'geraeusch');
+    overlay(`<div class="eyebrow">KAMPAGNE · KAPITEL ${r.k.nr} · ABNAHME</div><h1>${b.stoerungsfrei ? '❄️ Läuft wie geschmiert' : 'Abgabe geprüft'}</h1>
+      <div class="note"><div class="zahl n${nk}">${b.note.note}</div><div><b>${sternText(r.sz)}</b><p>${b.note.text}</p>
+        <div style="font-size:12px;color:var(--muted)">Dein Netz ${eur(b.materialwert)} · Planungsbüro ${eur(b.referenz)}</div>
+        <div class="balken"><i style="width:${(anteil * 100).toFixed(0)}%"></i></div></div></div>
+      ${fehler.slice(0, 5).map(p => `<div class="meldung"><b>${p.art === 'oel' ? '🛢️ Öl' : p.art === 'offen' ? '🔌 Offen' : p.art === 'warm' ? '🌡️ Zu warm' : '⚠ Hinweis'}</b><span>${p.text}</span></div>`).join('')}
+      ${r.html}
+      ${r.pv.aufgestiegen ? `<div class="meldung erfolg"><b>🎉 Aufstieg: ${r.pv.rangNeu.icon} ${r.pv.rangNeu.name}</b><span>Glückwunsch!</span></div>` : ''}
+      <div class="aktionen">${kampKnoepfe(r)}<button class="secondary" data-haupt>Hauptmenü</button></div>`, el => {
+      kampBinden(el, r);
+      el.querySelector('[data-haupt]').onclick = startbildschirm;
     }, { blockiert: true });
     hud();
   }
@@ -461,9 +562,9 @@
     const harte = a.probleme.filter(p => ['warm', 'offen', 'oel'].includes(p.art));
     const los = () => { schliesseOverlay(); schliesseSheet(); sim = { start: performance.now(), dauer: 6500 }; klack(2); hud(); };
     if (harte.length) {
-      overlay(`<div class="eyebrow">ACHTUNG</div><h1>${modus === 'daily' ? 'Wirklich abgeben?' : 'Wirklich in Betrieb nehmen?'}</h1>
+      overlay(`<div class="eyebrow">ACHTUNG</div><h1>${einzel() ? 'Wirklich abgeben?' : 'Wirklich in Betrieb nehmen?'}</h1>
         ${harte.slice(0, 6).map(p => `<div class="meldung"><b>${p.art === 'oel' ? '🛢️ Ölrückführung' : p.art === 'offen' ? '🔌 Nicht angeschlossen' : '🌡️ Zu warm'}</b><span>${p.text}</span></div>`).join('')}
-        <p>${modus === 'daily' ? 'Das gibt die Note 6.' : 'Das gibt Reklamationen und Vertragsstrafen.'}</p>
+        <p>${einzel() ? 'Das gibt die Note 6.' : 'Das gibt Reklamationen und Vertragsstrafen.'}</p>
         <div class="aktionen"><button class="primary" data-weiter>Weiter bauen</button><button class="secondary" data-trotzdem>Trotzdem starten</button></div>`, el => {
         el.querySelector('[data-weiter]').onclick = schliesseOverlay;
         el.querySelector('[data-trotzdem]').onclick = los;
@@ -474,6 +575,7 @@
   function simEnde() {
     sim = null;
     if (modus === 'daily') { tagesAbschluss(); return; }
+    if (modus === 'kampagne') { kampagneNetzAbschluss(); return; }
     const b = spiel.quartal();
     const pv = G.profil.verbuche(profil, b, spiel.state, spiel.state.wissen);
     const platz = b.ende ? G.profil.spielEnde(profil, spiel.state) : 0;
@@ -536,7 +638,7 @@
     const pj = G.spiel.pruefungenProJahr(f.tCO2e, f.medium.fgas), preisKg = G.spiel.kaeltemittelPreis(N.medium(st0, kreis), kal.jahr);
     const co2 = !f.medium.fgas;
     const titel = co2 ? `⚙ CO₂-Booster · ${kreisName(kreis)}-Stufe (${info.name})` : `⚙ ${kreis}-Verbund ${f.medium.name} (${info.name})`;
-    const endlos = modus !== 'daily';
+    const endlos = !einzel();
     sheet(`<div class="sheet-kopf"><h3>${titel}</h3><button class="icon-btn" data-zu>✕</button></div>
       <dl class="werte">
         <dt>Angeschlossen / gesamt</dt><dd>${zahl(e.verbundenKW)} / ${zahl(e.lastKW)} kW</dd>
@@ -938,6 +1040,7 @@
     profil.wissen = Array.from(new Set([...profil.wissen, 'verdichter', 'fu', 'schaltspiele', 'lcc', 'dauerlinie', ...(booster ? ['booster', 'gaskuehler', 'hochdruckventil', 'flashgas', 'kritischer_punkt', ...(design.pv != null ? ['parallelverdichter'] : []), ...(design.ej != null && design.pv != null ? ['ejektor'] : []), ...(design.wrg != null ? ['waermerueckgewinnung'] : [])] : ['verfluessiger']), ...(auftrag.nPlus1 ? ['redundanz'] : [])]));
     profilSpeichern();
     const nk = n.note.replace('+', ''), opt = ref.design;
+    const kr = kampagneAktiv && K().nachId[kampagneAktiv].art === 'mr' && auftrag.seed === K().seedFuer(K().nachId[kampagneAktiv]) ? kampagneVerbuchen(n.note) : null;
     overlay(`<div class="eyebrow">MASCHINENRAUM · ${booster ? 'CO₂-BOOSTER · ' : ''}JAHRESERGEBNIS</div>
       <h1>${b.gueltig ? '❄️ Ein Jahr Betrieb' : '💥 Das ging schief'}</h1>
       <div class="note"><div class="zahl n${nk}">${n.note}</div><div><b>Note</b><p>${n.text}</p>
@@ -953,12 +1056,14 @@
         <tr class="summe"><td>Lebenszykluskosten</td><td>${eur(b.lcc)}</td></tr>
       </table>
       <div class="meldung"><b>📐 Das Optimum des Planungsbüros</b><span>${booster ? boosterText(opt) : `${opt.verdichter.map(v => verdichterText(v, K)).join(' · ')} · Verflüssiger ${K.verfluessiger[opt.verfluessiger].id}`}<br>SCOP ${zahl(ref.bewertung.scop, 2)} · Schaltspiele ${zahl(ref.bewertung.startsMax)} /h · Investition ${eur(ref.bewertung.invest)}</span></div>
+      ${kr ? kr.html : ''}
       <div class="meldung"><b>${pv.punkte > 0 ? `+${pv.punkte} ⭐ Rangpunkte` : 'Keine Rangpunkte'}</b><span>Rangpunkte gibt es ab Note 2, je Auftrag einmal (oder für eine Verbesserung).</span></div>
       ${pv.aufgestiegen ? `<div class="meldung erfolg"><b>🎉 Aufstieg: ${pv.rangNeu.icon} ${pv.rangNeu.name}</b><span>Glückwunsch!</span></div>` : ''}
       ${pv.neueErfolge.map(e => `<div class="meldung erfolg"><b>${e.icon} ${e.titel}</b><span>${e.text}</span></div>`).join('')}
-      <div class="aktionen">${b.gueltig ? '<button class="primary" data-ibn>🔑 Diese Anlage in Betrieb nehmen</button>' : ''}<button class="${b.gueltig ? 'secondary' : 'primary'}" data-nochmal>Nochmal optimieren</button><button class="secondary" data-neu>Neuer Auftrag</button><button class="secondary" data-haupt>Hauptmenü</button></div>`, el => {
+      <div class="aktionen">${kampKnoepfe(kr)}${b.gueltig && !kr ? '<button class="primary" data-ibn>🔑 Diese Anlage in Betrieb nehmen</button>' : ''}<button class="${b.gueltig || kr ? 'secondary' : 'primary'}" data-nochmal>Nochmal optimieren</button>${kr ? '' : '<button class="secondary" data-neu>Neuer Auftrag</button>'}<button class="secondary" data-haupt>Hauptmenü</button></div>`, el => {
+      kampBinden(el, kr);
       el.querySelector('[data-nochmal]').onclick = () => (booster ? boosterFenster : maschinenraumFenster)({ art: 'auftrag', seed: auftrag.seed }, design);
-      el.querySelector('[data-neu]').onclick = () => zufallsAuftragOeffnen();
+      const nn = el.querySelector('[data-neu]'); if (nn) nn.onclick = () => zufallsAuftragOeffnen();
       el.querySelector('[data-haupt]').onclick = startbildschirm;
       const ib = el.querySelector('[data-ibn]'); if (ib) ib.onclick = () => { klack(); ibnStarten({ auftrag, design, seed: auftrag.seed, endlos: null }); };
       mrFliessbild(el.querySelector('[data-fbmr]'), auftrag, design, booster);
@@ -1610,6 +1715,7 @@
       ibn.wissen.forEach(k => spiel.lerne(k)); speichern(); hud();
     }
     const nk = g.note.replace('+', ''), sym = p => p >= 85 ? '🟢' : p >= 50 ? '🟡' : '🔴';
+    const kr = kampagneAktiv && K().nachId[kampagneAktiv].art === 'ibn' && !ibn.quelle.endlos && e.seed === K().seedFuer(K().nachId[kampagneAktiv]) ? kampagneVerbuchen(g.note) : null;
     const teiltext = `🔑 RohrRunner Inbetriebnahme · Note ${g.note}\n${STATIONEN.map(s => `${s.icon}${sym(ibn.punkte[s.id])}`).join(' ')}\n${e.art === 'booster' ? 'CO₂-Booster' : `${e.medium}-Verbund`} · ${e.straenge.length - 1} Kühlstellen`;
     overlay(`<div class="eyebrow">INBETRIEBNAHMEPROTOKOLL</div>
       <h1>📋 Abnahme</h1>
@@ -1625,11 +1731,13 @@
         <dt>Saugdruck-Sollwert</dt><dd>${d.einregeln ? `${zahl(d.einregeln.ps.sp, 1)} °C` : '–'}</dd>
       </dl>
       ${praemie > 0 ? `<div class="meldung erfolg"><b>💶 Inbetriebnahme-Prämie +${eur(praemie)}</b><span>Der Betreiber ist zufrieden.</span></div>` : ''}
+      ${kr ? kr.html : ''}
       <div class="meldung"><b>${pv.punkte > 0 ? `+${pv.punkte} ⭐ Rangpunkte` : 'Keine Rangpunkte'}</b><span>Rangpunkte gibt es ab Note 2, je Einsatz einmal (oder für eine Verbesserung).</span></div>
       ${pv.aufgestiegen ? `<div class="meldung erfolg"><b>🎉 Aufstieg: ${pv.rangNeu.icon} ${pv.rangNeu.name}</b><span>Glückwunsch!</span></div>` : ''}
       ${pv.neueErfolge.map(x => `<div class="meldung erfolg"><b>${x.icon} ${x.titel}</b><span>${x.text}</span></div>`).join('')}
-      <div class="aktionen"><button class="primary" data-teilen>📤 Protokoll teilen</button>
-        ${ibn.quelle.endlos ? '<button class="secondary" data-markt>Zurück zum Markt</button>' : '<button class="secondary" data-neu>Neuer Einsatz</button><button class="secondary" data-haupt>Hauptmenü</button>'}</div>`, el => {
+      <div class="aktionen">${kampKnoepfe(kr)}<button class="${kr ? 'secondary' : 'primary'}" data-teilen>📤 Protokoll teilen</button>
+        ${ibn.quelle.endlos ? '<button class="secondary" data-markt>Zurück zum Markt</button>' : `${kr ? '' : '<button class="secondary" data-neu>Neuer Einsatz</button>'}<button class="secondary" data-haupt>Hauptmenü</button>`}</div>`, el => {
+      kampBinden(el, kr);
       el.querySelector('[data-teilen]').onclick = () => teile(teiltext);
       const m = el.querySelector('[data-markt]'); if (m) m.onclick = () => { ibn = null; schliesseOverlay(); neueWissenMelden(); };
       const n = el.querySelector('[data-neu]'); if (n) n.onclick = () => ibnZufall();
@@ -1755,6 +1863,7 @@
     if (G.profil.notenRang(b.note) <= G.profil.notenRang('2')) feier();
     const M = G.service.MESSUNGEN, ideal = ST.beweis.map(id => `${M[id].icon} ${M[id].name}`).join(' · ');
     const nk = b.note.replace('+', '');
+    const kr = kampagneAktiv && K().nachId[kampagneAktiv].art === 'svc' && !svc.quelle.endlos && !svc.quelle.datum && e.seed === K().nachId[kampagneAktiv].seed ? kampagneVerbuchen(b.note) : null;
     const teiltext = `🛠️ RohrRunner Service${svc.quelle.datum ? ` · Tages-Störung ${svc.quelle.datum.split('-').reverse().join('.')}` : ''} · Note ${b.note}\n${'🔍'.repeat(Math.min(12, s.protokoll.length))}${s.falsch.length ? ' ' + '❌'.repeat(s.falsch.length) : ''} ✅\n⏱️ ${zeitText(s.minuten)} · ${svcAnlage(e)}`;
     overlay(`<div class="eyebrow">EINSATZBERICHT · ${svcAnlage(e).toUpperCase()}</div>
       <h1>✅ ${ST.name}</h1>
@@ -1768,13 +1877,15 @@
       </dl>
       <div class="meldung"><b>🔎 Woran man es erkennt</b><span>${G.service.ERKLAERUNG[e.stoerung]}<br><small>Kürzester Weg: ${ideal}</small></span></div>
       ${btMeldung(btR)}
+      ${kr ? kr.html : ''}
       ${praemie > 0 ? `<div class="meldung erfolg"><b>💶 Notdienst-Prämie +${eur(praemie)}</b><span>Der Betreiber ist zufrieden.</span></div>` : ''}
       <div class="meldung"><b>${pv.punkte > 0 ? `+${pv.punkte} ⭐ Rangpunkte` : 'Keine Rangpunkte'}</b><span>Rangpunkte gibt es ab Note 2, je Einsatz einmal${svc.quelle.datum ? '; die Tages-Störung zählt doppelt' : ''}.${svc.quelle.datum && profil.service.serie > 0 ? ` 🔥 Serie: ${profil.service.serie} Tag${profil.service.serie > 1 ? 'e' : ''}` : ''}</span></div>
       ${pv.aufgestiegen ? `<div class="meldung erfolg"><b>🎉 Aufstieg: ${pv.rangNeu.icon} ${pv.rangNeu.name}</b><span>Glückwunsch!</span></div>` : ''}
       ${pv.neueErfolge.map(x => `<div class="meldung erfolg"><b>${x.icon} ${x.titel}</b><span>${x.text}</span></div>`).join('')}
       ${neu.length ? `<div class="eyebrow" style="margin-top:10px">NEUES WISSEN</div>${neu.map(k => wissensKarte(k)).join('')}` : ''}
-      <div class="aktionen"><button class="primary" data-teilen>📤 Ergebnis teilen</button>
-        ${svc.quelle.bereitschaft ? '<button class="secondary" data-btz>📟 Zur Bereitschaft</button>' : ''}${svc.quelle.endlos ? '<button class="secondary" data-markt>Zurück zum Markt</button>' : `${svc.quelle.datum || svc.quelle.bereitschaft ? '' : '<button class="secondary" data-neu>Nächster Einsatz</button>'}<button class="secondary" data-haupt>Hauptmenü</button>`}</div>`, el => {
+      <div class="aktionen">${kampKnoepfe(kr)}<button class="${kr ? 'secondary' : 'primary'}" data-teilen>📤 Ergebnis teilen</button>
+        ${svc.quelle.bereitschaft ? '<button class="secondary" data-btz>📟 Zur Bereitschaft</button>' : ''}${svc.quelle.endlos ? '<button class="secondary" data-markt>Zurück zum Markt</button>' : `${svc.quelle.datum || svc.quelle.bereitschaft || kr ? '' : '<button class="secondary" data-neu>Nächster Einsatz</button>'}<button class="secondary" data-haupt>Hauptmenü</button>`}</div>`, el => {
+      kampBinden(el, kr);
       svcFliessbild(el.querySelector('[data-fbsvc]'), e);
       el.querySelector('[data-teilen]').onclick = () => teile(teiltext);
       const m = el.querySelector('[data-markt]'); if (m) m.onclick = () => { svc = null; schliesseOverlay(); };
@@ -2065,7 +2176,7 @@
         else {
           const phase = (p * 3) % 1; // drei Tag-Nacht-Wechsel
           nachtAnteil = Math.max(0, Math.min(1, (Math.sin(phase * Math.PI * 2 - Math.PI / 2) + 0.2) * 1.4));
-          simText = modus === 'daily' ? 'Abnahme-Probelauf' : `Woche ${Math.min(13, 1 + Math.floor(p * 13))} von 13`;
+          simText = einzel() ? 'Abnahme-Probelauf' : `Woche ${Math.min(13, 1 + Math.floor(p * 13))} von 13`;
         }
       }
       renderer.zeichne({ state: spiel.state, analyse: spiel.analyse(), entwurf, sim: !!sim, zeit: t, nachtAnteil, simText, kreisAktiv,

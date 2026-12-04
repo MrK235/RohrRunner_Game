@@ -489,6 +489,20 @@
       return { anzahl: state.kuehlstellen.length, budget: state.geld, referenz: ref.kosten, tk: !!state.verbunde.TK, co2: !!state.co2 };
     }
 
+    /** Kampagnen-Kapitel (Rohrnetz): fester Markt, sonst wie die Tagesaufgabe bewertet */
+    function starteKampagne(kapId) {
+      const k = G.kampagne.nachId[kapId];
+      state = G.kampagne.baueMarkt(k);
+      geaendert();
+      const ref = G.referenz.referenz(state, physik);
+      state.refKosten = ref.kosten;
+      state.referenz = { rohre: ref.rohre, steig: ref.steig, kosten: ref.kosten };
+      state.geld = Math.round(ref.kosten * 1.6 / 10) * 10;
+      state.phase = 'bau';
+      merkeStart();
+      return { anzahl: state.kuehlstellen.length, budget: state.geld, referenz: ref.kosten, tk: !!state.verbunde.TK, co2: !!state.co2 };
+    }
+
     /** Wertet die Tagesaufgabe aus: Note aus Materialkosten und Störungen. */
     function tagesErgebnis() {
       const a = analyse(), mat = materialwert(), ratio = state.refKosten > 0 ? mat / state.refKosten : 1;
@@ -508,7 +522,7 @@
     return {
       get state() { return state; },
       physik, analyse, geaendert, materialwert, verlege, entferneStrecke, dimensioniereStrecke, setzeSteig, rueckgaengig,
-      starteBauabschnitt, quartal, streckeVon, starteDaily, tagesErgebnis, neuStarten, planeUmstieg, trasseUebernehmen,
+      starteBauabschnitt, quartal, streckeVon, starteDaily, starteKampagne, tagesErgebnis, neuStarten, planeUmstieg, trasseUebernehmen,
       kalender: () => kalender(state.welle),
       maschinenraum: mr, boosterModell: mb, mrFrei, maschine, mrAuftrag, setzeMaschine, maschineZuruecksetzen,
       energie: saison => energie(analyse(), saison),

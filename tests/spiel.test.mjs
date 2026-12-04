@@ -5,7 +5,7 @@ import { createContext, runInContext } from 'node:vm';
 
 const root = new URL('../', import.meta.url);
 const ctx = createContext({ console, Math, JSON });
-for (const f of ['data/physik.js', 'data/kreisprozess.js', 'src/physik.js', 'src/kreisprozess.js', 'src/maschinenraum.js', 'src/netz.js', 'src/referenz.js', 'src/welt.js', 'src/wissen.js', 'src/profil.js', 'src/spiel.js'])
+for (const f of ['data/physik.js', 'data/kreisprozess.js', 'src/physik.js', 'src/kreisprozess.js', 'src/maschinenraum.js', 'src/netz.js', 'src/referenz.js', 'src/welt.js', 'src/kampagne.js', 'src/wissen.js', 'src/profil.js', 'src/spiel.js'])
   runInContext(readFileSync(new URL(f, root), 'utf8'), ctx, { filename: f });
 const G = ctx.RRGame;
 const physik = G.erstellePhysik(ctx.RohrPhysikDaten);
@@ -611,4 +611,41 @@ test('Spieleraktionen: verlegen, dimensionieren, rückgängig', () => {
   assert.ok(sp.rueckgaengig());
   assert.equal(s.geld, start);
   assert.equal(Object.keys(s.rohre.NK).length, 0);
+});
+
+test('Kampagne: zehn Kapitel, lösbar, Freischaltung, Sterne und Erfolge', () => {
+  const K = G.kampagne;
+  assert.equal(K.KAPITEL.length, 10);
+  assert.deepEqual(JSON.parse(JSON.stringify(K.KAPITEL.map(k => k.akt))), ['I', 'I', 'I', 'I', 'I', 'I', 'I', 'II', 'III', 'III']);
+  for (const k of K.KAPITEL) for (const id of k.wissen || []) assert.ok(G.wissen.nachId[id], `Wissenskarte ${id}`);
+  // jedes Rohrnetz-Kapitel: fester Markt, Planungsbüro löst ihn ohne Störung mit Note 1
+  for (const k of K.KAPITEL.filter(x => x.art === 'netz')) {
+    const sp = G.spiel.erstelle(physik), info = sp.starteKampagne(k.id), s = sp.state;
+    assert.equal(s.modus, 'kampagne'); assert.equal(s.kapitel, k.id);
+    assert.ok(info.budget > info.referenz);
+    s.rohre = JSON.parse(JSON.stringify({ NK: {}, TK: {}, ...s.referenz.rohre }));
+    for (const [kr, st] of Object.entries(s.referenz.steig)) { s.verbunde[kr].steigGi = st.verbund; for (const q of s.kuehlstellen) if (q.id in st.ks) q.steigGi = st.ks[q.id]; }
+    sp.geaendert();
+    const e = sp.tagesErgebnis();
+    assert.equal(e.note.note, '1', `${k.id}: ${e.probleme.map(p => p.text).join('; ')}`);
+    // F-Gas-Kapitel bleiben je Verbund unter 40 kW
+    if (!k.co2) for (const kr of ['NK', 'TK']) assert.ok(s.kuehlstellen.filter(q => q.kreis === kr).reduce((a, q) => a + q.kW, 0) < G.GRENZEN.fgasGrenzeKW);
+  }
+  assert.ok(K.KAPITEL.filter(k => k.akt === 'I').some(k => k.co2));
+  // feste Aufträge für Akt II und III
+  assert.notEqual(G.maschinenraum.zufallsAuftrag(K.seedFuer(K.nachId.k8)).art, 'booster');
+  assert.equal(G.maschinenraum.zufallsAuftrag(K.seedFuer(K.nachId.k9)).art, 'booster');
+  // Freischaltung, Sterne, Rangpunkte nur für Verbesserungen, Erfolge
+  const p = G.profil.leeresProfil();
+  assert.ok(K.frei(p, 0) && !K.frei(p, 1));
+  let r = G.profil.verbucheKampagne(p, { kapitel: 'k1', note: '4' });
+  assert.equal(r.punkte, 0); assert.ok(!K.frei(p, 1));
+  r = G.profil.verbucheKampagne(p, { kapitel: 'k1', note: '2' });
+  assert.equal(r.punkte, 3); assert.ok(K.frei(p, 1)); assert.equal(K.sterne(p.kampagne.k1), 2);
+  r = G.profil.verbucheKampagne(p, { kapitel: 'k1', note: '3' });
+  assert.equal(r.punkte, 0); assert.equal(p.kampagne.k1, '2');
+  for (const k of K.KAPITEL) r = G.profil.verbucheKampagne(p, { kapitel: k.id, note: '1' });
+  assert.ok(p.erfolge.gesellenbrief && p.erfolge.meisterbrief && p.erfolge.mit_auszeichnung);
+  assert.deepEqual(JSON.parse(JSON.stringify(K.stand(p))), { bestanden: 10, sterne: 30, maxSterne: 30, fertig: true });
+  assert.equal(G.profil.normalisiere(JSON.parse(JSON.stringify(p))).kampagne.k1, '1');
 });

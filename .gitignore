@@ -3,3 +3,6 @@ node_modules/
 *.log
 android/build/
 dist/*.idsig
+*.jks
+*.keystore.release
+release-key/

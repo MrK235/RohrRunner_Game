@@ -28,9 +28,19 @@ javac --release 8 -Xlint:-options -classpath "$ANDROID_JAR" -d "$B/classes" \
 dalvik-exchange --dex --min-sdk-version=24 --output="$B/classes.dex" "$B/classes"
 ( cd "$B" && aapt add -f app.unsigned.apk classes.dex >/dev/null )
 
-# 4. Ausrichten und signieren (Debug-Schlüssel, siehe README)
+# 4. Ausrichten und signieren
+#    Release: RR_KEYSTORE (Pfad zur .jks) und RR_KS_PASS (Passwort) setzen, Alias "rohrrunner".
+#    Ohne diese Variablen wird mit dem öffentlichen Debug-Schlüssel signiert (nur zum Testen).
 zipalign -f -p 4 "$B/app.unsigned.apk" "$B/app.aligned.apk"
-apksigner sign --ks "$ROOT/android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
-  --out "$OUT" "$B/app.aligned.apk"
+if [ -n "${RR_KEYSTORE:-}" ]; then
+  apksigner sign --ks "$RR_KEYSTORE" --ks-key-alias "${RR_KS_ALIAS:-rohrrunner}" \
+    --ks-pass env:RR_KS_PASS --key-pass env:RR_KS_PASS --out "$OUT" "$B/app.aligned.apk"
+  echo "Signiert mit Release-Schlüssel"
+else
+  echo "WARNUNG: RR_KEYSTORE nicht gesetzt, signiere mit dem öffentlichen Debug-Schlüssel"
+  apksigner sign --ks "$ROOT/android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+    --out "$OUT" "$B/app.aligned.apk"
+fi
+rm -f "$ROOT"/dist/*.idsig
 apksigner verify --verbose "$OUT" | head -5
 echo "APK: $OUT ($(du -h "$OUT" | cut -f1))"

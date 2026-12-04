@@ -3,18 +3,19 @@
 Knobelspiel für Android (APK und PWA) auf Basis von [RohrRunner](https://github.com/MrK235/RohrRunner).
 Du bist Kälteanlagenbauer. Ein Supermarkt wächst Bauabschnitt für Bauabschnitt, und du verlegst die Saugleitungen vom Verbund zu jeder Kühlstelle. Zu dünn heißt, die Ware wird warm. Zu dick heißt teuer, und in der Steigleitung bleibt das Öl liegen. Ziel: das perfekte Netz, besser als das Planungsbüro.
 
-Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **0.9.4**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
+Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **1.0.0**: spielbares Spiel mit **Kampagne**, Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
 
 ## Android-APK
 
-Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.9.4.apk`](dist/RohrRunner-0.9.4.apk) (Android 7.0+, ca. 450 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
+Die fertige, signierte APK gibt es als **GitHub-Release** [v1.0.0](https://github.com/MrK235/RohrRunner_Game/releases/tag/v1.0.0) und unter [`dist/RohrRunner-1.0.0.apk`](dist/RohrRunner-1.0.0.apk) (Android 7.0+, ca. 470 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
 
-Die APK ist eine schlanke Hülle (WebView) um dieselben Dateien wie die Web-Version, mit nativer Vibration, Teilen-Dialog, Zurück-Taste und lokalen Bereitschafts-Benachrichtigungen (AlarmManager, übersteht Neustart; ab Android 13 fragt die App einmal nach der Erlaubnis). Sie ist mit dem **Debug-Schlüssel** `android/debug.keystore` signiert (Passwort `android`, öffentlich bekannt). Das reicht zum Installieren und Testen, für den Play Store braucht es einen eigenen Release-Schlüssel.
+Die APK ist eine schlanke Hülle (WebView) um dieselben Dateien wie die Web-Version, mit nativer Vibration, Teilen-Dialog, Zurück-Taste und lokalen Bereitschafts-Benachrichtigungen (AlarmManager, übersteht Neustart; ab Android 13 fragt die App einmal nach der Erlaubnis). Ab 1.0 ist sie mit einem **eigenen Release-Schlüssel** signiert (RSA 4096, Alias `rohrrunner`, SHA-256 `5A:DF:8B:18:D4:EB:CC:7B:BF:1B:D4:16:9A:B5:07:9A:15:62:2C:84:8E:9B:1D:C9:A8:02:68:E5:ED:90:31:D8`). Schlüssel und Passwort liegen **nicht** im Repository. Wer eine 0.9.x-APK installiert hat, muss sie einmal deinstallieren, weil diese noch mit dem öffentlichen Debug-Schlüssel signiert war (der Spielstand geht dabei verloren). Ohne Release-Schlüssel signiert das Build-Skript mit `android/debug.keystore` (nur zum Testen).
 
 ```bash
 # Voraussetzungen (Ubuntu/Debian):
 apt install aapt zipalign apksigner dalvik-exchange android-sdk-platform-23 openjdk-21-jdk-headless
-tools/build-apk.sh        # → dist/RohrRunner-<Version>.apk
+tools/build-apk.sh        # → dist/RohrRunner-<Version>.apk (Debug-Schlüssel)
+RR_KEYSTORE=/pfad/rohrrunner-release.jks RR_KS_PASS=… tools/build-apk.sh   # Release
 ```
 
 Das Skript kommt ohne Gradle und ohne vollständiges Android-SDK aus (aapt, javac, dx, zipalign, apksigner).
@@ -55,9 +56,11 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 | **TK-Kreis ab Bauabschnitt 6** | −35 °C: dünneres Gas, größere Rohre |
 | **Ereignisse**: Sortimentserweiterung, Umbau mit Totleitung, Hitzewelle | typischer Marktalltag |
 
+**Kampagne „Vom Azubi zum Obermeister“:** Zehn handgemachte Kapitel führen durch alle drei Akte, jedes mit genau einer neuen Mechanik und Briefing samt Wissenskarten: Kühlraum (Länge, T-Stücke), Supermarkt (Druckverlust), Hinterhof (Brandschutz), Hochregallager (Steigleitung, Öl), Schlachthof (Teillast), F-Gase (40 kW), CO₂-Booster, Maschinenraum (Verdichterstufung), Inbetriebnahme (Tripelpunkt) und die Meisterprüfung (Störungssuche). Bestanden ab Note 3, bis zu drei Sterne je Kapitel, das nächste Kapitel wird frei. Gesellenbrief, Meisterbrief und „Mit Auszeichnung“ als Erfolge.
+
 **Tagesaufgabe:** Jeden Tag ein Markt, der für alle gleich ist (Seed aus dem Datum). Abgeben, Note kassieren, Ergebnis als Emoji-Raster teilen (`❄️❄️🥵🔌`). Unbegrenzt Versuche, das beste Ergebnis zählt, Tage in Folge geben eine Serie.
 
-**Profil:** Rangpunkte (1+ = 5 … 4 = 1, Tagesaufgabe doppelt) führen vom 🔧 Azubi über Geselle, Kälteanlagenbauer und Meister zum 👑 Obermeister. Dazu 42 Erfolge und eine Notenstatistik. Alles liegt lokal auf dem Gerät.
+**Profil:** Rangpunkte (1+ = 5 … 4 = 1, Tagesaufgabe doppelt) führen vom 🔧 Azubi über Geselle, Kälteanlagenbauer und Meister zum 👑 Obermeister. Dazu 45 Erfolge und eine Notenstatistik. Alles liegt lokal auf dem Gerät.
 
 **Bedienung:** Zwei Finger zoomen und verschieben das Feld, bei Zoom schiebt ein Zug auf leerer Fläche. Außerdem ＋ − ⤢ am linken Rand.
 
@@ -82,6 +85,7 @@ Das ist ein Spielmodell und keine Auslegung. Für echte Anlagen gilt RohrRunner 
 | `src/netz.js` | Rasternetz, Regeln, Analyse (Lasten, Verluste, Öl, Geräusch), Kosten |
 | `src/referenz.js` | Planungsbüro: Steinerbaum-Heuristik + Dimensionierung |
 | `src/welt.js` | Markt, Ausbaustufen, Kühlstellentypen, Ereignisse |
+| `src/kampagne.js` | Kampagne: zehn Kapitel, Aufbau der Lernlevel, Sterne, Freischaltung |
 | `src/wissen.js` | Wissenskarten |
 | `src/spiel.js` | Spielablauf, Transaktionen, Quartalsabrechnung, Noten, Tagesaufgabe |
 | `src/profil.js` | Ränge, Punkte, Erfolge, Notenstatistik, Tagesserie, Offline-Bestenliste |

@@ -37,6 +37,9 @@
     { id: 'hochdruck_schein', icon: '🪪', titel: 'CO₂-Hochdruck-Schein', text: 'Ersten CO₂-Booster gültig ausgelegt.', mr: true, test: (p, e) => e.art === 'booster' && e.gueltig },
     { id: 'meisterbrief_booster', icon: '🥇', titel: 'Meisterbrief CO₂-Booster', text: 'Beim CO₂-Booster das Optimum gefunden.', mr: true, test: (p, e) => e.art === 'booster' && e.note === '1+' },
     { id: 'parallel_profi', icon: '🔀', titel: 'Parallelverdichter-Profi', text: 'Booster mit Parallelverdichter und Note 1 oder besser.', mr: true, test: (p, e) => e.art === 'booster' && e.pv && e.gueltig && notenRang(e.note) <= notenRang('1') },
+    { id: 'gesellenbrief', icon: '📜', titel: 'Gesellenbrief', text: 'Kampagne: alle sieben Rohrnetz-Kapitel bestanden.', kamp: true, test: (p) => G.kampagne && G.kampagne.KAPITEL.filter(k => k.akt === 'I').every(k => G.kampagne.sterne((p.kampagne || {})[k.id]) > 0) },
+    { id: 'meisterbrief', icon: '🎓', titel: 'Meisterbrief', text: 'Kampagne „Vom Azubi zum Obermeister“ abgeschlossen.', kamp: true, test: (p) => G.kampagne && G.kampagne.stand(p).fertig },
+    { id: 'mit_auszeichnung', icon: '🌟', titel: 'Mit Auszeichnung', text: 'Alle Kampagnen-Kapitel mit drei Sternen.', kamp: true, test: (p) => G.kampagne && G.kampagne.stand(p).sterne === G.kampagne.stand(p).maxSterne },
     { id: 'waermewende', icon: '♨️', titel: 'Wärmewende', text: 'Booster mit Wärmerückgewinnung und Note 2 oder besser: Der Markt heizt mit Abwärme.', mr: true, test: (p, e) => e.art === 'booster' && e.wrg && e.gueltig && notenRang(e.note) <= notenRang('2') },
     { id: 'lastmanager', icon: '🕐', titel: 'Lastmanager', text: 'Inbetriebnahme mit gestaffelter Abtauung und mindestens 85 Punkten bei Lüftern bzw. Mitteldruck.', ibn: true, test: (p, e) => e.staffel > 0 && e.rk >= 85 },
     { id: 'inbetriebnehmer', icon: '🔑', titel: 'Inbetriebnehmer', text: 'Erste Inbetriebnahme mit mindestens Note 4 abgenommen.', ibn: true, test: (p, e) => notenRang(e.note) <= notenRang('4') },
@@ -79,6 +82,7 @@
     if (p.inbetriebnahme && typeof p.inbetriebnahme === 'object') neu.inbetriebnahme = { ...p.inbetriebnahme };
     if (p.service && typeof p.service === 'object') neu.service = { einsaetze: { ...(p.service.einsaetze || {}) }, geloest: { ...(p.service.geloest || {}) }, ergebnisse: { ...(p.service.ergebnisse || {}) }, serie: p.service.serie || 0, letzterTag: p.service.letzterTag || null };
     if (p.betrieb && typeof p.betrieb === 'object') neu.betrieb = JSON.parse(JSON.stringify(p.betrieb));
+    if (p.kampagne && typeof p.kampagne === 'object') neu.kampagne = { ...p.kampagne };
     if (Number.isFinite(p.seed)) neu.seed = p.seed;
     if (Array.isArray(p.bestenliste)) neu.bestenliste = p.bestenliste.filter(e => e && Number.isFinite(e.welle)).slice(0, 10);
     neu.anleitungGesehen = !!p.anleitungGesehen;
@@ -156,6 +160,24 @@
   }
 
   /** Inbetriebnahme verbuchen: Rangpunkte ab Note 2, je Einsatz einmal (bzw. die Verbesserung), Erfolge */
+  /** Kampagnen-Kapitel: bestes Ergebnis je Kapitel, Rangpunkte (ab Note 3) nur für Verbesserungen */
+  function verbucheKampagne(p, e) {
+    const rangAlt = rang(p.punkte);
+    p.kampagne ||= {};
+    const alt = p.kampagne[e.kapitel];
+    const wert = n => notenRang(n) <= notenRang('3') ? PUNKTE[n] : 0;
+    const punkte = Math.max(0, wert(e.note) - (alt ? wert(alt) : 0));
+    const besser = !alt || notenRang(e.note) < notenRang(alt);
+    if (besser) p.kampagne[e.kapitel] = e.note;
+    p.punkte += punkte;
+    const neu = [];
+    for (const x of ERFOLGE) {
+      if (!x.kamp || p.erfolge[x.id]) continue;
+      if (x.test(p, e)) { p.erfolge[x.id] = new Date().toISOString().slice(0, 10); neu.push(x); }
+    }
+    return { punkte, besser, neueErfolge: neu, rangNeu: rang(p.punkte), aufgestiegen: rang(p.punkte).index > rangAlt.index };
+  }
+
   function verbucheInbetriebnahme(p, e) {
     const rangAlt = rang(p.punkte);
     p.inbetriebnahme ||= {};
@@ -244,5 +266,5 @@
 
   function heute(d = new Date()) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 
-  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, verbucheMaschinenraum, verbucheInbetriebnahme, verbucheService, pruefeBetrieb, spielEnde, eintragen, notenSchnitt, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
+  G.profil = { RAENGE, NOTEN, PUNKTE, ERFOLGE, leeresProfil, normalisiere, rang, verbuche, verbucheMaschinenraum, verbucheInbetriebnahme, verbucheKampagne, verbucheService, pruefeBetrieb, spielEnde, eintragen, notenSchnitt, pruefeWissen, tagesSeed, heute, tagVor, notenRang };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
