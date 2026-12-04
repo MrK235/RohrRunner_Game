@@ -364,7 +364,7 @@
      * Saugdruckregelung über 24 h (Neutrale Zone + PI am Frequenzumrichter).
      * par: { sp (°C), nz (K), delay (s), kp (%/K), tn (s) }
      */
-    function saugdruckSim(e, par, opt = {}) {
+    function saugdruckStart(e, par, opt = {}) {
       const R = e.regel, dt = opt.dt || 2, dauer = (opt.stunden || 24) * 3600, rng = mulberry(e.seed * 7 + 3);
       const stufen = R.stufen, hatFU = stufen.some(s => s.fu), qd = e.q;
       const Cs = 12 * qd, totZeit = Math.round(10 / dt);   // Speichermasse Saugseite (Kältemittel, Verdampfer, Rohr)
@@ -376,9 +376,10 @@
       const an = stufen.map(() => false), seitWechsel = stufen.map(() => -1e9), starts = stufen.map(() => 0), stundenStarts = stufen.map(() => new Array(24).fill(0));
       const puffer = new Array(totZeit + 1).fill(par.sp);
       const verlauf = [];
-      for (let s = 0, k = 0; s < dauer; s += dt, k++) {
+      let s = 0, k = 0, qEv = 0, qV = 0, tmLetzt = par.sp;
+      function schritt() {
         const h = s / 3600, prof = lastprofil(h % 24);
-        let qEv = 0;
+        qEv = 0;
         for (const g of grp) {
           if (k % 30 === 0) g.rausch = klemm(g.rausch * 0.9 + gauss(rng) * 0.04, -0.2, 0.2);
           const abtau = ((h % 12) >= g.abtau && (h % 12) < g.abtau + 0.5);
@@ -391,13 +392,13 @@
           g.T += (qInf - q) * dt / g.C;
           if (g.T > R.tSet + A.warenGrenzeK) ware += (g.T - R.tSet - A.warenGrenzeK) * dt / 3600;
         }
-        let qV = 0;
+        qV = 0;
         const faktor = 1 + 0.035 * (t0 - R.t0n);
         stufen.forEach((st, i) => { if (an[i]) qV += st.kW * (st.fu ? fHz / 50 : 1) * faktor; });
         t0 += (qEv - qV) * dt / Cs;
         energie += qV / (R.cop * (1 + 0.03 * (t0 - R.t0n))) * dt / 3600;
         // Messung mit Totzeit (Saugleitung, Messumformer)
-        puffer.push(t0); const tm = puffer.shift();
+        puffer.push(t0); const tm = puffer.shift(); tmLetzt = tm;
         const fehler = tm - par.sp;
         sumE2 += fehler * fehler; n++;
         // Niederdruck-Sicherheitskette
@@ -428,12 +429,29 @@
           down = 0;
         }
         if (k % Math.round(60 / dt) === 0) verlauf.push([runde(h, 3), runde(t0, 2), an.filter(Boolean).length, runde(hatFU && an[fu] ? fHz : 0, 0), runde(grp.reduce((m, g) => Math.max(m, g.T), -99), 2)]);
+        s += dt; k++;
       }
+      function lauf(bis) { while (s < bis) schritt(); }
+      function ergebnis() {
       const startsMaxH = Math.max(...stundenStarts.map(l => Math.max(...l)));
       const ueberStarts = stundenStarts.reduce((sum, l) => sum + l.reduce((x, v) => x + Math.max(0, v - A.startsGrenze), 0), 0);
       const kosten = energie * A.strompreis + starts.reduce((a, b) => a + b, 0) * A.startKosten + ueberStarts * 5 + ware * A.warenKosten + lp * A.lpAbschaltKosten;
       return { verlauf, energie, starts, startsMaxH, ware, lp, rms: Math.sqrt(sumE2 / n), kosten, par };
+      }
+      /** Momentaufnahme für das Fließbild (Leitstand) */
+      function zustand() {
+        const fu = stufen.findIndex(st => st.fu);
+        return { s, h: s / 3600, t0, tm: tmLetzt, an: an.slice(), fHz: hatFU && an[fu] ? fHz : 0, y, qEv, qV, lp, ware, energie, starts: starts.reduce((a, b) => a + b, 0),
+          kuehlstellen: grp.map(g => ({ T: g.T, offen: g.offen, abtau: ((s / 3600 % 12) >= g.abtau && (s / 3600 % 12) < g.abtau + 0.5) })), tSet: R.tSet };
+      }
+      return { dt, dauer, schritt, lauf, ergebnis, zustand, verlauf, par, get s() { return s; } };
     }
+    /**
+     * Saugdruckregelung über 24 h (Neutrale Zone + PI am Frequenzumrichter).
+     * par: { sp (°C), nz (K), delay (s), kp (%/K), tn (s) }
+     */
+    function saugdruckSim(e, par, opt = {}) { const st = saugdruckStart(e, par, opt); st.lauf(st.dauer); return st.ergebnis(); }
+
     /** Planungsbüro: Koordinatensuche über die Reglerparameter */
     function saugdruckReferenz(e) {
       const sim = p => saugdruckSim(e, p, { dt: 5 }), alle = [];
@@ -455,13 +473,14 @@
     }
 
     /** Überhitzungsregelung eines Verdampfers (elektronisches Expansionsventil), 2 h. par: { sp (K), kp (%/K), tn (s) } */
-    function ueberhitzungSim(e, par, opt = {}) {
+    function ueberhitzungStart(e, par, opt = {}) {
       const rng = mulberry(e.seed * 13 + 5), dt = 0.5, dauer = (opt.minuten || 120) * 60;
       const tot = Math.round(15 / dt), tau = 40;
       const puffer = new Array(tot + 1).fill(30);
       let sh = 8, rausch = 0, I = 0, u = 30, last = 1, naechste = 0, sumSH = 0, sumSH2 = 0, n = 0, nass = 0, nassEreignisse = 0, warNass = false;
       const verlauf = [];
-      for (let s = 0, k = 0; s < dauer; s += dt, k++) {
+      let s = 0, k = 0, shAnzLetzt = 8, lastLetzt = 1;
+      function schritt() {
         if (s >= naechste) { last = 0.7 + rng() * 0.6; naechste = s + (8 + rng() * 8) * 60; }
         const lastJetzt = s > 3600 && s < 3600 + 600 ? 1.6 : last;   // Abtauende: Abtausturm
         puffer.push(u); const uv = puffer.shift();
@@ -472,18 +491,27 @@
         const sigma = 2.2 * Math.exp(-Math.max(0, sh - 0.5) / 2);
         rausch += -rausch * dt / 6 + sigma * gauss(rng) * Math.sqrt(2 * dt / 6);
         const shMess = sh + rausch;
-        const shAnz = Math.max(0, shMess);
+        const shAnz = Math.max(0, shMess); shAnzLetzt = shAnz; lastLetzt = lastJetzt;
         if (shMess < 0.5) { nass += dt; if (!warNass) nassEreignisse++; warNass = true; } else if (shMess > 1.5) warNass = false;
         sumSH += shAnz; sumSH2 += shAnz * shAnz; n++;
         const fehler = shAnz - par.sp;
         I = klemm(I + fehler * dt / par.tn, -100 / par.kp, 100 / par.kp);
         u = klemm(30 + par.kp * (fehler + I), 0, 100);
         if (k % Math.round(10 / dt) === 0) verlauf.push([runde(s / 60, 2), runde(shAnz, 2), runde(u, 1)]);
+        s += dt; k++;
       }
+      function lauf(bis) { while (s < bis) schritt(); }
+      function ergebnis() {
       const mittel = sumSH / n, std = Math.sqrt(Math.max(0, sumSH2 / n - mittel * mittel));
       const punkte = Math.round(klemm(100 - 10 * Math.max(0, mittel - 5) - 4 * nassEreignisse - nass / 10 - 10 * Math.max(0, std - 1.2), 0, 100));
       return { verlauf, mittel, std, nass, nassEreignisse, punkte, par };
+      }
+      const zustand = () => ({ s, sh: shAnzLetzt, shWahr: sh, u, last: lastLetzt, nass: warNass, nassEreignisse, abtauende: s > 3600 && s < 4200 });
+      return { dt, dauer, schritt, lauf, ergebnis, zustand, verlauf, par, get s() { return s; } };
     }
+    /** Überhitzungsregelung eines Verdampfers (elektronisches Expansionsventil), 2 h. par: { sp (K), kp (%/K), tn (s) } */
+    function ueberhitzungSim(e, par, opt = {}) { const st = ueberhitzungStart(e, par, opt); st.lauf(st.dauer); return st.ergebnis(); }
+
 
     /** Planungsbüro für die Überhitzung: Rastersuche */
     function ueberhitzungReferenz(e) {
@@ -527,7 +555,7 @@
     return { einsatz, haltezeit, pruefdruckGuete, halteAbschnitt, bewerteDruckprobe, lecksuchZielMin,
       saugvermoegen, evakuierStart, evakuiere, heizen, haltetest, entscheideVakuum, evakuierZielMin, bewerteVakuum, pWasser,
       fuellStart, fuelle, starte, warte, druckStillstand, sammlerWahr, bewerteFuellung, fuellZielMin, fgasPflichten,
-      werkseinstellung, saugdruckSim, saugdruckReferenz, bewerteSaugdruck, ueberhitzungSim,
+      werkseinstellung, saugdruckStart, ueberhitzungStart, saugdruckSim, saugdruckReferenz, bewerteSaugdruck, ueberhitzungSim,
       ueberhitzungReferenz, bewerteUeberhitzung, HD_PUNKTE, hochdruckPunkt, bewerteHochdruck, gesamt, GEWICHTE };
   }
 

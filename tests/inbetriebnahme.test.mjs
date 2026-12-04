@@ -170,3 +170,20 @@ test('Planungsbüro findet auch für große Booster-Märkte eine Auslegung', () 
     assert.ok(r.design && r.bewertung.gueltig, `Seed ${seed}`);
   }
 });
+
+test('Leitstand: Schritt-Simulation entspricht dem Probelauf, Regler wirken live', () => {
+  const e = einsatz(13), par = I.werkseinstellung(e);
+  const st = I.saugdruckStart(e, { ...par });
+  while (st.s < st.dauer) st.schritt();
+  assert.equal(st.ergebnis().kosten, I.saugdruckSim(e, { ...par }).kosten);
+  const z = st.zustand();
+  assert.equal(z.an.length, e.regel.stufen.length); assert.ok(Number.isFinite(z.t0) && z.kuehlstellen.length > 0);
+  // Sollwert im laufenden Betrieb anheben: der Saugdruck folgt
+  const live = { ...par, sp: e.teV, nz: 1, delay: 60 }, l = I.saugdruckStart(e, live);
+  l.lauf(10 * 3600); live.sp = e.teV + 4; l.lauf(14 * 3600);
+  const mittel = a => a.reduce((s, x) => s + x, 0) / a.length;
+  const vorher = mittel(l.verlauf.filter(p => p[0] > 8 && p[0] < 10).map(p => p[1])), nachher = mittel(l.verlauf.filter(p => p[0] > 12 && p[0] < 14).map(p => p[1]));
+  assert.ok(nachher - vorher > 2.5, `${vorher.toFixed(2)} → ${nachher.toFixed(2)}`);
+  const u = I.ueberhitzungStart(e, { sp: 6, kp: 4, tn: 80 }); u.lauf(u.dauer);
+  assert.equal(u.ergebnis().punkte, I.ueberhitzungSim(e, { sp: 6, kp: 4, tn: 80 }).punkte);
+});

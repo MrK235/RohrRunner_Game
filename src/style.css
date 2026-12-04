@@ -100,7 +100,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .gross-titel { font-size: 28px; font-weight: 900; line-height: 1.05; margin: 6px 0; background: linear-gradient(90deg, #f0b07a, #d07a42 40%, #38bfe0); -webkit-background-clip: text; background-clip: text; color: transparent; }
 
 #sheet { position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 9; display: flex; justify-content: center; align-items: flex-end; pointer-events: none; }
-.sheet-inner { pointer-events: auto; width: 100%; max-width: 720px; background: var(--panel); border-top: 1px solid var(--cyan); border-radius: 18px 18px 0 0; padding: 12px 16px 14px; box-shadow: 0 -10px 40px rgba(0, 0, 0, .5); max-height: 70%; overflow-y: auto; animation: hoch .2s ease-out; }
+.sheet-inner { pointer-events: auto; width: 100%; max-width: 720px; background: var(--panel); border-top: 1px solid var(--cyan); border-radius: 18px 18px 0 0; padding: 12px 16px 14px; box-shadow: 0 -10px 40px rgba(0, 0, 0, .5); max-height: 90%; overflow-y: auto; animation: hoch .2s ease-out; }
 @keyframes hoch { from { transform: translateY(30px); opacity: 0; } }
 .werte { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
 .werte dt { color: var(--muted); }
@@ -139,7 +139,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .breit { width: 100%; margin-top: 10px; }
 .meldung.klickbar { cursor: pointer; border-color: var(--amber); }
 .meldung .aktion { display: block; color: var(--cyan) !important; font-weight: 700; margin-top: 3px; }
-.sheet-kopf { position: sticky; top: -12px; z-index: 2; background: var(--panel); margin: -12px -16px 8px; padding: 12px 16px 8px; border-bottom: 1px solid var(--line); }
+.sheet-kopf { position: sticky; top: -12px; z-index: 3; background: var(--panel); margin: -12px -16px 8px; padding: 12px 16px 8px; border-bottom: 1px solid var(--line); }
 .steigtab th { vertical-align: bottom; line-height: 1.15; }
 .steigtab td { padding: 7px 3px; }
 .stat.verbund { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
@@ -214,3 +214,53 @@ canvas.trend { width: 100%; height: 190px; display: block; border-radius: 10px; 
 .meldung.messung dt small { display: block; font-size: 10.5px; opacity: .8; }
 .meldung.messung.neu { border-color: var(--cyan); }
 .warnknopf { background: var(--amber) !important; color: #1b1300 !important; }
+
+/* Leitstand: animiertes R&I-Fließbild (GLT) */
+.fliessbild { position: relative; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 6px 0; background: #0a1418; box-shadow: inset 0 0 30px rgba(56, 191, 224, .06); }
+.fliessbild-svg { display: block; width: 100%; height: auto; font-family: system-ui, sans-serif; }
+.fb-rohr { fill: none; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; opacity: .28; }
+.fb-fluss { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 5 9; filter: url(#fbGlow); }
+.fb-geraet { fill: #13262d; stroke: #3d5b64; stroke-width: 1.2; }
+.fb-luefterring { fill: #0d1b20; stroke: #3d5b64; stroke-width: 1; }
+.fb-verdichter { fill: #13262d; stroke: #3d5b64; stroke-width: 1.2; transition: stroke .4s, fill .4s; }
+[data-verdichter].an .fb-verdichter { stroke: var(--mint, #2fd19a); fill: #10302a; }
+.fb-zylinder { fill: #0a1418; stroke: #557880; stroke-width: 1; }
+.fb-kolben { fill: #9fb5bb; }
+[data-verdichter].an .fb-kolben { fill: #dfe9eb; }
+.fb-pleuel { stroke: #9fb5bb; stroke-width: 2; stroke-linecap: round; }
+.fb-kurbel { fill: #1b3138; stroke: #557880; stroke-width: 1; }
+.fb-speiche { stroke: #8fa9b0; stroke-width: 1.4; }
+.fb-led { fill: #3b4b50; }
+[data-verdichter].an .fb-led { fill: #2fd19a; filter: url(#fbGlow); animation: fbPuls 1.4s ease-in-out infinite; }
+@keyframes fbPuls { 50% { opacity: .45; } }
+.fb-ventil { fill: #4fa3ff; stroke: #dfe9eb; stroke-width: 1; transition: fill-opacity .3s; }
+.fb-kuehlstelle { fill: rgba(56, 191, 224, .14); stroke: #3d5b64; stroke-width: 1.2; transition: fill .5s; }
+.fb-schild { fill: rgba(10, 20, 24, .88); stroke-width: 1; }
+.fb-klein { font-size: 7.5px; fill: #8fa9b0; letter-spacing: .02em; }
+.fb-wert { font-size: 8.5px; fill: #dfe9eb; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fb-status { fill: #ffd08a; }
+.fb-uhr { font-size: 9px; fill: #8fa9b0; font-variant-numeric: tabular-nums; }
+.fb-alarm { font-size: 11px; font-weight: 800; fill: #ff5d55; animation: fbPuls .8s ease-in-out infinite; }
+
+/* Vollbild für Diagramme und Leitstand */
+.vollbild-knopf { position: absolute; right: 6px; top: 6px; z-index: 2; width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: rgba(10, 20, 24, .8); color: var(--text, #dfe9eb); font-size: 15px; line-height: 1; }
+.diag-box { position: relative; }
+#vollbild { position: fixed; inset: 0; z-index: 30; background: #071014; display: flex; flex-direction: column; padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)); animation: hoch .18s ease-out; }
+#vollbild .vb-kopf { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+#vollbild .vb-kopf b { font-size: 15px; }
+#vollbild .vb-inhalt { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#vollbild canvas { width: 100%; height: 100%; border-radius: 10px; border: 1px solid var(--line); }
+#vollbild .fliessbild { width: 100%; max-height: 100%; }
+#vollbild .vb-hinweis { font-size: 12px; color: var(--muted); text-align: center; margin-top: 4px; }
+
+.leitstand { border: 1px solid rgba(56, 191, 224, .35); border-radius: 14px; padding: 8px; margin: 4px 0 10px; background: linear-gradient(180deg, rgba(56, 191, 224, .06), rgba(0, 0, 0, 0)); }
+.live-leiste { display: flex; gap: 5px; flex-wrap: wrap; margin: 4px 0; }
+.live-werte { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 32px; }
+.live-werte b { color: var(--text); }
+canvas.trend.live { height: 150px; }
+
+#vollbild .vb-inhalt { position: relative; overflow: hidden; }
+#vollbild .vb-inhalt > * { width: var(--vbw); height: var(--vbh); flex: none; }
+#vollbild .vb-inhalt.quer > * { transform: rotate(90deg); }
+#vollbild .vb-inhalt > .fliessbild { height: auto; max-height: var(--vbh); display: flex; align-items: center; }
+#vollbild .vb-inhalt > .fliessbild .fliessbild-svg { max-height: var(--vbh); }

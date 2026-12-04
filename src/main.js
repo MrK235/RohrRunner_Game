@@ -7,6 +7,48 @@
   const physik = G.erstellePhysik(root.RohrPhysikDaten);
   G.physikAktiv = physik;
   const $ = id => document.getElementById(id);
+
+  // ---------- Vollbild für Diagramme (log p,h, Trends, Dauerlinie) und das Fließbild ----------
+  const DIAG_TITEL = { logph: '📈 log p,h-Diagramm', trend: '📉 Trend', dauerlinie: '📊 Jahresdauerlinie' };
+  for (const name of ['zeichne', 'zeichneTrend', 'zeichneDauerlinie']) {
+    const orig = G.diagramm[name];
+    G.diagramm[name] = (canvas, ...args) => {
+      canvas.__zeichne = c => orig(c, ...args);
+      const r = orig(canvas, ...args);
+      if (!canvas.__vollbild) vollbildKnopf(canvas, () => DIAG_TITEL[[...canvas.classList].find(k => DIAG_TITEL[k])] || 'Diagramm', box => {
+        const c = document.createElement('canvas'); box.appendChild(c);
+        requestAnimationFrame(() => { c.__vollbild = true; canvas.__zeichne(c); });
+        return () => canvas.__zeichne(c);
+      });
+      return r;
+    };
+  }
+  /** Setzt einen ⛶-Knopf an ein Element; inhalt(box) baut den Vollbild-Inhalt und gibt optional eine Neuzeichnen-Funktion zurück */
+  function vollbildKnopf(el, titel, inhalt) {
+    let box = el.parentElement;
+    if (!box || !box.classList.contains('diag-box')) { box = document.createElement('div'); box.className = 'diag-box'; el.replaceWith(box); box.appendChild(el); }
+    if (box.querySelector(':scope > .vollbild-knopf')) return;
+    const k = document.createElement('button'); k.className = 'vollbild-knopf'; k.textContent = '⛶'; k.setAttribute('aria-label', 'Vollbild');
+    k.onclick = ev => { ev.stopPropagation(); vollbild(typeof titel === 'function' ? titel() : titel, inhalt); };
+    box.appendChild(k);
+  }
+  function vollbild(titel, inhalt, hinweis = 'Im Hochformat wird quer angezeigt – Handy einfach drehen.') {
+    schliesseVollbild();
+    const d = document.createElement('div'); d.id = 'vollbild';
+    d.innerHTML = `<div class="vb-kopf"><b>${titel}</b><button class="icon-btn" data-vbzu aria-label="Schließen">✕</button></div><div class="vb-inhalt"></div><div class="vb-hinweis">${hinweis}</div>`;
+    document.body.appendChild(d);
+    const ib = d.querySelector('.vb-inhalt');
+    // Hochformat: Inhalt automatisch quer drehen, damit Diagramme die ganze Höhe nutzen
+    const drehen = () => { const r = ib.getBoundingClientRect(), quer = r.height > r.width * 1.15; ib.classList.toggle('quer', quer); ib.style.setProperty('--vbw', `${Math.round(quer ? r.height : r.width)}px`); ib.style.setProperty('--vbh', `${Math.round(quer ? r.width : r.height)}px`); };
+    drehen();
+    const neu = inhalt(ib);
+    const resize = () => { drehen(); if (typeof neu === 'function') neu(); };
+    root.addEventListener('resize', resize);
+    d.__weg = () => root.removeEventListener('resize', resize);
+    d.querySelector('[data-vbzu]').onclick = schliesseVollbild;
+    klack();
+  }
+  function schliesseVollbild() { const d = $('vollbild'); if (d) { d.__weg && d.__weg(); d.remove(); } }
   const canvas = $('feld'), renderer = G.render.erstelle(canvas);
   const native = root.RRNative || null;
 
@@ -248,7 +290,7 @@
         <button class="secondary" data-reset>🗑 Profil und Spielstände löschen</button>
         <button class="primary" data-ok>Zurück</button>
       </div>
-      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.9.0'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
+      <p style="font-size:12px;color:var(--muted)">RohrRunner – Die Baustelle wächst · Version ${root.RR_VERSION || '0.9.1'}<br>Spielmodell auf Basis des Fachprogramms RohrRunner. Keine technische Freigabe.</p>`, el => {
       const neu = () => { sichern(EINSTELLUNG, einstellungen); einstellungsSeite(zurueck); };
       el.querySelector('[data-ton]').onclick = () => { einstellungen.ton = !einstellungen.ton; neu(); };
       el.querySelector('[data-haptik]').onclick = () => { einstellungen.haptik = !einstellungen.haptik; neu(); };
@@ -481,6 +523,7 @@
         ${st ? `<dt>Steigleitung ${GR.steigVerbundM} m</dt><dd>${N.steigLabel(physik, tk, st.gi, st.gi2)}</dd>
         <dt>… Gas tags / nachts</dt><dd class="${klasse(st.vNacht, st.vMin, true)}">${zahl(st.v)} / ${zahl(st.vNacht)} m/s (min. ${zahl(st.vMin)})</dd>` : ''}
       </dl>
+      <h4>🖥️ Anlage live</h4><div data-fbsheet></div>
       <h4>📈 Kreisprozess im log p,h-Diagramm</h4>
       <div class="saison-wahl">${[...G.kreisprozess.JAHRESZEITEN, { ...G.kreisprozess.HITZE, name: 'Hitzetag' }].map((x, i) => `<button class="saison" data-i="${i}">${x.icon} ${x.name}<small>${x.tAussen} °C</small></button>`).join('')}</div>
       <canvas class="logph"></canvas>
@@ -513,6 +556,27 @@
     const svKnopf = el.querySelector('[data-svc]');
     if (svKnopf) svKnopf.onclick = () => { klack(); svcEndlos(); };
     el.querySelector('[data-steig]').onclick = () => steigFenster(v);
+    // Animiertes Fließbild der eigenen Anlage (Betriebspunkt der gewählten Jahreszeit)
+    let fbSheet = null;
+    const anlageLive = (x, saison) => {
+      const box = el.querySelector('[data-fbsheet]'); if (!box) return;
+      const sl = co2 ? 'BOOSTER' : kreis, m = spiel.mrFrei() ? spiel.maschine(sl) : null, K = G.maschinenraum;
+      let verd = null;
+      if (m && m.eigen && m.design) verd = co2 ? m.design.mt.map(v => ({ name: K.BOOSTER.mt[v.k].id, fu: !!v.fu })) : m.design.verdichter.map(v => ({ name: K.KATALOG.verdichter[v.k].id, fu: !!v.fu }));
+      if (!verd) { const n = Math.max(2, Math.min(5, Math.ceil(e.lastKW / 12))); verd = Array.from({ length: n }, (_, i) => ({ name: `V${i + 1}${i ? '' : '·FU'}`, fu: i === 0 })); }
+      verd.sort((a, b) => b.fu - a.fu);
+      const ksL = st0.kuehlstellen.filter(k => k.kreis === kreis && e.kuehlstellen[k.id] && e.kuehlstellen[k.id].verbunden).slice(0, 4);
+      if (!fbSheet || !fbSheet.el.isConnected) { box.innerHTML = ''; fbSheet = G.fliessbild.erstelle(box, { art: co2 ? 'booster' : 'verbund', medium: x.prozess.medium, verdichter: verd, kuehlstellen: ksL.map(k => k.name) }); vollbildKnopf(fbSheet.el, '🖥️ Anlage live', b => { const f2 = G.fliessbild.erstelle(b, { art: co2 ? 'booster' : 'verbund', medium: x.prozess.medium, verdichter: verd, kuehlstellen: ksL.map(k => k.name) }); f2.setze(fbSheet.__w); }); }
+      const pr = x.prozess, last = Math.min(1, e.verbundenKW / Math.max(1, e.lastKW)) * (saison.tAussen > 25 ? 0.95 : saison.tAussen > 15 ? 0.8 : 0.6);
+      const nAn = Math.max(1, Math.round(last * verd.length + 0.3));
+      const tSet = kreis === 'TK' ? -22 : 2, warm = new Set(e.probleme.filter(p => p.art === 'warm').map(p => p.ks && p.ks.id));
+      const qkW = e.verbundenKW, mKgS = pr.art === 'booster' ? pr.betrieb.mMT : qkW / pr.q0;
+      const w = { verdichter: verd.map((v, i) => ({ an: i < nAn, hz: v.fu ? 30 + 40 * Math.min(1, last * 1.2) : 50 })),
+        p0: pr.pSaug != null ? pr.pSaug - 1.013 : (pr.betrieb ? pr.betrieb.pMT - 1.013 : null), t0: info.evaporationC, pc: pr.pHD - 1.013, tc: pr.art === 'booster' ? (pr.transkritisch ? null : pr.tKond) : pr.tc, pm: 34,
+        hpv: 50, fgbv: Math.round(pr.flash ? pr.flash * 100 : 30), q0: qkW, pel: qkW / pr.cop, mKgS, mRel: 0.3 + last, luefter: Math.min(1, 0.3 + saison.tAussen / 35), sammler: 40,
+        kuehlstellen: ksL.map(k => ({ T: tSet + (warm.has(k.id) ? 5 : 0), soll: tSet, offen: true })), uhr: `${saison.icon} ${saison.name} ${saison.tAussen} °C · COP ${zahl(pr.cop, 2)}` };
+      fbSheet.__w = w; fbSheet.setze(w);
+    };
     const saisons = [...G.kreisprozess.JAHRESZEITEN, { ...G.kreisprozess.HITZE, name: 'Hitzetag' }];
     const aktuell = G.kreisprozess.aussentemperatur(st0);
     let wahl = Math.max(0, saisons.findIndex(x => x.tAussen === aktuell.tAussen));
@@ -521,6 +585,7 @@
       const x = spiel.energie(saisons[wahl]).find(z => z.kreise.includes(kreis));
       if (!x) { el.querySelector('[data-kp]').innerHTML = '<dt>Noch keine Kühlstelle angeschlossen</dt><dd></dd>'; return; }
       const pr = x.prozess, KP = spiel.kreisprozess(), med = pr.medium;
+      anlageLive(x, saisons[wahl]);
       G.diagramm.zeichne(el.querySelector('canvas.logph'), { glocke: KP.glocke(med), kritisch: KP.kritisch(med), prozess: pr });
       const dT = e.schlechtesterK, booster = pr.art === 'booster';
       el.querySelector('[data-kp]').innerHTML = `
@@ -847,6 +912,102 @@
   // ---------- Inbetriebnahme (Akt III) ----------
   const ibnModell = () => G.ibnModell || (G.ibnModell = G.inbetriebnahme.erstelle(G.kpModell || (G.kpModell = G.kreisprozess.erstelle(root.RohrKreisprozessDaten))));
   let ibn = null, ibnTakt = 0;
+  // ---------- Leitstand: animiertes Fließbild mit Live-Simulation ----------
+  /** Fließbild-Konfiguration für einen Inbetriebnahme-Einsatz */
+  function ibnFliessCfg(e) {
+    return { art: e.art, medium: e.medium, verdichter: e.regel.stufen.map((s, i) => ({ name: `V${i + 1}${s.fu ? '·FU' : ''}`, fu: s.fu })), kuehlstellen: e.regel.gruppen.slice(0, 4).map(g => g.name) };
+  }
+  /** Betriebspunkt (Hochdruck, Kältemittel je kg) für das Fließbild, einmal je Einsatz */
+  function ibnBetrieb(e) {
+    if (e.__betrieb) return e.__betrieb;
+    const KP = G.kpModell || (G.kpModell = G.kreisprozess.erstelle(root.RohrKreisprozessDaten)), a = e.auftrag;
+    if (e.art === 'booster') {
+      const p = KP.booster({ teMT: a.teMT, teMTk: a.teMT + a.dtMT, teLT: a.teLT, teLTk: a.teLT + a.dtLT, qMT: a.qTag, qLT: a.qLT, tAussen: 15 });
+      e.__betrieb = { pc: p.pHD - 1.013, tc: p.transkritisch ? null : p.tKond, pm: p.betrieb.pM != null ? p.betrieb.pM - 1.013 : 34, q0: a.qTag / p.betrieb.mMT, cop: p.cop, KP };
+    } else {
+      const p = KP.verbund(a.medium, { teVerbund: a.teV, teKuehlstelle: a.teV + a.dT, tAussen: 15 });
+      e.__betrieb = { pc: p.pHD - 1.013, tc: p.tc, q0: p.q0, cop: p.cop, KP };
+    }
+    return e.__betrieb;
+  }
+  const uhrText = s => { const d = Math.floor(s / 86400) + 1, h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); return `Tag ${d} · ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
+  /** Werte für das Fließbild aus der Saugdruck-Simulation */
+  function fliessWerteSaug(e, z, extra = {}) {
+    const b = ibnBetrieb(e), R = e.regel;
+    const p0 = b.KP.pSat(e.medium, z.t0) - 1.013;
+    return { verdichter: R.stufen.map((s, i) => ({ an: z.an[i], hz: s.fu ? z.fHz : 50 })), p0, t0: z.t0, pc: b.pc, tc: b.tc, pm: b.pm, hpv: e.art === 'booster' ? 45 + 10 * Math.sin(z.s / 900) : null, fgbv: e.art === 'booster' ? 35 : null,
+      q0: z.qV, pel: z.qV / b.cop, mKgS: z.qV / b.q0, mRel: Math.min(1.6, z.qV / Math.max(1, e.q) * 1.1), luefter: 0.6, sammler: 38 + 6 * Math.sin(z.s / 5000),
+      kuehlstellen: z.kuehlstellen.slice(0, 4).map(k => ({ T: k.T, soll: z.tSet, offen: k.offen, abtau: k.abtau })), uhr: uhrText(z.s), ...extra };
+  }
+
+  /** Live-Leitstand im Einregeln. modus 'saug' | 'ueber'. Läuft bis die Ansicht verlassen wird. */
+  function leitstandStarten(container, e, modus, par, live) {
+    const I = ibnModell(), fb = G.fliessbild.erstelle(container.querySelector('[data-fb]'), ibnFliessCfg(e));
+    if (!live.sim || live.modus !== modus) {
+      live.modus = modus; live.verlauf = []; live.lpAlt = 0; live.alarmBis = 0;
+      live.sim = modus === 'saug' ? I.saugdruckStart(e, par, { stunden: 24 * 365 }) : I.ueberhitzungStart(e, par, { minuten: 60 * 24 * 365 });
+      live.saugBasis = modus === 'ueber' ? I.saugdruckStart(e, I.werkseinstellung(e), { stunden: 24 * 365 }) : null;
+      if (live.saugBasis) live.saugBasis.lauf(9 * 3600);
+    }
+    live.sim.par = par;
+    const tv = container.querySelector('canvas.live');
+    const fenster = modus === 'saug' ? 6 : 20;   // h bzw. min Trend
+    const zeichneLive = () => {
+      const v = live.verlauf, jetzt = modus === 'saug' ? live.sim.s / 3600 : live.sim.s / 60, x0 = Math.max(0, jetzt - fenster);
+      const sichtbar = v.filter(p => p[0] >= x0);
+      if (modus === 'saug') G.diagramm.zeichneTrend(tv, { x: [x0, x0 + fenster], y: [par.sp - 6, par.sp + 6], xText: 'h', yText: '°C',
+        baender: [{ y0: par.sp - par.nz, y1: par.sp + par.nz, farbe: 'rgba(47,209,154,.14)' }], marken: [{ y: par.sp, farbe: '#2fd19a', text: 'Soll' }],
+        linien: [{ punkte: sichtbar.map(p => [p[0], p[1]]), farbe: '#ffd08a', breite: 1.8 }],
+        y2: { bereich: [0, e.regel.stufen.length + 1], text: '', linien: [{ punkte: sichtbar.map(p => [p[0], p[2]]), farbe: 'rgba(47,209,154,.85)', breite: 1.5, stufe: true }] } });
+      else G.diagramm.zeichneTrend(tv, { x: [x0, x0 + fenster], y: [0, 16], xText: 'min', yText: 'K', marken: [{ y: par.sp, farbe: '#2fd19a', text: 'Soll' }], baender: [{ y0: 0, y1: 1, farbe: 'rgba(255,93,85,.15)' }],
+        linien: [{ punkte: sichtbar.map(p => [p[0], p[1]]), farbe: '#ffd08a', breite: 1.8 }],
+        y2: { bereich: [0, 100], text: '%', linien: [{ punkte: sichtbar.map(p => [p[0], p[2]]), farbe: 'rgba(79,163,255,.85)', breite: 1.3 }] } });
+    };
+    const werteText = container.querySelector('[data-livewerte]');
+    let letzteZeichnung = 0;
+    const tick = () => {
+      if (!container.isConnected) { stopTakt(); return; }
+      if (!live.pause) {
+        const ziel = live.sim.s + live.tempo * 0.1;
+        while (live.sim.s < ziel) {
+          live.sim.schritt();
+          if (modus === 'saug' && live.sim.s % 60 < live.sim.dt) { const z = live.sim.zustand(); live.verlauf.push([z.h, z.tm, z.an.filter(Boolean).length]); }
+          if (modus === 'ueber' && live.sim.s % 5 < live.sim.dt) { const z = live.sim.zustand(); live.verlauf.push([z.s / 60, z.sh, z.u]); }
+        }
+        if (live.verlauf.length > 6000) live.verlauf.splice(0, 2000);
+      }
+      if (modus === 'saug') {
+        const z = live.sim.zustand();
+        if (z.lp > live.lpAlt) { live.lpAlt = z.lp; live.alarmBis = z.s + 1800; vibriere([40, 40, 40]); }
+        fb.setze(fliessWerteSaug(e, z, { alarm: z.s < live.alarmBis ? '⚠ NIEDERDRUCK-STÖRUNG' : '' }));
+        werteText.innerHTML = `t₀ <b>${zahl(z.tm, 1)} °C</b> · Soll ${zahl(par.sp, 1)} ± ${zahl(par.nz, 1)} K · Stufen <b>${z.an.filter(Boolean).length}/${z.an.length}</b>${z.fHz ? ` · FU <b>${zahl(z.fHz, 0)} Hz</b>` : ''} · Starts ${z.starts} · ND-Störungen ${z.lp}`;
+      } else {
+        const z = live.sim.zustand(), zb = live.saugBasis.zustand();
+        const w = fliessWerteSaug(e, zb);
+        w.kuehlstellen[0] = { ...w.kuehlstellen[0], eev: z.u, uh: z.sh, nass: z.nass, offen: true, abtau: false };
+        w.alarm = z.nass ? '⚠ FLÜSSIGKEIT AM VERDAMPFERAUSTRITT' : z.abtauende ? 'Abtauende: Abtausturm' : '';
+        w.uhr = `Probelauf ${zahl(z.s / 60, 1)} min`;
+        fb.setze(w);
+        werteText.innerHTML = `Überhitzung <b>${zahl(z.sh, 1)} K</b> · Soll ${zahl(par.sp, 1)} K · Ventil <b>${zahl(z.u, 0)} %</b> · Last ${zahl(z.last * 100, 0)} % · nass ${z.nassEreignisse}×`;
+      }
+      const jetzt = performance.now();
+      if (jetzt - letzteZeichnung > 250) { letzteZeichnung = jetzt; zeichneLive(); }
+    };
+    stopTakt();
+    ibnTakt = setInterval(tick, 100);
+    tick();
+    vollbildKnopf(container.querySelector('[data-fb] .fliessbild'), '🖥️ Leitstand · Fließbild', box => {
+      const fb2 = G.fliessbild.erstelle(box, ibnFliessCfg(e));
+      const t2 = setInterval(() => { if (!box.isConnected) { clearInterval(t2); return; } if (fb.__letzt) fb2.setze(fb.__letzt); }, 100);
+    });
+    const setzeOrig = fb.setze; fb.setze = w => { fb.__letzt = w; setzeOrig(w); };
+    container.querySelectorAll('[data-tempo]').forEach(b => b.onclick = () => { live.tempo = +b.dataset.tempo; live.pause = false; container.querySelectorAll('[data-tempo]').forEach(x => x.classList.toggle('aktiv', x === b)); klack(); });
+    const pz = container.querySelector('[data-pause]');
+    if (pz) pz.onclick = () => { live.pause = !live.pause; pz.textContent = live.pause ? '▶' : '⏸'; klack(); };
+    const rs = container.querySelector('[data-neustart]');
+    if (rs) rs.onclick = () => { live.sim = null; klack(); leitstandStarten(container, e, modus, par, live); };
+  }
+
   const STATIONEN = [
     { id: 'druckprobe', icon: '🧪', titel: 'Dichtheitsprüfung', text: 'Abdrücken, 24 Stunden halten, Leck finden.' },
     { id: 'vakuum', icon: '🌀', titel: 'Evakuieren', text: 'Luft und Feuchte raus, unter 1 mbar.' },
@@ -878,9 +1039,20 @@
     overlay(`<div class="eyebrow">INBETRIEBNAHME · ${e.art === 'booster' ? 'CO₂-BOOSTER R744' : `${e.kreis}-VERBUND ${e.medium}`}</div>
       <h1>🔑 Anlage in Betrieb nehmen</h1>
       <div class="meldung"><b>${e.markt} · ${e.ort.name}</b><span>${e.straenge.length - 1} Kühlstellen · ${zahl(e.q)} kW${e.art === 'booster' && e.auftrag.qLT ? ` + LT ${zahl(e.auftrag.qLT)} kW` : ''} · Anlagenvolumen ≈ ${e.volumen} l<br>Verdichter: ${e.regel.stufen.map(s => s.id + (s.fu ? ' + FU' : '')).join(' · ')}</span></div>
+      <div data-fbib></div>
       ${STATIONEN.map((s, i) => `<div class="meldung station${i === naechste ? ' aktiv' : ''}${naechste >= 0 && i > naechste ? ' gesperrt' : ''}"><b>${ibn.punkte[s.id] != null ? '✅' : s.icon} ${i + 1}. ${s.titel}${ibn.punkte[s.id] != null ? ` · ${ibn.punkte[s.id]} Punkte` : ''}</b><span>${s.text}</span></div>`).join('')}
       <div class="aktionen">${naechste >= 0 ? `<button class="primary" data-los>▶ ${STATIONEN[naechste].icon} ${STATIONEN[naechste].titel}</button>` : '<button class="primary" data-protokoll>📋 Protokoll & Abnahme</button>'}
         <button class="secondary" data-ende>${ibn.quelle.endlos ? 'Zurück zum Markt' : 'Hauptmenü'}</button></div>`, el => {
+      // Anlage im Fließbild: steht still, bis sie eingeregelt ist
+      const fbb = el.querySelector('[data-fbib]');
+      if (fbb) {
+        const f = G.fliessbild.erstelle(fbb, { ...ibnFliessCfg(e), kompakt: true }), fertig = naechste < 0, b = ibnBetrieb(e), R = e.regel;
+        const sp = ibn.daten.einregeln ? ibn.daten.einregeln.ps.sp : e.teV, q = e.q * 0.8;
+        f.setze({ verdichter: R.stufen.map((s, i) => ({ an: fertig && i < Math.max(1, Math.round(R.stufen.length * 0.6)), hz: 42 })), p0: fertig ? b.KP.pSat(e.medium, sp) - 1.013 : null, t0: sp,
+          pc: fertig ? b.pc : null, tc: b.tc, pm: fertig ? b.pm : null, q0: fertig ? q : 0, pel: fertig ? q / b.cop : 0, mKgS: fertig ? q / b.q0 : 0, mRel: fertig ? 0.9 : 0, luefter: fertig ? 0.6 : 0,
+          sammler: ibn.daten.fuellung ? 40 : 0, hpv: fertig ? 50 : 0, fgbv: fertig ? 30 : 0,
+          kuehlstellen: R.gruppen.slice(0, 4).map(g => ({ T: fertig ? R.tSet : 18, soll: R.tSet, offen: fertig })), uhr: fertig ? '✅ in Betrieb' : '⏸ Anlage steht – noch nicht in Betrieb' });
+      }
       const l = el.querySelector('[data-los]');
       if (l) l.onclick = () => { klack(); ({ druckprobe: ibnDruckprobe, vakuum: ibnVakuum, fuellung: ibnFuellung, einregeln: ibnEinregeln })[STATIONEN[naechste].id](); };
       const p = el.querySelector('[data-protokoll]'); if (p) p.onclick = ibnProtokoll;
@@ -1185,6 +1357,13 @@
       const ps = I.werkseinstellung(e), pu = { sp: 6, kp: 12, tn: 15 }, hd = [90, 90, 90];
       const best = { saug: null, ueber: null };
       let tab = 'saug', letzteS = null, letzteU = null, hdWahl = 0;
+      const live = { tempo: 900, pause: false, sim: null };
+      const leitstandHtml = m => `<div class="leitstand"><div class="eyebrow">🖥️ LEITSTAND · LIVE</div>
+        <div data-fb></div>
+        <div class="live-leiste"><button class="chip" data-pause>${live.pause ? '▶' : '⏸'}</button>${(m === 'saug' ? [[300, '×300'], [900, '×900'], [3600, '×3600']] : [[10, '×10'], [30, '×30'], [90, '×90']]).map(([t, n]) => `<button class="chip${live.tempo === t ? ' aktiv' : ''}" data-tempo="${t}">${n}</button>`).join('')}<button class="chip" data-neustart>↺</button></div>
+        <div class="live-werte" data-livewerte></div>
+        <canvas class="trend live"></canvas>
+        <p class="hinweis-klein">Stell die Regler unten direkt im laufenden Betrieb um und beobachte, wie die Anlage reagiert. Bewertet wird der ${m === 'saug' ? '24-Stunden' : '2-Stunden'}-Probelauf.</p></div>`;
       const tabs = [['saug', '🧭 Saugdruck'], ['ueber', '🌡️ Überhitzung'], ...(booster ? [['hd', '📈 Hochdruck']] : [])];
       const stepper = (obj, key, titel, schritt, min, max, einheit, n = 1) => `<div class="stepper"><span>${titel}</span><button data-s="${key}" data-d="${-schritt}" ${obj[key] <= min ? 'disabled' : ''}>−</button><b>${zahl(obj[key], n)} ${einheit}</b><button data-s="${key}" data-d="${schritt}" ${obj[key] >= max ? 'disabled' : ''}>+</button></div>`;
       const grenzen = { saug: { sp: [e.teV - 6, e.teV + 6], nz: [0.5, 4], delay: [10, 300], kp: [5, 100], tn: [10, 600] }, ueber: { sp: [1, 12], kp: [0.5, 20], tn: [10, 300] } };
@@ -1200,7 +1379,7 @@
         const y = $('overlayKarte').scrollTop;
         let inhalt = '';
         if (tab === 'saug') {
-          inhalt = `<p class="hinweis-klein">Der Verbundregler hält den Saugdruck (als Verdampfungstemperatur t₀). Außerhalb der neutralen Zone schaltet er nach der Verzögerung eine Stufe zu oder ab${hatFU ? ', dazwischen regelt der Frequenzumrichter per PI-Regler' : ''}. Höherer Sollwert spart Strom, aber die Kühlstellen müssen ihre Temperatur halten.</p>
+          inhalt = `${leitstandHtml('saug')}<p class="hinweis-klein">Der Verbundregler hält den Saugdruck (als Verdampfungstemperatur t₀). Außerhalb der neutralen Zone schaltet er nach der Verzögerung eine Stufe zu oder ab${hatFU ? ', dazwischen regelt der Frequenzumrichter per PI-Regler' : ''}. Höherer Sollwert spart Strom, aber die Kühlstellen müssen ihre Temperatur halten.</p>
             ${stepper(ps, 'sp', 'Sollwert t₀', 0.5, ...grenzen.saug.sp, '°C')}${stepper(ps, 'nz', 'Neutrale Zone ±', 0.5, ...grenzen.saug.nz, 'K')}${stepper(ps, 'delay', 'Stufenverzögerung', 10, ...grenzen.saug.delay, 's', 0)}
             ${hatFU ? `${stepper(ps, 'kp', 'FU Verstärkung Kp', 5, ...grenzen.saug.kp, '%/K', 0)}${stepper(ps, 'tn', 'FU Nachstellzeit Tn', 10, ...grenzen.saug.tn, 's', 0)}` : '<p class="hinweis-klein">Kein Frequenzumrichter: nur Stufenschaltung.</p>'}
             <button class="primary breit" data-lauf>▶ 24-Stunden-Probelauf</button>
@@ -1216,7 +1395,7 @@
               <dt>Punkte (bester Lauf)</dt><dd>${punkteSaug(letzteS)} (${best.saug})</dd>
             </dl>` : '<p class="hinweis-klein">Werkseinstellung des Reglers – passt selten. Starte einen Probelauf.</p>'}`;
         } else if (tab === 'ueber') {
-          inhalt = `<p class="hinweis-klein">Das elektronische Expansionsventil einer Kühlstelle hält die Überhitzung am Verdampferaustritt. Wenig Überhitzung nutzt den Verdampfer besser aus. Unter der minimalen stabilen Überhitzung wird das Signal unruhig, dann droht Flüssigkeit am Verdichter.</p>
+          inhalt = `${leitstandHtml('ueber')}<p class="hinweis-klein">Das elektronische Expansionsventil einer Kühlstelle hält die Überhitzung am Verdampferaustritt. Wenig Überhitzung nutzt den Verdampfer besser aus. Unter der minimalen stabilen Überhitzung wird das Signal unruhig, dann droht Flüssigkeit am Verdichter.</p>
             ${stepper(pu, 'sp', 'Sollwert Überhitzung', 0.5, ...grenzen.ueber.sp, 'K')}${stepper(pu, 'kp', 'Verstärkung Kp', 0.5, ...grenzen.ueber.kp, '%/K')}${stepper(pu, 'tn', 'Nachstellzeit Tn', 10, ...grenzen.ueber.tn, 's', 0)}
             <button class="primary breit" data-lauf>▶ 2-Stunden-Probelauf (mit Abtauende)</button>
             ${letzteU ? `<canvas class="trend"></canvas><p class="hinweis-klein">Gelb: Überhitzung · Grün (rechte Achse): Ventilöffnung</p>
@@ -1239,7 +1418,12 @@
           <div class="groessen tabs">${tabs.map(([k, t]) => `<button class="groesse${tab === k ? ' aktiv' : ''}" data-tab="${k}">${t}</button>`).join('')}</div>
           ${inhalt}
           <div class="aktionen"><button class="secondary" data-fertig>✔ Einregeln abschließen</button></div>`, el => {
-          el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { klack(); tab = b.dataset.tab; zeichnen(); });
+          el.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => {
+            klack(); const neu = b.dataset.tab;
+            if (neu !== tab) { live.sim = null; live.tempo = neu === 'saug' ? 900 : 30; }
+            tab = neu; zeichnen();
+          });
+          if (tab === 'saug' || tab === 'ueber') leitstandStarten(el.querySelector('.leitstand'), e, tab, tab === 'saug' ? ps : pu, live); else stopTakt();
           el.querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
             klack(); const o = tab === 'saug' ? ps : pu, k = b.dataset.s, [mi, ma] = grenzen[tab][k];
             o[k] = Math.round(Math.min(ma, Math.max(mi, o[k] + +b.dataset.d)) * 10) / 10; zeichnen();
@@ -1253,7 +1437,7 @@
             else { letzteU = I.ueberhitzungSim(e, { ...pu }); best.ueber = Math.max(best.ueber ?? 0, punkteUeber(letzteU)); }
             zeichnen();
           };
-          const cv = el.querySelector('canvas.trend');
+          const cv = el.querySelector('canvas.trend:not(.live)');
           if (cv && tab === 'saug' && letzteS) {
             const v = letzteS.verlauf, par = letzteS.par;
             G.diagramm.zeichneTrend(cv, { x: [0, 24], y: [par.sp - 6, par.sp + 6], xText: 'h', yText: '°C',

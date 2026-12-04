@@ -3,11 +3,11 @@
 Knobelspiel für Android (APK und PWA) auf Basis von [RohrRunner](https://github.com/MrK235/RohrRunner).
 Du bist Kälteanlagenbauer. Ein Supermarkt wächst Bauabschnitt für Bauabschnitt, und du verlegst die Saugleitungen vom Verbund zu jeder Kühlstelle. Zu dünn heißt, die Ware wird warm. Zu dick heißt teuer, und in der Steigleitung bleibt das Öl liegen. Ziel: das perfekte Netz, besser als das Planungsbüro.
 
-Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **0.9.0**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
+Konzept, Rechtslage und gemeinsamer Fahrplan (Rohrnetz → Maschinenraum → Inbetriebnahme & Service) stehen in [KONZEPT.md](KONZEPT.md). Stand **0.9.1**: spielbares Spiel mit Endlos-Modus, Tagesaufgabe, Profil (Ränge, Erfolge, Notenstatistik), Zoom/Verschieben und fertiger Android-APK.
 
 ## Android-APK
 
-Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.9.0.apk`](dist/RohrRunner-0.9.0.apk) (Android 7.0+, ca. 390 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
+Die fertige, signierte APK liegt unter [`dist/RohrRunner-0.9.1.apk`](dist/RohrRunner-0.9.1.apk) (Android 7.0+, ca. 390 KB). Auf dem Handy herunterladen und installieren (dabei „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben).
 
 Die APK ist eine schlanke Hülle (WebView) um dieselben Dateien wie die Web-Version, mit nativer Vibration, Teilen-Dialog und Zurück-Taste. Sie ist mit dem **Debug-Schlüssel** `android/debug.keystore` signiert (Passwort `android`, öffentlich bekannt). Das reicht zum Installieren und Testen, für den Play Store braucht es einen eigenen Release-Schlüssel.
 
@@ -44,7 +44,7 @@ Auf dem Android-Handy: den Server mit `HOST=0.0.0.0 npm run serve` im WLAN freig
 | **Effizienzprämie aus dem Kreisprozess**: Stromersparnis durch Saugdruckanhebung bei geringem Saugverlust | gleitende Verflüssigung, Saisoneinfluss |
 | **Maschinenraum**: F-Gas-Verbund mit 2–4 Verdichtern, Frequenzumrichter und Verflüssiger auslegen, Jahresdauerlinie, Lebenszykluskosten gegen das exakte Optimum; im Endlos-Markt ab Bauabschnitt 3 und als eigener Auftrag | Liefergrad, Sauggasdichte, Wärmebilanz am Verflüssiger, Taktung, N+1 |
 | **Maschinenraum CO₂-Booster**: MT- und LT-Verdichtergruppe, Gaskühler, Hochdruckventil und optionaler Parallelverdichter; nach dem CO₂-Umstieg und als eigener Auftrag | Mitteldrucksammler, Flashgas, transkritischer Hochdruck, Ventilkapazität ∝ √(ρ·Δp) |
-| **Inbetriebnahme**: Dichtheitsprüfung mit Lecksuche, Evakuieren, Befüllen, Einregeln von Verbundregler, Expansionsventil und Hochdruck; als eigener Einsatz, nach dem Maschinenraum und im Endlos-Markt | Gasgesetz, Leitwert und Wasserdampfdruck, Tripelpunkt, zeotrope Gemische, neutrale Zone und PI-Regler, MSS |
+| **Inbetriebnahme**: Dichtheitsprüfung mit Lecksuche, Evakuieren, Befüllen, Einregeln von Verbundregler, Expansionsventil und Hochdruck im **Leitstand** (animiertes GLT-Fließbild, Live-Simulation im Zeitraffer, Regler im laufenden Betrieb); als eigener Einsatz, nach dem Maschinenraum und im Endlos-Markt | Gasgesetz, Leitwert und Wasserdampfdruck, Tripelpunkt, zeotrope Gemische, neutrale Zone und PI-Regler, MSS |
 | **Service**: Kundenanruf, Messkoffer (jede Messung kostet Zeit), Diagnose und Maßnahme bei 12 Störungen; als Einsatz, **Tages-Störung** und Notruf im Endlos-Markt | Unterkühlung und Überhitzung deuten, Schauglas und Sammler, Filtertrockner, Hochdruckursachen, Fühler, Abtauung, Ventilplatte, Hochdruck- und Bypassventil beim CO₂-Booster |
 | **Offline-Bestenliste** (Top 10) und Tagesaufgaben-Verlauf im Profil | kein Server, kein Konto |
 | **Kosten = Differenz der Materialwerte** | Tauschen kostet nur den Unterschied, Rückbau schreibt den Wert gut |
@@ -86,6 +86,7 @@ Das ist ein Spielmodell und keine Auslegung. Für echte Anlagen gilt RohrRunner 
 | `src/profil.js` | Ränge, Punkte, Erfolge, Notenstatistik, Tagesserie, Offline-Bestenliste |
 | `src/maschinenraum.js` | Verbund- und Booster-Auslegung: Katalog, Jahreslastprofil, Regelung, Lebenszykluskosten, Optimum |
 | `src/inbetriebnahme.js` | Inbetriebnahme: Druckprobe, Vakuummodell, Befüllen, Regelstrecken (Saugdruck, Überhitzung), Hochdruck-Kennlinie, Bewertung |
+| `src/fliessbild.js` | Animiertes R&I-Fließbild (GLT-Stil): Verdichter, Lüfter, Strömung, Ventile, Messwert-Schilder |
 | `src/service.js` | Service: Störungsbilder aus dem Kreisprozess, Messungen, Maßnahmen, Bewertung |
 | `src/kreisprozess.js` / `src/diagramm.js` | Kreisprozessmodell (F-Gas-Verbund, CO₂-Booster), log p,h-Diagramm |
 | `android/` | Manifest, Ressourcen und `MainActivity` (WebView-Hülle) |
